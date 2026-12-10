@@ -2,7 +2,7 @@
 
 ## Saved mode
 
-Read `get_settings` before maintenance. The mode rule in the main skill overrides the confirmation language below: saved Easy mode skips Keeper human semantic/design/merge/write prompts, while retaining automatic checks and the authorized task scope. It does not turn inferred statements into human-confirmed rules. Use `open_settings` only for a user-requested settings change; saving happens in the clickable local panel. Never enable Easy or raise the limit to evade a failure. Normal mode retains the human confirmation steps. Settings changes invalidate outstanding previews; use `read_preview` to retrieve every diff page for normal-mode review.
+Read `get_settings` before maintenance. Easy skips Keeper human prompts and uses automatic checks within the authorized task scope. Preserve the distinction between inferred observations and human-confirmed rules. Use `open_settings` for a user-requested settings change. A settings change invalidates outstanding previews. In Normal, show a compact summary and use one write approval through the host form. Retrieve the full diff with `read_preview` when detail is requested.
 
 ## Operation and scope choice
 
@@ -33,10 +33,10 @@ This order does not make intent automatically correct. A mismatch between declar
 
 1. State operation, scope, language, and intended write set.
 2. Scan and search bounded evidence.
-3. Obtain semantic confirmation for every new normative rule, supersession, or chosen conflict resolution.
+3. Use the user's expressed design decisions as semantic confirmation; ask in Normal only when a new normative change or conflict still needs a decision. In Easy, defer unresolved semantics.
 4. Render every required document and the project context Skill from assets using those confirmed semantics.
 5. Pass the final manifest object as `pack` with the whole write set to preview. Candidate overlay validation checks schema, links, records, evidence, source hashes, ownership, and manifest equality.
-6. Show diff, conflicts, and expiry; obtain separate confirmation to write that exact preview; apply once.
+6. Present the validated preview summary, conflicts, and expiry. Apply only a conflict-free preview. In Normal the apply form requests approval for that changeset.
 7. Validate and query a small representative context after apply.
 
 Initialization emits schema 3.0 only. A refresh of schema 1.0 or 2.0 first renders a complete 3.0 migration candidate. Copy every compatible field that already exists; infer only a Schema 3-required field that is absent from the legacy input, and only when unambiguous. Schema 1.0 may lack `kind`, `ownerDocument`, and `lifecycle`; Schema 2.0 already has `kind` and `ownerDocument` but may still lack `lifecycle`. Preserve IDs, approval, evidence meaning, managed bodies, history, and supersession; report ambiguity or an unrepresentable legacy value as a conflict before preview.
@@ -176,8 +176,8 @@ Before `preview_update`, self-check every legacy ID: it appears exactly once; al
 3. Preserve stable IDs for unchanged meanings. Create a new record for changed meaning.
 4. Reconcile managed blocks while preserving human spans.
 5. Increment a terminal record's `confirmedRefreshes` only when this successful refresh confirms the same terminal state. At two confirmations it becomes archive-eligible.
-6. Run `analyze_redundancy` when records overlap. Obtain a per-candidate `merge`, `keep-separate`, or `defer` decision; bind rejected-pair exceptions to both content digests.
-7. Obtain semantic confirmation for normative changes, render the final confirmed candidate, preview with `pack`, obtain separate write confirmation, apply, and validate again.
+6. Run `analyze_redundancy` when records overlap. In Normal, ask for unresolved `merge`, `keep-separate`, or `defer` decisions. In Easy, use evidence-supported choices and defer ambiguous cases. Bind rejected-pair exceptions to both content digests.
+7. Use already expressed decisions and resolve any remaining semantic issue before rendering normative changes. Include the current project-local Skill template if it differs, even for a template-only refresh. Preview the final candidate, apply through the saved mode, and validate again.
 
 If the manifest revision, source fingerprints, target hashes, or changeset expiry changes after preview, discard the changeset and create a fresh preview.
 
@@ -185,37 +185,37 @@ If the manifest revision, source fingerprints, target hashes, or changeset expir
 
 An audit reports new, modified, deleted, and invalid evidence; orphaned/duplicate records; rule conflicts; broken links; and open questions. It remains read-only.
 
-Task distillation calls `query_context { root: <repo>, query: <task>, paths: [...], modules: [...] }`: ordinary context contains only active verified records. If relevant IDs are withheld as stale or terminal, call `query_history { root: <repo>, recordIds: [...] }` and label them historical risk. Return only context that changes planning: goals, applicable rules, contracts, open questions, and conflicts.
+For task distillation, call `query_context { root: <repo>, query: <task>, paths: [...], modules: [...], view: "brief" }`. Expand to the full query when the task needs more context. If relevant IDs are withheld as stale or terminal, look them up with `query_history { root: <repo>, recordIds: [...] }` and identify them as historical. Return goals, rules, contracts, and unresolved issues that affect the task.
 
 ## Archive maintenance
 
-Archive only terminal records with two confirmed refreshes. A single preview atomically removes their managed blocks and active records, writes `archive/generation-NNNNNN.records.jsonl`, updates the derived archive index and manifest, and rotates history. Retain two complete generations; when creating the third, delete the oldest complete JSONL and append permanent tombstones in the same changeset. Never archive, relocate evidence, merge, or tombstone without explicit preview/apply confirmation.
+Archive only terminal records with two confirmed refreshes. A single preview atomically removes their managed blocks and active records, writes `archive/generation-NNNNNN.records.jsonl`, updates the derived archive index and manifest, and rotates history. Retain two complete generations. When creating the third, delete the oldest complete JSONL and append permanent tombstones in the same changeset. Follow the saved mode's preview and apply workflow for archival, evidence relocation, merges, and tombstones.
 
 ## Confirmation gates
 
-First require semantic confirmation when a proposal:
+The user's stated intent supplies semantic confirmation where it is explicit. In Normal, clarify an unresolved proposal that:
 
 - turns an observation/inference into `required` or `preferred`;
 - creates a new normative rule;
 - overrides/supersedes an existing decision;
 - resolves an intent/implementation conflict by choosing one side.
 
-Only after semantic confirmation may the candidate encode `required|preferred` with `approval: confirmed` and reciprocal supersession history. Then validate/preview that final candidate, show its exact diff, and require a separate write confirmation immediately before apply. If semantic confirmation changes after preview, discard that changeset and preview again. Ordinary read-only queries need no confirmation.
+Encode `required|preferred` with `approval: confirmed` and reciprocal supersession history only after the user has established the rule. Validate the final candidate in preview and show its compact summary, with the exact diff available on request. Normal uses the `apply_update` form as the single write approval. Rebuild the preview when the underlying decision changes. Ordinary read-only queries proceed directly.
 
 ## Release activation and stdio reconnection
 
 Marketplace users should upgrade through Codex, then start a new task or restart the app:
 
 ```text
-codex plugin marketplace upgrade project-design-keeper
+codex plugin marketplace upgrade project-design
 ```
 
-The installable runtime does not ship repository development scripts. The manual flow below is for plugin developers working from this repository's `source/` checkout. Use a newly created, empty disposable smoke-project directory, verify the exact package first, then activate it with three absolute roots:
+The installable runtime omits repository development scripts. The manual flow below is for plugin developers working from this repository's `sources/project-design-keeper/` tree. Use a newly created, empty disposable smoke-project directory, verify the exact package first, then activate it with three absolute roots:
 
 ```powershell
-cd C:\absolute\ProjectDesignKeeper\source
+cd C:\absolute\ProjectDesignKeeper\sources\project-design-keeper
 npm run package:verify
-powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File scripts/activate-installed-plugin.ps1 -PackageRoot C:\absolute\ProjectDesignKeeper\source\.package\project-design-keeper -InstallRoot C:\absolute\plugin-cache\project-design-keeper\1.1.0 -SmokeProject C:\absolute\temporary-smoke-project
+powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File scripts/activate-installed-plugin.ps1 -PackageRoot C:\absolute\ProjectDesignKeeper\sources\project-design-keeper\.package\project-design-keeper -InstallRoot C:\absolute\plugin-cache\project-design-keeper\1.1.1 -SmokeProject C:\absolute\temporary-smoke-project
 ```
 
 Packaging captures at most 256 allowlisted entries to depth 16, with a 16 MiB per-file and 64 MiB aggregate budget. It binds reads to file identity plus high-resolution change timestamps, copies only the captured bytes, and re-captures the source before and after publication so a concurrent source change cannot produce a successful mixed-version package. Verification and installed smoke require the exact 25-file topology, cap JSON at 256 KiB, and use the same 16 MiB/64 MiB file budgets.
@@ -224,7 +224,7 @@ The activation script validates that exact allowlist and SHA-256 manifest withou
 
 An existing stdio client stays connected to the process it started; replacing package files does not hot-reload or reconnect it. After successful activation, open a new Codex task or restart the app before claiming the new runtime is active. `npm run smoke:installed -- ABSOLUTE_INSTALLED_ROOT ABSOLUTE_PROJECT_ROOT` is the direct verification interface. `KEEPER_INSTALLED_ROOT` and `KEEPER_SMOKE_PROJECT` remain only as a deprecated compatibility fallback when no positional arguments are supplied.
 
-Installed smoke rejects a nonempty smoke-project root before mutation. Inside an empty disposable root it creates an isolated complete canonical Schema 3 fixture, validates it, scans its documents, rejects a modified signed cursor, previews one owned temporary output, and requires `apply_update` to fail without elicitation support. Cleanup starts only after bounded confirmation that the MCP stdio child has fully closed. The fixture and isolated cache roots are first moved into random same-parent quarantine containers, then the moved root identities and bounded file inventories are rechecked before fixed-manifest, non-recursive directory cleanup. The caller's root is empty again on success; any close, identity, hash, inventory, or cleanup ambiguity exits nonzero and reports the preserved evidence paths. Standard Node cleanup still has a final pathname check/use window inside its random quarantine; the Windows activation cleanup does not share that residual because it uses authenticated delete handles. This does not weaken the normal write workflow. A host with form elicitation must still obtain the separate exact-preview confirmation; changesets still expire after 30 minutes and must be regenerated and reconfirmed after expiry or drift.
+Installed smoke rejects a nonempty smoke-project root before mutation. Inside an empty disposable root it creates an isolated complete canonical Schema 3 fixture, validates it, scans its documents, rejects a modified signed cursor, previews one owned temporary output, and requires `apply_update` to fail without Normal form elicitation support. Cleanup starts only after bounded confirmation that the MCP stdio child has fully closed. The fixture and isolated cache roots are first moved into random same-parent quarantine containers, then the moved root identities and bounded file inventories are rechecked before fixed-manifest, non-recursive directory cleanup. The caller's root is empty again on success; any close, identity, hash, inventory, or cleanup ambiguity exits nonzero and reports the preserved evidence paths. Standard Node cleanup still has a final pathname check/use window inside its random quarantine; the Windows activation cleanup does not share that residual because it uses authenticated delete handles.
 
 ## Failure handling
 

@@ -50,6 +50,8 @@ jobs:
         run: npm run test:ci
         env:
           PLUGIN_DATA: ${{ runner.temp }}/keeper-test-ci
+      - name: Test Keeper model benchmark harness
+        run: npm run test:on-demand-benchmark
       - name: Run Keeper coverage
         if: runner.os == 'Windows'
         run: npm run test:coverage

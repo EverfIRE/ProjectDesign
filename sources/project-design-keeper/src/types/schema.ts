@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import type { BigIntStats } from "node:fs";
 import { lstat, open, opendir, realpath } from "node:fs/promises";
 import { dirname, isAbsolute, relative, resolve, sep, win32 } from "node:path";
+import { approvalPreviewSchema, type ApprovalPreview } from "../changesets/approval-preview.js";
 import { assessRecord, type EvidenceRef, type RecordLifecycle } from "../knowledge/model.js";
 import { CanonicalJsonLinesError, decodeCanonicalJsonLines } from "../knowledge/jsonl.js";
 import type { ChangesetApprovalBinding } from "../security/approval.js";
@@ -391,6 +392,8 @@ export interface PersistedChangeset {
   version: 2 | 3;
   policy?: import("../settings/policy.js").RuntimePolicy;
   diff?: string;
+  /** Compact server-derived text authenticated with the candidate changeset. */
+  approvalPreview?: ApprovalPreview;
   changesetId: string;
   root: string;
   createdAt: number;
@@ -2303,6 +2306,7 @@ export const persistedChangesetSchema: z.ZodType<PersistedChangeset, z.ZodTypeDe
   version: z.union([z.literal(2), z.literal(3)]),
   policy: z.object({ revision: z.string().min(1).max(128), easyMode: z.boolean(), maxUpdateMiB: z.number().int().min(1).max(64) }).strict().optional(),
   diff: z.string().optional(),
+  approvalPreview: approvalPreviewSchema.optional(),
   changesetId: canonicalUuidSchema,
   root: z.string().min(1),
   createdAt: z.number().finite().int().nonnegative(),

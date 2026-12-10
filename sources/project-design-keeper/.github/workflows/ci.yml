@@ -16,6 +16,7 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run test:ci
+      - run: npm run test:on-demand-benchmark
       - run: npm run test:coverage
       - run: npm run build
       - run: npm run smoke

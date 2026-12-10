@@ -467,6 +467,7 @@ try {
 
   if (scenario === "full") {
     const activeInput = { root: projectRoot, query: "active-performance-token" };
+    const scopedContextInput = { ...activeInput, paths: ["Source/File0000.txt"] };
     const historyInput = {
       root: projectRoot,
       query: "history-performance-token",
@@ -479,6 +480,30 @@ try {
     };
     const redundancyInput = { root: projectRoot, query: "redundancy-performance-token" };
     const activeWarm = await api.queryContext(activeInput);
+    contentReads = 0;
+    const scopedFull = await api.queryContext(scopedContextInput);
+    const scopedFullReads = contentReads;
+    const briefTimes = [];
+    let briefReads = 0;
+    let briefResponseBytes = 0;
+    for (let index = 0; index < sampleCount; index += 1) {
+      contentReads = 0;
+      const brief = await measured(() => api.queryContext({ ...scopedContextInput, view: "brief", maxRecords: 8 }));
+      if (brief.value.records?.length !== 7 || brief.value.withheld?.counts?.unverified !== 1 ||
+          brief.value.freshness?.comparedFiles !== 1 || contentReads >= scopedFullReads) {
+        throw new Error(`Brief query must verify one evidence file for seven rules and withhold the proposed question. Received ${brief.value.records?.length} rules, ${JSON.stringify(brief.value.withheld?.counts)} withheld, ${brief.value.freshness?.comparedFiles} files, and ${contentReads}/${scopedFullReads} repository reads`);
+      }
+      briefTimes.push(brief.milliseconds);
+      briefReads = Math.max(briefReads, contentReads);
+      briefResponseBytes = Math.max(briefResponseBytes, assertBoundedResponse(brief.value));
+    }
+    output.scopedContext = {
+      full: { repositoryContentReads: scopedFullReads, responseBytes: assertBoundedResponse(scopedFull) },
+      brief: { repositoryContentReads: briefReads, responseBytes: briefResponseBytes },
+    };
+    output.maxResponseBytes = Math.max(output.maxResponseBytes, briefResponseBytes);
+    output.samples.brief = sampleCount;
+    output.p95Ms.brief = p95(briefTimes, "Hot brief query", 2_000);
     const historyWarm = await api.queryHistory(historyInput);
     const driftWarm = await api.detectDrift({ root: projectRoot });
     assertCanonicalActiveResult(activeWarm);

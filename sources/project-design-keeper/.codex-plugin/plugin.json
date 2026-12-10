@@ -13,13 +13,13 @@
   "interface": {
     "displayName": "ProjectDesignKeeper",
     "shortDescription": "Distill project design from local evidence.",
-    "longDescription": "Use $distill-project-design to maintain accurate active and archived knowledge from local evidence, generate reusable project context, run task design preflights, and preview confirmed safe updates before applying.",
+    "longDescription": "Use $distill-project-design to maintain project decisions and their evidence, retrieve relevant design context on demand, and preview verified knowledge changes before applying them.",
     "developerName": "EverfIRE",
     "category": "Developer Tools",
     "capabilities": ["Read", "Write"],
     "websiteURL": "https://github.com/EverfIRE/ProjectDesign",
     "defaultPrompt": [
-      "$distill-project-design preflight this task against verified design, then maintain the knowledge pack safely."
+      "$distill-project-design find the verified project decisions and evidence that apply to this task."
     ]
   },
   "mcpServers": "./.mcp.json"

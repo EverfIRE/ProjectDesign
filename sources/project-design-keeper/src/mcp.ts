@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
+import { previewLabel } from "./changesets/approval-preview.js";
 import type { ApplyAuthorization, ChangesetApprovalBinding } from "./security/approval.js";
 import {
   assertArrayWithin,
@@ -12,7 +13,7 @@ import {
   mcpToolResultBudgetBytes
 } from "./security/limits.js";
 
-export const serverInstructions = "Read get_settings for current policy. Safe sequence: scan/search -> preview -> inspect diff/conflicts (read_preview pages when incomplete) -> apply the unexpired change-set. Normal mode requires explicit user confirmation. Saved Easy mode skips Keeper human confirmation only; all automatic validation still applies. Never enable Easy to work around errors. Use open_settings only when the user requests settings. Use query_context for relevant context, detect_drift before refreshes, and validate_pack before completion.";
+export const serverInstructions = "Use query_context with view brief for a compact read when project-design context is requested. For a requested write, read get_settings, scan or search the relevant evidence, preview the update, review approvalPreview and conflicts, then apply the unexpired change-set. Use read_preview when more diff detail is needed. Normal mode asks for one confirmation in the apply_update form. Saved Easy mode applies the same automatic checks without the form. Never enable Easy to work around errors. Use open_settings only when the user requests settings, detect_drift before refreshes, and validate_pack before completion.";
 
 export interface McpKeeperService {
   scanScope(input: Record<string, unknown>): Promise<object>;
@@ -95,6 +96,7 @@ const contextInput = scoped({
   path: nonemptyString.optional(),
   module: stringOrStrings.optional(),
   modules: stringOrStrings.optional(),
+  view: z.enum(["brief"]).optional(),
   maxRecords: z.number().int().min(1).max(100).optional(),
   maxEvidence: z.number().int().min(1).max(500).optional()
 });
@@ -301,27 +303,62 @@ function registerTool(
 }
 
 function approvalMessage(binding: ChangesetApprovalBinding): string {
-  const escapeFormatControls = (value: string): string => value.replace(
-    /[\u007f-\u009f\p{Cf}\p{Zl}\p{Zp}]/gu,
-    (character) => `\\u${character.codePointAt(0)!.toString(16).padStart(4, "0")}`
-  );
-  // Keep the form short even for large changesets. Only the display is compacted;
-  // authorization still binds every path, record ID and the complete diff digest.
-  const rootCharacters = Array.from(escapeFormatControls(JSON.stringify(binding.root)));
-  const rootLabel = rootCharacters.length > 120
-    ? `${rootCharacters.slice(0, 76).join("")}…${rootCharacters.slice(-40).join("")} (shortened)`
-    : rootCharacters.join("");
-  const message = [
-    `Select approve and type the final eight hexadecimal digest characters: ${binding.diffDigest.slice(-8)}`,
-    "Project Design Keeper: review the full file list and diff in preview_update before approving.",
-    `Project: ${rootLabel}`,
-    `Files: ${binding.summary.create} create, ${binding.summary.update} update, ${binding.summary.delete} delete`,
-    `Records: ${binding.archiveActions.archivedRecordIds.length} archive, ${binding.archiveActions.tombstonedRecordIds.length} tombstone; semantic confirmations: ${binding.semanticDecisionIds.length}`,
-    `Changeset: ${binding.changesetId}`,
-    `Digest: ${binding.diffDigest}`,
-    `Expires: ${new Date(binding.expiresAt).toISOString()}`
-  ].join("\n");
-  assertStringWithin("Approval message", message, 1536);
+  const messageBytes = 1536;
+  const root = previewLabel(binding.root, 160);
+  const rootLabel = root.endsWith("…") ? `${root} (shortened)` : root;
+  const preview = binding.approvalPreview;
+  const records = preview?.records ?? [];
+  const files = preview?.files.map((file) => `- ${file.action} ${file.path}`) ?? [];
+  const compact = (value: string, maxBytes: number) => {
+    const bytes = Buffer.from(value, "utf8");
+    if (bytes.length <= maxBytes) return value;
+    let end = maxBytes - 3;
+    while ((bytes[end]! & 0xc0) === 0x80) end -= 1;
+    return `${bytes.subarray(0, end).toString("utf8")}…`;
+  };
+  const render = (recordCount: number, fileCount: number, fieldBytes: number) => {
+    const field = (value: string) => compact(value, fieldBytes);
+    const shownRecords = records.slice(0, recordCount).flatMap((record) => [
+      `- ${record.action[0].toUpperCase()}${record.action.slice(1)} ${field(record.id)}`,
+      ...(record.before ? [`  Before: “${field(record.before)}”${record.beforeClassification ? ` (${field(record.beforeClassification)})` : ""}`] : []),
+      ...(record.after ? [`  After: “${field(record.after)}”${record.afterClassification ? ` (${field(record.afterClassification)})` : ""}`] : []),
+      ...(record.beforeScope ? [`  Previous scope: ${field(record.beforeScope)}`] : []),
+      ...(record.afterScope ? [`  Scope: ${field(record.afterScope)}`] : []),
+      ...(record.reason ? [`  Reason: ${field(record.reason)}`] : []),
+      ...(record.detailsChanged ? ["  Managed record details changed."] : []),
+      ...(record.previousImpact ? [`  Previous impact: ${field(record.previousImpact)}`] : []),
+      ...(record.impact ? [`  Impact: ${field(record.impact)}`] : []),
+      ...(record.additionalSuccessors ? [`  Additional replacements in the full diff: ${record.additionalSuccessors}`] : [])
+    ]);
+    const omittedRecords = (preview?.omittedRecords ?? 0) + records.length - recordCount;
+    const omittedFiles = (preview?.omittedFiles ?? 0) + files.length - fileCount;
+    return [
+      "Approve these Project Design Keeper changes?",
+      `Project: ${rootLabel}`,
+      `Files: ${binding.summary.create} create, ${binding.summary.update} update, ${binding.summary.delete} delete`,
+      `History: ${binding.archiveActions.archivedRecordIds.length} archive, ${binding.archiveActions.tombstonedRecordIds.length} tombstone. Separate semantic decisions: ${binding.semanticDecisionIds.length}`,
+      ...(recordCount > 0 ? ["Design record changes:", ...shownRecords] : []),
+      ...(omittedRecords > 0 ? [`Additional design record changes in the full diff: ${omittedRecords}`] : []),
+      ...(fileCount > 0 ? ["Affected files:", ...files.slice(0, fileCount)] : []),
+      ...(omittedFiles > 0 ? [`Additional files in the full diff: ${omittedFiles}`] : []),
+      "The complete diff is available through read_preview.",
+      `Changeset: ${binding.changesetId}`,
+      `Digest: ${binding.diffDigest}`,
+      `Expires: ${new Date(binding.expiresAt).toISOString()}`
+    ].join("\n");
+  };
+  let recordCount = records.length;
+  let fileCount = files.length;
+  let message = render(recordCount, fileCount, 96);
+  while (Buffer.byteLength(message, "utf8") > messageBytes && (fileCount > 1 || recordCount > 1)) {
+    if (fileCount > 1) fileCount -= 1;
+    else recordCount -= 1;
+    message = render(recordCount, fileCount, 96);
+  }
+  if (Buffer.byteLength(message, "utf8") > messageBytes) {
+    message = render(recordCount, fileCount, 56);
+  }
+  assertStringWithin("Approval message", message, messageBytes);
   return message;
 }
 
@@ -337,23 +374,14 @@ function approvalRequestIdentity(extra: {
   });
 }
 
-function validateElicitationApproval(
-  result: { action: string; content?: Record<string, unknown> },
-  expectedSuffix: string
-): void {
+function validateElicitationApproval(result: { action: string; content?: Record<string, unknown> }): void {
   if (result.action === "decline") throw new Error("Apply approval was declined");
   if (result.action === "cancel") throw new Error("Apply approval was cancelled");
   if (result.action !== "accept") throw new Error("Apply approval action is malformed");
-  if (!result.content || Array.isArray(result.content)) throw new Error("Apply approval response content is malformed");
-  const keys = Object.keys(result.content).sort();
-  if (keys.length !== 2 || keys[0] !== "confirmation" || keys[1] !== "decision") {
+  if (result.content !== undefined &&
+      (!result.content || typeof result.content !== "object" || Array.isArray(result.content) ||
+        Object.keys(result.content).length > 0)) {
     throw new Error("Apply approval response content is malformed");
-  }
-  if (result.content.decision !== "approve") throw new Error("Apply approval decision is malformed");
-  if (typeof result.content.confirmation !== "string" ||
-      !/^[a-f0-9]{8}$/u.test(result.content.confirmation) ||
-      result.content.confirmation !== expectedSuffix) {
-    throw new Error("Apply approval digest confirmation does not match");
   }
 }
 
@@ -379,18 +407,7 @@ function registerApplyTool(server: McpServer, service: McpKeeperService): void {
           message,
           requestedSchema: {
             type: "object",
-            properties: {
-              decision: {
-                type: "string", enum: ["approve"], title: "Approve changeset",
-                description: "Select approve only after reviewing the full preview_update diff."
-              },
-              confirmation: {
-                type: "string", minLength: 8, maxLength: 8,
-                title: `Confirmation code: ${binding.diffDigest.slice(-8)}`,
-                description: "Type the eight hexadecimal characters shown above to confirm this changeset."
-              }
-            },
-            required: ["decision", "confirmation"]
+            properties: {}
           }
         }, {
           signal: extra.signal,
@@ -398,7 +415,7 @@ function registerApplyTool(server: McpServer, service: McpKeeperService): void {
           timeout: 60_000
         });
         extra.signal.throwIfAborted();
-        validateElicitationApproval(result, binding.diffDigest.slice(-8));
+        validateElicitationApproval(result);
       }
       extra.signal.throwIfAborted();
       const authorization = service.issueApplyAuthorization(binding, requestIdentity);
@@ -422,10 +439,10 @@ export function createMcpServer(service: McpKeeperService): McpServer {
   registerTool(server, "scan_scope", "Scan a repository scope and return a bounded summary or cursor-paged files/evidence for an immutable snapshot.", scanInput, readOnlyAnnotations, scopedOperation(service.scanScope));
   registerTool(server, "search_evidence", "Search repository evidence by query and optional design classifications.", searchInput, readOnlyAnnotations, scopedOperation(service.searchEvidence));
   registerTool(server, "detect_drift", "Compare current source evidence with a prior snapshot or design pack.", driftInput, readOnlyAnnotations, packOperation(scopedOperation(service.detectDrift)));
-  registerTool(server, "query_context", "Return the smallest relevant design context for a task, path, or module.", contextInput, readOnlyAnnotations, scopedOperation(service.queryContext));
+  registerTool(server, "query_context", "Return relevant design context for a task, path, or module. The brief view gives compact verified conclusions, evidence locations, and withholding status.", contextInput, readOnlyAnnotations, scopedOperation(service.queryContext));
   registerTool(server, "query_history", "Query stale, terminal, archived, and optionally tombstoned project-design knowledge.", historyInput, readOnlyAnnotations, service.queryHistory);
   registerTool(server, "analyze_redundancy", "Find deterministic semantic-redundancy candidates for explicit Agent and user decisions.", redundancyInput, readOnlyAnnotations, service.analyzeRedundancy);
-  registerTool(server, "preview_update", "Validate a proposed managed update, store an expiring change-set in keeper cache, and return its diff and conflicts without changing the project. Read remaining diff pages with read_preview when incomplete.", previewInput, previewAnnotations, previewOperation(service));
+  registerTool(server, "preview_update", "Validate a proposed managed update and store an expiring change-set in Keeper cache. Return approvalPreview, conflicts, and the first diff page. Use read_preview when more diff detail is needed.", previewInput, previewAnnotations, previewOperation(service));
   registerApplyTool(server, service);
   registerTool(server, "validate_pack", "Validate a project-design knowledge pack, links, records, evidence, and ownership metadata.", validateInput, readOnlyAnnotations, async input => {
     assertSerializedWithin("MCP arguments", input, resolveKeeperLimits({}, await service.getSettings?.()).mcpArgumentBytes);
@@ -439,7 +456,7 @@ export function createMcpServer(service: McpKeeperService): McpServer {
     if (!service.openSettings) throw new Error("Settings panel is unavailable in this service");
     return service.openSettings();
   });
-  registerTool(server, "read_preview", "Read the complete authenticated diff in bounded pages. Continue nextCursor until complete before normal-mode approval.", z.object({ root: nonemptyString, changesetId: nonemptyString, cursor: nonemptyString.optional() }).strict(), readOnlyAnnotations, async input => {
+  registerTool(server, "read_preview", "Read the authenticated diff in bounded pages when more detail is needed. Follow nextCursor to retrieve the complete diff.", z.object({ root: nonemptyString, changesetId: nonemptyString, cursor: nonemptyString.optional() }).strict(), readOnlyAnnotations, async input => {
     if (!service.readPreview) throw new Error("Preview pagination is unavailable in this service");
     return service.readPreview(input);
   });

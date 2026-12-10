@@ -11,7 +11,7 @@ import {
   createApplyApprovalAuthority,
   type ChangesetApprovalBinding
 } from "../src/security/approval.js";
-import { writeV3PackFixture } from "./canonical-pack-fixture.js";
+import { writeCanonicalPackFixture, writeV3PackFixture } from "./canonical-pack-fixture.js";
 import type { ServiceOptions } from "../src/types/schema.js";
 import { createProjectFixture, removeProjectFixture, type ProjectFixture } from "./fixtures.js";
 
@@ -93,12 +93,6 @@ async function withApplyClient(
   }
 }
 
-function suffixFrom(message: string): string {
-  const suffix = /final eight hexadecimal digest characters: ([a-f0-9]{8})\b/u.exec(message)?.[1];
-  if (!suffix) throw new Error("approval message did not contain an eight-character digest suffix");
-  return suffix;
-}
-
 function canonicalJson(value: unknown): string {
   const normalize = (candidate: unknown): unknown => {
     if (Array.isArray(candidate)) return candidate.map(normalize);
@@ -147,6 +141,183 @@ function approvalBinding(overrides: Partial<ChangesetApprovalBinding> = {}): Cha
 }
 
 describe("host-mediated apply approval", () => {
+  test("shows the changed design rule from the validated pack and applies after one acceptance without fields or diff pages", async () => {
+    const api = createProjectDesignKeeper({ cacheDirectory: cacheDirectory(), limits: { preview: { maxDiffBytes: 32 } } });
+    const baseline = await writeV3PackFixture(project());
+    const path = "docs/project-design/manifest.json";
+    await writeFile(join(project().repository, path), `${JSON.stringify(baseline)}\n`, "utf8");
+    const records = baseline.records as Record<string, unknown>[];
+    const candidate = {
+      ...baseline,
+      maintenanceRevision: 2,
+      records: records.map((record) => record.id === "record.convention"
+        ? { ...record, scope: "render graph", statement: "Keep render state in the owning module.", impact: ["Prevents cross-module mutation."] }
+        : record)
+    };
+    const pending = await api.previewUpdate({
+      root: project().repository,
+      pack: candidate,
+      changes: [{ path, content: `${JSON.stringify(candidate)}\n` }]
+    });
+    expect(pending.validation).toMatchObject({ valid: true, errors: [] });
+    expect(pending).toMatchObject({
+      applicable: true,
+      complete: false,
+      approvalPreview: {
+        records: [{
+          action: "changed",
+          id: "record.convention",
+          before: "The project has an atomic convention record.",
+          after: "Keep render state in the owning module.",
+          impact: "Prevents cross-module mutation.",
+          afterScope: "project-design / render graph / convention"
+        }],
+        omittedRecords: 0,
+        files: [{ action: "update", path }],
+        omittedFiles: 0
+      }
+    });
+    const elicitations: Array<{ message: string; requestedSchema: unknown }> = [];
+    await withApplyClient(api, {
+      form: true,
+      onElicit: async (request) => {
+        elicitations.push({ message: String(request.params.message), requestedSchema: request.params.requestedSchema });
+        return { action: "accept" };
+      }
+    }, async (client) => {
+      const result = await client.callTool({
+        name: "apply_update",
+        arguments: { root: project().repository, changesetId: pending.changesetId }
+      });
+      expect(result).toMatchObject({ structuredContent: { applied: true } });
+    });
+    expect(elicitations).toHaveLength(1);
+    expect(elicitations[0].requestedSchema).toEqual({ type: "object", properties: {} });
+    expect(elicitations[0].message).toContain("Keep render state in the owning module.");
+    expect(elicitations[0].message).toContain("Prevents cross-module mutation.");
+    expect(elicitations[0].message).toContain("Scope: project-design / render graph / convention");
+    expect(elicitations[0].message).toContain("read_preview");
+    await expect(readFile(join(project().repository, path), "utf8")).resolves.toContain("Keep render state in the owning module.");
+  });
+
+  test("identifies a changed managed rule body when the manifest record is unchanged", async () => {
+    const api = createProjectDesignKeeper({ cacheDirectory: cacheDirectory() });
+    const baseline = await writeV3PackFixture(project());
+    const manifestPath = "docs/project-design/manifest.json";
+    const documentPath = "docs/project-design/conventions.md";
+    const recordId = "record.convention";
+    const body = "Managed rule detail text appears only in the full diff.\n";
+    await writeFile(join(project().repository, manifestPath), `${JSON.stringify(baseline)}\n`, "utf8");
+    const candidate = { ...baseline, maintenanceRevision: 2 };
+    const pending = await api.previewUpdate({
+      root: project().repository,
+      pack: candidate,
+      changes: [
+        { path: manifestPath, content: `${JSON.stringify(candidate)}\n` },
+        { path: documentPath, managedBlock: { recordId, content: body } }
+      ]
+    });
+    expect(pending.validation).toMatchObject({ valid: true, errors: [] });
+    expect(pending.approvalPreview).toMatchObject({
+      records: [{ action: "changed", id: recordId, detailsChanged: true }],
+      omittedRecords: 0
+    });
+    await withApplyClient(api, {
+      form: true,
+      onElicit: async (request) => {
+        const message = String(request.params.message);
+        expect(message).toContain("Changed record.convention");
+        expect(message).toContain("Managed record details changed.");
+        expect(message).not.toContain(body.trim());
+        return { action: "accept" };
+      }
+    }, async (client) => {
+      const result = await client.callTool({
+        name: "apply_update",
+        arguments: { root: project().repository, changesetId: pending.changesetId }
+      });
+      expect(result).toMatchObject({ structuredContent: { applied: true } });
+    });
+    await expect(readFile(join(project().repository, documentPath), "utf8")).resolves.toContain(body);
+  });
+
+  test("describes the old decision and its proposed replacement without promoting the proposal", async () => {
+    const api = createProjectDesignKeeper({ cacheDirectory: cacheDirectory() });
+    const baseline = await writeV3PackFixture(project());
+    const manifestPath = "docs/project-design/manifest.json";
+    const successorId = "record.pending-render-decision";
+    const replacement = "Queue drawing work after validation.";
+    await writeFile(join(project().repository, manifestPath), `${JSON.stringify(baseline)}\n`, "utf8");
+    const records = baseline.records as Record<string, unknown>[];
+    const previous = records.find((record) => record.id === "record.decision")!;
+    const candidate = {
+      ...baseline,
+      maintenanceRevision: 2,
+      records: [
+        ...records.map((record) => record === previous ? {
+          ...record,
+          lifecycle: { state: "terminal", reason: "replaced", sinceRevision: 2, confirmedRefreshes: 1, successorIds: [successorId] }
+        } : record),
+        { ...previous, id: successorId, statement: replacement, status: "proposed", strength: "pending", approval: "pending" }
+      ]
+    };
+    const pending = await api.previewUpdate({
+      root: project().repository,
+      pack: candidate,
+      changes: [
+        { path: manifestPath, content: `${JSON.stringify(candidate)}\n` },
+        { path: "docs/project-design/decisions.md", managedBlock: { recordId: successorId, content: `${replacement}\n` } }
+      ]
+    });
+    expect(pending.validation).toMatchObject({ valid: true, errors: [] });
+    expect(pending.approvalPreview).toMatchObject({
+      records: [
+        { action: "replaced", id: "record.decision", before: "The project has an atomic decision record.",
+          after: replacement, reason: "replaced", afterClassification: "pending / pending / proposed" },
+        { action: "added", id: successorId, after: replacement, afterClassification: "pending / pending / proposed" }
+      ]
+    });
+    await withApplyClient(api, { form: true, onElicit: async () => ({ action: "accept" }) }, async (client) => {
+      const result = await client.callTool({
+        name: "apply_update",
+        arguments: { root: project().repository, changesetId: pending.changesetId }
+      });
+      expect(result).toMatchObject({ structuredContent: { applied: true } });
+    });
+    const saved = JSON.parse(await readFile(join(project().repository, manifestPath), "utf8")) as typeof candidate;
+    expect(saved.records.find((record) => record.id === successorId)).toMatchObject({
+      status: "proposed", strength: "pending", approval: "pending"
+    });
+  });
+
+  test("describes a deleted legacy rule using the captured baseline", async () => {
+    const api = createProjectDesignKeeper({ cacheDirectory: cacheDirectory() });
+    const candidate = await writeCanonicalPackFixture(project());
+    const recordId = "record.deleted";
+    const records = candidate.records as Record<string, unknown>[];
+    const deleted = { ...records[0], id: recordId, statement: "Use the compatibility renderer for every frame." };
+    const manifestPath = "docs/project-design/manifest.json";
+    const documentPath = "docs/project-design/conventions.md";
+    const document = join(project().repository, documentPath);
+    const body = `${deleted.statement}\n`;
+    const hash = createHash("sha256").update(body, "utf8").digest("hex");
+    const block = `<!-- project-design-keeper:managed record-id="${recordId}" content-hash="sha256:${hash}" -->${body}<!-- /project-design-keeper:managed -->`;
+    await writeFile(document, `${await readFile(document, "utf8")}\n${block}`, "utf8");
+    await writeFile(join(project().repository, manifestPath), `${JSON.stringify({ ...candidate, records: [...records, deleted] })}\n`, "utf8");
+    const pending = await api.previewUpdate({
+      root: project().repository,
+      pack: candidate,
+      changes: [
+        { path: manifestPath, content: `${JSON.stringify(candidate)}\n` },
+        { path: documentPath, managedBlock: { recordId, delete: true } }
+      ]
+    });
+    expect(pending.validation).toMatchObject({ valid: true, errors: [] });
+    expect(pending.approvalPreview).toMatchObject({
+      records: [{ action: "deleted", id: recordId, before: "Use the compatibility renderer for every frame." }]
+    });
+  });
+
   test("fails closed when the client lacks form elicitation", async () => {
     const api = createProjectDesignKeeper({ cacheDirectory: cacheDirectory() });
     const pending = await preview(api);
@@ -166,7 +337,7 @@ describe("host-mediated apply approval", () => {
       .resolves.toContain("hmac-sha256");
   });
 
-  test("elicits an exact typed confirmation and applies once when accepted", async () => {
+  test("shows the affected file without putting arbitrary file bodies in the form", async () => {
     const api = createProjectDesignKeeper({ cacheDirectory: cacheDirectory() });
     const pending = await preview(api);
     const elicitations: Array<{ message: string; requestedSchema: unknown }> = [];
@@ -176,10 +347,7 @@ describe("host-mediated apply approval", () => {
       onElicit: async (request) => {
         const message = String(request.params.message);
         elicitations.push({ message, requestedSchema: request.params.requestedSchema });
-        return {
-          action: "accept",
-          content: { decision: "approve", confirmation: suffixFrom(message) }
-        };
+        return { action: "accept", content: {} };
       }
     }, async (client) => {
       const result = await client.callTool({
@@ -193,7 +361,8 @@ describe("host-mediated apply approval", () => {
     expect(elicitations).toHaveLength(1);
     expect(elicitations[0].message.length).toBeLessThan(16 * 1024);
     expect(elicitations[0].message).toContain("Files: 1 create, 0 update, 0 delete");
-    expect(elicitations[0].message).toContain("preview_update");
+    expect(elicitations[0].message).toContain(".agents/skills/project-design-context/approval.md");
+    expect(elicitations[0].message).toContain("read_preview");
     expect(elicitations[0].message).not.toContain("PRIVATE-FILE-BODY-MUST-NOT-BE-ELICITED");
     expect(elicitations[0].message).not.toContain(cacheDirectory());
     expect(JSON.stringify(elicitations[0].requestedSchema)).not.toContain("PRIVATE-FILE-BODY-MUST-NOT-BE-ELICITED");
@@ -201,13 +370,15 @@ describe("host-mediated apply approval", () => {
     await expect(readFile(targetFile(), "utf8")).resolves.toContain("PRIVATE-FILE-BODY-MUST-NOT-BE-ELICITED");
   });
 
-  test("keeps a 39-file approval compact with a labelled confirmation field and applies the full changeset", async () => {
+  test("shows overflow in a 39-file approval and applies the full changeset", async () => {
     const api = createProjectDesignKeeper({ cacheDirectory: cacheDirectory() });
     const changes = Array.from({ length: 39 }, (_, index) => ({
       path: `.agents/skills/project-design-context/popup-${index}.md`,
       managedBlock: { recordId: `popup.record.${index}`, content: `# Popup regression ${index}\n` }
     }));
     const pending = await api.previewUpdate({ root: project().repository, changes });
+    expect((pending.changes as Array<{ path: string }>).map(({ path }) => path))
+      .toEqual(changes.map(({ path }) => path));
     const binding = await api.inspectChangesetForApproval({
       root: project().repository, changesetId: pending.changesetId
     });
@@ -218,7 +389,7 @@ describe("host-mediated apply approval", () => {
       onElicit: async (request) => {
         const message = String(request.params.message);
         elicitations.push({ message, requestedSchema: request.params.requestedSchema });
-        return { action: "accept", content: { decision: "approve", confirmation: suffixFrom(message) } };
+        return { action: "accept", content: {} };
       }
     }, async (client) => {
       const result = await client.callTool({
@@ -232,31 +403,20 @@ describe("host-mediated apply approval", () => {
     expect(elicitations).toHaveLength(1);
     const { message, requestedSchema } = elicitations[0];
     expect(Buffer.byteLength(message, "utf8")).toBeLessThanOrEqual(1536);
-    expect(message.split("\n").length).toBeLessThanOrEqual(8);
-    expect(suffixFrom(message.split("\n")[0])).toBe(binding.diffDigest.slice(-8));
     expect(message).toContain(binding.changesetId);
     expect(message).toContain(binding.diffDigest);
     expect(message).toContain("Files: 39 create, 0 update, 0 delete");
-    expect(message).toContain("preview_update");
-    expect(message).not.toContain(changes[0].path);
-    expect(requestedSchema).toMatchObject({
-      properties: {
-        decision: { title: expect.any(String), description: expect.any(String), enum: ["approve"] },
-        confirmation: {
-          type: "string", title: expect.stringContaining(binding.diffDigest.slice(-8)),
-          description: expect.any(String), minLength: 8, maxLength: 8
-        }
-      },
-      required: ["decision", "confirmation"]
-    });
-    expect((requestedSchema as { properties: { confirmation: object } }).properties.confirmation)
-      .not.toHaveProperty("default");
+    expect(message).toContain("read_preview");
+    expect(message).toContain(changes[0].path);
+    expect(message).toContain("Additional files in the full diff: 35");
+    expect(message).not.toContain(changes[38].path);
+    expect(requestedSchema).toEqual({ type: "object", properties: {} });
     expect(binding.paths).toHaveLength(39);
     for (const change of changes) {
       await expect(readFile(join(project().repository, change.path), "utf8"))
         .resolves.toContain(change.managedBlock.content);
     }
-  });
+  }, 30_000);
 
   test.each(["decline", "cancel"] as const)("does not mutate when elicitation returns %s", async (action) => {
     const api = createProjectDesignKeeper({ cacheDirectory: cacheDirectory() });
@@ -280,43 +440,13 @@ describe("host-mediated apply approval", () => {
       .resolves.toContain("hmac-sha256");
   });
 
-  test.each([
-    ["malformed content", { decision: "approve" }],
-    ["wrong digest suffix", { decision: "approve", confirmation: "00000000" }],
-    ["wrong decision", { decision: "reject", confirmation: "00000000" }],
-    ["an extra field", { decision: "approve", confirmation: "00000000", extra: "not-allowed" }]
-  ] as const)("does not mutate after accepted elicitation with %s", async (_label, content) => {
+  test("does not mutate when an accepted elicitation adds unsolicited data", async () => {
     const api = createProjectDesignKeeper({ cacheDirectory: cacheDirectory() });
     const pending = await preview(api);
 
     await withApplyClient(api, {
       form: true,
-      onElicit: async (request) => ({
-        action: "accept",
-        content: "confirmation" in content && content.confirmation === "00000000" && content.decision === "approve"
-          ? content
-          : content.decision === "reject"
-            ? { ...content, confirmation: suffixFrom(String(request.params.message)) }
-            : content
-      })
-    }, async (client) => {
-      const result = await client.callTool({
-        name: "apply_update",
-        arguments: { root: project().repository, changesetId: pending.changesetId }
-      });
-      expect(result).toMatchObject({ isError: true });
-    });
-
-    await expect(readFile(targetFile(), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
-  });
-
-  test("does not mutate when an accepted elicitation omits content", async () => {
-    const api = createProjectDesignKeeper({ cacheDirectory: cacheDirectory() });
-    const pending = await preview(api);
-
-    await withApplyClient(api, {
-      form: true,
-      onElicit: async () => ({ action: "accept" })
+      onElicit: async () => ({ action: "accept", content: { extra: "not-allowed" } })
     }, async (client) => {
       const result = await client.callTool({
         name: "apply_update",
@@ -335,17 +465,13 @@ describe("host-mediated apply approval", () => {
 
     await withApplyClient(api, {
       form: true,
-      onElicit: async (request) => {
+      onElicit: async () => {
         const cached = JSON.parse(await readFile(changesetPath, "utf8")) as {
           changes: Array<{ content?: string }>;
         };
         cached.changes[0].content = `${cached.changes[0].content ?? ""}\nTAMPERED-AFTER-INSPECTION\n`;
         await writeFile(changesetPath, `${JSON.stringify(cached, null, 2)}\n`, "utf8");
-        const message = String(request.params.message);
-        return {
-          action: "accept",
-          content: { decision: "approve", confirmation: suffixFrom(message) }
-        };
+        return { action: "accept" };
       }
     }, async (client) => {
       const result = await client.callTool({
@@ -365,27 +491,24 @@ describe("host-mediated apply approval", () => {
 
     await withApplyClient(api, {
       form: true,
-      onElicit: async (request) => {
+      onElicit: async () => {
         await rewriteAuthenticatedChangeset(changesetId, (changeset) => {
           const changes = changeset.changes as Array<Record<string, unknown>>;
           changes[0].content = `${String(changes[0].content)}\nAUTHENTICATED-DIFF-CHANGE\n`;
           const semanticDecisionIds = changeset.semanticDecisionIds as string[];
+          changeset.diff = `${String(changeset.diff)}+AUTHENTICATED-DIFF-CHANGE\n`;
           changeset.diffDigest = `sha256:${createHash("sha256")
-            .update(canonicalJson({ changes, semanticDecisionIds }), "utf8")
+            .update(canonicalJson({ changes, semanticDecisionIds, policy: changeset.policy, diff: changeset.diff }), "utf8")
             .digest("hex")}`;
         });
-        const message = String(request.params.message);
-        return {
-          action: "accept",
-          content: { decision: "approve", confirmation: suffixFrom(message) }
-        };
+        return { action: "accept" };
       }
     }, async (client) => {
       const result = await client.callTool({
         name: "apply_update",
         arguments: { root: project().repository, changesetId }
       });
-      expect(result).toMatchObject({ isError: true });
+      expect(result).toMatchObject({ isError: true, structuredContent: { error: expect.stringMatching(/binding does not match/i) } });
     });
 
     await expect(readFile(targetFile(), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
@@ -398,18 +521,14 @@ describe("host-mediated apply approval", () => {
 
     await withApplyClient(api, {
       form: true,
-      onElicit: async (request) => {
+      onElicit: async () => {
         await rewriteAuthenticatedChangeset(changesetId, (changeset) => {
           changeset.archiveActions = {
             archivedRecordIds: ["record.injected"],
             tombstonedRecordIds: []
           };
         });
-        const message = String(request.params.message);
-        return {
-          action: "accept",
-          content: { decision: "approve", confirmation: suffixFrom(message) }
-        };
+        return { action: "accept" };
       }
     }, async (client) => {
       const result = await client.callTool({
@@ -419,6 +538,29 @@ describe("host-mediated apply approval", () => {
       expect(result).toMatchObject({ isError: true });
     });
 
+    await expect(readFile(targetFile(), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
+  });
+
+  test("rejects an authenticated approval preview change between inspection and apply", async () => {
+    const api = createProjectDesignKeeper({ cacheDirectory: cacheDirectory() });
+    const pending = await preview(api);
+    const changesetId = String(pending.changesetId);
+    await withApplyClient(api, {
+      form: true,
+      onElicit: async () => {
+        await rewriteAuthenticatedChangeset(changesetId, (changeset) => {
+          const preview = changeset.approvalPreview as { files: Array<{ path: string }> };
+          preview.files[0].path = "docs/project-design/different.md";
+        });
+        return { action: "accept" };
+      }
+    }, async (client) => {
+      const result = await client.callTool({
+        name: "apply_update",
+        arguments: { root: project().repository, changesetId }
+      });
+      expect(result).toMatchObject({ isError: true, structuredContent: { error: expect.stringMatching(/binding does not match/i) } });
+    });
     await expect(readFile(targetFile(), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
   });
 
@@ -432,13 +574,9 @@ describe("host-mediated apply approval", () => {
 
     await withApplyClient(api, {
       form: true,
-      onElicit: async (request) => {
+      onElicit: async () => {
         currentTime += 30 * 60 * 1000;
-        const message = String(request.params.message);
-        return {
-          action: "accept",
-          content: { decision: "approve", confirmation: suffixFrom(message) }
-        };
+        return { action: "accept" };
       }
     }, async (client) => {
       const result = await client.callTool({
@@ -531,7 +669,7 @@ describe("host-mediated apply approval", () => {
     })).rejects.toThrow(/expired format|expired-format/i);
   });
 
-  test("inspection returns only canonical summary fields and confirmed semantic IDs", async () => {
+  test("inspection returns the authenticated preview and separately confirmed semantic IDs", async () => {
     const pack = await writeV3PackFixture(project()) as {
       records: Array<Record<string, unknown>>;
     } & Record<string, unknown>;
@@ -555,6 +693,7 @@ describe("host-mediated apply approval", () => {
     });
 
     expect(Object.keys(summary).sort()).toEqual([
+      "approvalPreview",
       "archiveActions",
       "authorizationSource",
       "changesetId",
@@ -573,7 +712,12 @@ describe("host-mediated apply approval", () => {
       archiveActions: { archivedRecordIds: [], tombstonedRecordIds: [] },
       semanticDecisionIds: ["record.architecture"]
     });
-    expect(JSON.stringify(summary)).not.toContain("The project has an atomic architecture record");
+    expect(summary.approvalPreview).toEqual(pending.approvalPreview);
+    expect(summary.approvalPreview?.records).toContainEqual(expect.objectContaining({
+      action: "added", id: "record.architecture",
+      after: "The project has an atomic architecture record.",
+      afterClassification: "required / confirmed / observed"
+    }));
     await expect(readFile(join(project().repository, "docs/project-design/manifest.json"), "utf8"))
       .rejects.toMatchObject({ code: "ENOENT" });
   });
@@ -714,6 +858,26 @@ describe("one-call apply authorization", () => {
     const otherToken = authority.issue(binding, requestIdentity);
     expect(() => authority.consume(otherToken, binding, { requestId: 7, sessionId: "session-a" }))
       .toThrow(/request|identity|authorization|capability/i);
+  });
+
+  test("snapshots the displayed preview when issuing an authorization", () => {
+    const authority = createApplyApprovalAuthority(() => 1_000_000);
+    const binding = approvalBinding({
+      approvalPreview: {
+        records: [{ action: "added", id: "record.required", after: "Always release a captured frame." }],
+        omittedRecords: 0,
+        files: [{ action: "create", path: "docs/project-design/index.md" }],
+        omittedFiles: 0
+      }
+    });
+    const requestIdentity = { requestId: 7 };
+    const token = authority.issue(binding, requestIdentity);
+    const changedToken = authority.issue(binding, requestIdentity);
+    const expected = structuredClone(binding);
+    binding.approvalPreview!.records[0].after = "Release the captured frame when convenient.";
+
+    expect(() => authority.consume(token, expected, requestIdentity)).not.toThrow();
+    expect(() => authority.consume(changedToken, binding, requestIdentity)).toThrow(/binding does not match/i);
   });
 
   test("rejects a capability at its exact expiry", () => {

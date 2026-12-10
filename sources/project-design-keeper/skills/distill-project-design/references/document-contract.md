@@ -19,7 +19,7 @@
 | `docs/project-design/archive/index.md` | Derived navigation for retained archive generations and tombstones |
 | `docs/project-design/archive/generation-NNNNNN.records.jsonl` | Complete terminal records for one immutable archive generation |
 | `docs/project-design/archive/tombstones.jsonl` | Permanent minimal identity and relationship history older than two generations |
-| `.agents/skills/project-design-context/SKILL.md` | Minimal-context routing and task preflight for later agents |
+| `.agents/skills/project-design-context/SKILL.md` | On-demand design context and synchronization of verified decisions |
 
 Use one stable document ID per mapped file. Add one `modules/<slug>.md` per material module; derive a lowercase, filesystem-safe slug and preserve it across refreshes.
 

@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from "node:util";
+import type { ApprovalPreview } from "../changesets/approval-preview.js";
 import type { RuntimePolicy } from "../settings/policy.js";
 
 export interface ChangesetApprovalBinding {
@@ -18,6 +20,7 @@ export interface ChangesetApprovalBinding {
     tombstonedRecordIds: string[];
   };
   semanticDecisionIds: string[];
+  approvalPreview?: ApprovalPreview;
 }
 
 declare const applyAuthorizationBrand: unique symbol;
@@ -55,7 +58,8 @@ function snapshotBinding(binding: ChangesetApprovalBinding): ChangesetApprovalBi
       archivedRecordIds: [...binding.archiveActions.archivedRecordIds],
       tombstonedRecordIds: [...binding.archiveActions.tombstonedRecordIds]
     },
-    semanticDecisionIds: [...binding.semanticDecisionIds]
+    semanticDecisionIds: [...binding.semanticDecisionIds],
+    ...(binding.approvalPreview ? { approvalPreview: structuredClone(binding.approvalPreview) } : {})
   };
 }
 
@@ -78,7 +82,8 @@ function equalBindings(left: ChangesetApprovalBinding, right: ChangesetApprovalB
     left.summary.delete === right.summary.delete &&
     equalStrings(left.archiveActions.archivedRecordIds, right.archiveActions.archivedRecordIds) &&
     equalStrings(left.archiveActions.tombstonedRecordIds, right.archiveActions.tombstonedRecordIds) &&
-    equalStrings(left.semanticDecisionIds, right.semanticDecisionIds);
+    equalStrings(left.semanticDecisionIds, right.semanticDecisionIds) &&
+    isDeepStrictEqual(left.approvalPreview, right.approvalPreview);
 }
 
 export function createApplyApprovalAuthority(now: () => number): ApplyApprovalAuthority {

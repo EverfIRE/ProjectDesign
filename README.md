@@ -29,7 +29,13 @@ Then complete the Codex UI steps:
 
 You can then invoke a plugin skill directly, for example `$distill-project-design`, `$unreal-chaos-physics`, `$surveying-real-time-physics-research`, or `$reproducing-simulation-papers`.
 
-## Keeper settings (1.1.0)
+## Using Keeper
+
+In a project with a Keeper knowledge pack, regular implementation stays in the model's development workflow. The project context skill retrieves relevant, verified decisions for changes to public interfaces, persisted formats, configuration keys, and cross-module contracts. Refresh the pack to upgrade an older project context skill.
+
+When an explicitly decided design change has been implemented and verified, Keeper can synchronize it in the same task. Normal presents a short preview and asks for one approval in the host form. Easy previews, applies, and validates automatically. Full diffs remain available through `read_preview`.
+
+### Keeper settings
 
 Ask Keeper “打开 Keeper 设置” to open its clickable local browser panel. The panel contains an **Easy 模式** switch and a **单次更新合计上限** input (1–64 MiB; default 8). Settings persist for the current user's Keeper installation across projects and upgrades. Save applies to the next operation without restarting.
 
@@ -65,6 +71,8 @@ npm run build
 npm run smoke
 npm run package:verify
 ```
+
+The [on-demand model benchmark](sources/project-design-keeper/.plugin-eval/README.md) compares the current build, Keeper 1.1.1, and development with Keeper disabled.
 
 Run the repository distribution contract from the repository root:
 

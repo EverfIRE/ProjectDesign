@@ -56,11 +56,7 @@ async function connectServer(server: McpServer, form = false): Promise<{ client:
     form ? { capabilities: { elicitation: { form: {} } } } : undefined
   );
   if (form) {
-    client.setRequestHandler(ElicitRequestSchema, async (request) => {
-      const suffix = /final eight hexadecimal digest characters: ([a-f0-9]{8})\b/u.exec(String(request.params.message))?.[1];
-      if (!suffix) throw new Error("approval digest suffix was not elicited");
-      return { action: "accept", content: { decision: "approve", confirmation: suffix } };
-    });
+    client.setRequestHandler(ElicitRequestSchema, async () => ({ action: "accept", content: {} }));
   }
   await server.connect(serverTransport);
   await client.connect(clientTransport);
@@ -152,9 +148,8 @@ describe("Project Design Keeper MCP protocol", () => {
       expect(listed.tools.map((tool) => tool.name).sort()).toEqual(expectedTools);
 
       const instructions = client.getInstructions() ?? "";
-      expect(instructions.slice(0, 512)).toMatch(
-        /scan\/search.*preview.*diff\/conflicts.*apply.*unexpired change-set.*Normal mode requires explicit user confirmation/is
-      );
+      expect(instructions).toMatch(/scan or search.*preview.*approvalPreview and conflicts.*apply.*unexpired change-set/is);
+      expect(instructions).toMatch(/Normal mode asks for one confirmation in the apply_update form/iu);
 
       const byName = Object.fromEntries(listed.tools.map((tool) => [tool.name, tool]));
       for (const name of ["scan_scope", "search_evidence", "detect_drift", "query_context", "query_history", "analyze_redundancy", "validate_pack"]) {
@@ -188,7 +183,7 @@ describe("Project Design Keeper MCP protocol", () => {
         scan_scope: ["root", "path", "previousSnapshot", "view", "cursor", "limit"],
         search_evidence: ["root", "path", "query", "domain", "domains", "status", "statuses"],
         detect_drift: ["root", "path", "previousSnapshot", "sourceRevision", "pack", "requiredEvidence", "view", "cursor", "limit"],
-        query_context: ["root", "path", "query", "paths", "module", "modules", "maxRecords", "maxEvidence"],
+        query_context: ["root", "path", "query", "paths", "module", "modules", "view", "maxRecords", "maxEvidence"],
         query_history: ["root", "query", "recordIds", "paths", "modules", "includeTombstones", "cursor", "limit"],
         analyze_redundancy: ["root", "query", "paths", "modules"],
         preview_update: ["root", "path", "changes", "expectedContentHash", "pack", "analysisId", "redundancyDecisions"],
@@ -220,6 +215,18 @@ describe("Project Design Keeper MCP protocol", () => {
         expect(schema.additionalProperties).toBe(false);
         expect(JSON.stringify(schema)).not.toMatch(/"(?:approved|approval|confirmation|token|nonce|digest|diffDigest)"\s*:/iu);
       }
+    });
+  });
+
+  test("forwards the optional brief view and rejects unknown query context views", async () => {
+    const service = stubService();
+    await withService(service, async (client) => {
+      const argumentsWithView = { root: "C:/project", query: "garden", view: "brief" };
+      expectProtocolResult(await client.callTool({ name: "query_context", arguments: argumentsWithView }));
+      await expect(client.callTool({
+        name: "query_context", arguments: { ...argumentsWithView, view: "unknown" }
+      })).resolves.toMatchObject({ isError: true });
+      expect(service.queryContext).toHaveBeenCalledExactlyOnceWith(argumentsWithView);
     });
   });
 
@@ -281,7 +288,7 @@ describe("Project Design Keeper MCP protocol", () => {
     const server = createMcpServer(service);
     vi.spyOn(server.server, "elicitInput").mockResolvedValue({
       action: "unexpected",
-      content: { decision: "approve", confirmation: "aaaaaaaa" }
+      content: {}
     } as never);
     const { client } = await connectServer(server, true);
     try {
@@ -319,7 +326,7 @@ describe("Project Design Keeper MCP protocol", () => {
     const server = createMcpServer(service);
     const elicitation = vi.spyOn(server.server, "elicitInput").mockResolvedValue({
       action: "accept",
-      content: { decision: "approve", confirmation: "aaaaaaaa" }
+      content: {}
     });
     const { client } = await connectServer(server, true);
     try {
@@ -329,7 +336,7 @@ describe("Project Design Keeper MCP protocol", () => {
       });
       expect(result.isError).not.toBe(true);
       const message = String(elicitation.mock.calls[0][0].message);
-      expect(message).toContain("Records: 1 archive, 1 tombstone; semantic confirmations: 0");
+      expect(message).toContain("History: 1 archive, 1 tombstone. Separate semantic decisions: 0");
       expect(message).not.toContain("record.archived");
       expect(message).not.toContain("record.tombstoned");
       expect(message).toContain("\\u200b");
@@ -344,6 +351,7 @@ describe("Project Design Keeper MCP protocol", () => {
   });
 
   test("bounds approval display for long Unicode roots and large record lists without shortening the authorization", async () => {
+    const longLabel = "規則".repeat(16);
     const binding: ChangesetApprovalBinding = {
       root: `C:/${"项目😀".repeat(1000)}/repository`,
       changesetId: "123e4567-e89b-12d3-a456-426614174000",
@@ -355,12 +363,32 @@ describe("Project Design Keeper MCP protocol", () => {
         archivedRecordIds: Array.from({ length: 500 }, (_, index) => `archived.${index}`),
         tombstonedRecordIds: Array.from({ length: 500 }, (_, index) => `tombstoned.${index}`)
       },
-      semanticDecisionIds: Array.from({ length: 500 }, (_, index) => `confirmed.${index}`)
+      semanticDecisionIds: Array.from({ length: 500 }, (_, index) => `confirmed.${index}`),
+      approvalPreview: {
+        records: Array.from({ length: 4 }, (_, index) => ({
+          action: "replaced",
+          id: `record.${index}${"x".repeat(70)}`,
+          before: longLabel,
+          after: longLabel,
+          previousImpact: longLabel,
+          impact: longLabel,
+          reason: longLabel,
+          beforeClassification: "required / confirmed / observed",
+          afterClassification: "preferred / confirmed / declared",
+          beforeScope: longLabel,
+          afterScope: longLabel,
+          detailsChanged: true,
+          additionalSuccessors: 1000
+        })),
+        omittedRecords: 496,
+        files: Array.from({ length: 4 }, () => ({ action: "update", path: longLabel })),
+        omittedFiles: 196
+      }
     };
     const service = stubService({ inspectChangesetForApproval: vi.fn(async () => binding) });
     const server = createMcpServer(service);
     const elicitation = vi.spyOn(server.server, "elicitInput").mockResolvedValue({
-      action: "accept", content: { decision: "approve", confirmation: "aaaaaaaa" }
+      action: "accept", content: {}
     });
     const { client } = await connectServer(server, true);
     try {
@@ -371,10 +399,14 @@ describe("Project Design Keeper MCP protocol", () => {
       expect(result.isError).not.toBe(true);
       const message = String(elicitation.mock.calls[0][0].message);
       expect(Buffer.byteLength(message, "utf8")).toBeLessThanOrEqual(1536);
-      expect(message.split("\n").length).toBeLessThanOrEqual(8);
       expect(message).toContain("(shortened)");
       expect(message).toContain("Files: 120 create, 60 update, 20 delete");
-      expect(message).toContain("Records: 500 archive, 500 tombstone; semantic confirmations: 500");
+      expect(message).toContain("History: 500 archive, 500 tombstone. Separate semantic decisions: 500");
+      expect(message).toContain("Before: “規則");
+      expect(message).toContain("After: “規則");
+      expect(message).toContain("Impact: 規則");
+      expect(message).toContain("Additional design record changes in the full diff: 499");
+      expect(message).toContain("Additional files in the full diff: 199");
       expect(service.issueApplyAuthorization).toHaveBeenCalledWith(binding, expect.any(Object));
       expect(binding.paths).toHaveLength(200);
       expect(binding.archiveActions.archivedRecordIds).toHaveLength(500);

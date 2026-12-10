@@ -2,10 +2,10 @@ import { createHash } from "node:crypto";
 import { execFile as execFileCallback } from "node:child_process";
 import { lstat, open, opendir, realpath, stat } from "node:fs/promises";
 import type { BigIntStats } from "node:fs";
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { performance } from "node:perf_hooks";
 import { promisify, TextDecoder } from "node:util";
-import { safeRepositoryPath } from "../types/schema.js";
+import { safeRepositoryPath, stableId, strictHistoryKnowledgeRecordSchema } from "../types/schema.js";
 import { assessRecord, type EvidenceRef } from "../knowledge/model.js";
 import {
   assertCursorCurrent,
@@ -1804,34 +1804,454 @@ export async function searchEvidence(input: Record<string, unknown>, options: Se
   };
 }
 
+const projectWideScopes = new Set([".", "global", "project", "project-wide", "repository", "repository-wide", "root"]);
+const fingerprintPattern = /^sha256:[a-f0-9]{64}$/u;
+const briefStatementMaxBytes = 4 * 1024;
+const briefScopeMaxBytes = 1024;
+const briefRecordId = stableId.max(256);
+const briefSchema3State = strictHistoryKnowledgeRecordSchema.innerType().pick({
+  status: true, lifecycle: true, strength: true, approval: true
+});
+const briefWordSegmenter = new Intl.Segmenter("en", { granularity: "word" });
+const briefQueryStopWords = new Set([
+  "add", "and", "are", "can", "change", "could", "does", "for", "from", "had", "has", "have", "how", "into", "make",
+  "should", "still", "than", "that", "the", "their", "then", "there", "they", "this", "update", "use", "was", "what",
+  "when", "where", "which", "while", "will", "with", "would", "在", "中", "的", "了", "是否", "如何"
+]);
+
+function terminalRecord(record: ManifestRecord): boolean {
+  const lifecycle = record.lifecycle;
+  return record.status === "superseded" ||
+    Boolean(lifecycle && typeof lifecycle === "object" && !Array.isArray(lifecycle) && (lifecycle as ManifestRecord).state === "terminal");
+}
+
+function normalizedBriefPath(path: string): string {
+  return repositoryPath(path.trim()).replace(/^\.\//u, "").replace(/\/+$/u, "");
+}
+
+function normalizedBriefModule(module: string): string {
+  return module.trim().replace(/^module:\s*/iu, "").toLocaleLowerCase("en-US");
+}
+
+function isNormativeRecord(record: ManifestRecord): boolean {
+  return record.approval === "confirmed" && (record.strength === "required" || record.strength === "preferred");
+}
+
+function briefSearchText(text: string): string {
+  return text.normalize("NFKC")
+    .replace(/([\p{Ll}\p{N}])(\p{Lu})/gu, "$1 $2")
+    .replace(/[_-]/gu, " ")
+    .toLocaleLowerCase("en-US");
+}
+
+function briefWordStem(word: string): string {
+  return /^[a-z]{4,}[^s]s$/u.test(word) ? word.slice(0, -1) : word;
+}
+
+function briefQueryTerms(query: string): Set<string> {
+  const terms = new Set<string>();
+  for (const { segment, isWordLike } of briefWordSegmenter.segment(query)) {
+    if (!isWordLike || briefQueryStopWords.has(segment) || (segment.length < 3 && !/\p{Script=Han}/u.test(segment))) continue;
+    terms.add(briefWordStem(segment));
+    if (terms.size === 16) break;
+  }
+  return terms;
+}
+
+function briefMatchScore(record: ManifestRecord, query: string, terms: Set<string>): number {
+  if (!query) return 0;
+  const fields = ["id", "statement", "scope", "domain", "summary", "paths", "path", "module", "modules", "impact"];
+  const metadata = fields.flatMap((field) => asArray(record[field])).join(" ");
+  const haystack = briefSearchText(metadata.slice(0, 16 * 1024));
+  if (haystack.includes(query)) return terms.size + 1;
+  if (terms.size === 0) return 0;
+
+  const matches = new Set<string>();
+  for (const { segment, isWordLike } of briefWordSegmenter.segment(haystack)) {
+    if (!isWordLike) continue;
+    const word = briefWordStem(segment);
+    if (terms.has(word)) matches.add(word);
+    if (matches.size === terms.size) break;
+  }
+  return matches.size;
+}
+
+function modulePathPart(module: string): string {
+  return `/${module.replaceAll(".", "/")}/`;
+}
+
+function briefCandidates(
+  manifest: Manifest,
+  query: string,
+  paths: string[],
+  modules: string[],
+  options: ServiceOptions,
+  budget: ScopeOperationBudget
+): ManifestRecord[] {
+  const queryTerm = briefSearchText(query.trim().slice(0, 1024));
+  const queryTerms = briefQueryTerms(queryTerm);
+  const pathTerms = paths.map(normalizedBriefPath).filter((path) => safeRepositoryPath(path));
+  const selectedPaths = pathTerms.length > 0 ? pathSelector(pathTerms, budget, options) : undefined;
+  const directPathKeys = new Set(pathTerms.map(pathKey));
+  const selectedPathKeys = pathTerms.map((path) => `/${pathKey(path)}/`);
+  const moduleTerms = new Set(modules.map(normalizedBriefModule).filter(Boolean));
+  const modulePathParts = [...moduleTerms].map(modulePathPart);
+  const scoped = Boolean(selectedPaths) || moduleTerms.size > 0;
+  if (!scoped && !queryTerm) return [];
+
+  const documentPathsById = new Map<string, string>();
+  const documentPathKeys = new Set<string>();
+  for (const document of manifest.documents) {
+    if (typeof document.path !== "string" || !safeRepositoryPath(document.path, true)) continue;
+    documentPathKeys.add(pathKey(document.path));
+    if (typeof document.id === "string") documentPathsById.set(document.id, document.path);
+  }
+
+  const matches: Array<{ record: ManifestRecord; priority: number; score: number }> = [];
+  for (const record of manifest.records) {
+    consumeSelectorWork(budget, options, "record-filter");
+    const scope = typeof record.scope === "string" ? record.scope.trim() : "";
+    const scopePath = /^(?:path|file|directory):\s*(.+)$/iu.exec(scope)?.[1] ?? (/[\\/]/u.test(scope) ? scope : "");
+    const scopeModule = /^module:\s*(.+)$/iu.exec(scope)?.[1];
+    const ownPaths = [normalizedBriefPath(scopePath)].filter((path) => safeRepositoryPath(path));
+    const documentPaths: string[] = [];
+    const ownerPath = typeof record.ownerDocument === "string" ? documentPathsById.get(record.ownerDocument) : undefined;
+    if (ownerPath) documentPaths.push(ownerPath);
+    for (const fieldPath of [...asArray(record.paths), ...asArray(record.path)]) {
+      const path = normalizedBriefPath(fieldPath);
+      if (!safeRepositoryPath(path)) continue;
+      if (documentPathKeys.has(pathKey(path))) documentPaths.push(path);
+      else ownPaths.push(path);
+    }
+    const ownModules = [...asArray(record.modules), ...asArray(record.module), ...(scopeModule ? [scopeModule] : [])]
+      .map(normalizedBriefModule).filter(Boolean);
+    const global = ownPaths.length === 0 && ownModules.length === 0 && projectWideScopes.has(scope.toLocaleLowerCase("en-US"));
+    if (scoped && !global) {
+      const pathMatch = selectedPaths && ownPaths.some((path) => pathSelectorMatches(selectedPaths, path, budget, options));
+      const moduleMatch = ownModules.some((module) => moduleTerms.has(module) || moduleTerms.has(module.split(/[./]/u).at(-1)!));
+      if (selectedPaths && ownPaths.length > 0 && !pathMatch) continue;
+      if (moduleTerms.size > 0 && ownModules.length > 0 && !moduleMatch) continue;
+
+      const scopeNameMatch = moduleTerms.has(normalizedBriefModule(scope));
+      const documentMatch = selectedPaths && documentPaths.some((path) => pathSelectorMatches(selectedPaths, path, budget, options));
+      if (!pathMatch && !moduleMatch && !scopeNameMatch && !documentMatch) {
+        const inferredPathMatch = ownModules.some((module) => {
+          const part = modulePathPart(module);
+          return selectedPathKeys.some((path) => {
+            consumeSelectorWork(budget, options, "record-filter");
+            return path.includes(part);
+          });
+        });
+        const inferredModuleMatch = ownPaths.some((path) => {
+          const pathKeyWithSlashes = `/${pathKey(path)}/`;
+          return modulePathParts.some((part) => {
+            consumeSelectorWork(budget, options, "record-filter");
+            return pathKeyWithSlashes.includes(part);
+          });
+        });
+        const evidencePathMatch = selectedPaths && (moduleTerms.size === 0 || ownModules.length === 0) &&
+          recordEvidence(record).some(({ path }) => safeRepositoryPath(path) && pathSelectorMatches(selectedPaths, path, budget, options));
+        if (!inferredPathMatch && !inferredModuleMatch && !evidencePathMatch) continue;
+      }
+    }
+
+    const terminal = terminalRecord(record);
+    const rule = scoped && !terminal && isNormativeRecord(record);
+    const score = briefMatchScore(record, queryTerm, queryTerms);
+    const exactTerminalPath = terminal && directPathKeys.size > 0 && (
+      recordEvidence(record).some(({ path }) => safeRepositoryPath(path) && directPathKeys.has(pathKey(path))) ||
+      documentPaths.some((path) => directPathKeys.has(pathKey(path))) ||
+      ownPaths.some((path) => directPathKeys.has(pathKey(path)) &&
+        (/^file:/iu.test(scope) || (!/^directory:/iu.test(scope) && extname(path) !== "")))
+    );
+    if (!rule && !exactTerminalPath && score === 0 && (queryTerm || global)) continue;
+    if (terminal && queryTerm && !exactTerminalPath && score < Math.min(2, queryTerms.size)) continue;
+    const priority = rule ? 1 : 0;
+    matches.push({ record, score, priority });
+  }
+  return matches.sort((left, right) => right.priority - left.priority || right.score - left.score).map(({ record }) => record);
+}
+
+interface BriefEvidenceReference {
+  path: string;
+  line: number;
+  endLine?: number;
+  excerptHash?: string;
+}
+
+function briefEvidence(record: ManifestRecord): BriefEvidenceReference[] | undefined {
+  const evidence = recordEvidence(record);
+  if (!Array.isArray(record.evidence) || evidence.length !== record.evidence.length) return undefined;
+  const raw = record.evidence as Array<string | EvidenceRef>;
+  const references: BriefEvidenceReference[] = [];
+  for (const [index, { path, line, endLine }] of evidence.entries()) {
+    const item = raw[index]!;
+    if (!safeRepositoryPath(path) || (typeof item !== "string" &&
+      (!Number.isSafeInteger(item.startLine) || (item.endLine !== undefined && !Number.isSafeInteger(item.endLine)) ||
+       typeof item.excerptHash !== "string" || !fingerprintPattern.test(item.excerptHash)))) return undefined;
+    references.push({
+      path, line,
+      ...(endLine !== undefined && endLine > line ? { endLine } : {}),
+      ...(typeof item !== "string" ? { excerptHash: item.excerptHash } : {})
+    });
+  }
+  return references;
+}
+
+type BriefEvidenceFile =
+  | { state: "read"; fingerprint: string; lines: Evidence[]; hashes: Map<string, string | undefined> }
+  | { state: "deleted" | "unavailable" };
+
+async function readBriefEvidenceFile(
+  root: string,
+  path: string,
+  evidenceBudget: CounterBudget,
+  options: ServiceOptions,
+  budget: ScopeOperationBudget
+): Promise<BriefEvidenceFile> {
+  const absolutePath = resolve(root, path);
+  try {
+    budget.repositoryFiles.consume();
+  } catch {
+    return { state: "unavailable" };
+  }
+  await runBeforeRepositoryStatHook(options, absolutePath, budget);
+  let metadata;
+  try {
+    metadata = await lstat(absolutePath, { bigint: true });
+  } catch (error) {
+    return { state: (error as NodeJS.ErrnoException).code === "ENOENT" ? "deleted" : "unavailable" };
+  }
+  const size = Number(metadata.size);
+  if (!metadata.isFile() || !Number.isSafeInteger(size) || size > budget.maxFileBytes) return { state: "unavailable" };
+  try {
+    budget.repositoryBytes.consume(size);
+  } catch {
+    return { state: "unavailable" };
+  }
+  const { file, evidence } = await readIndexedFile({
+    absolutePath, outputPath: path, bytes: new ByteBudget("brief evidence file bytes", size), evidence: evidenceBudget,
+    deadline: budget.deadline, maxFileBytes: budget.maxFileBytes
+  }, { beforeOpen: (filePath) => runBeforeRepositoryContentHook(options, filePath, budget) });
+  return file
+    ? { state: "read", fingerprint: file.fingerprint, lines: evidence, hashes: new Map() }
+    : { state: "unavailable" };
+}
+
+function briefExcerptHash(file: Extract<BriefEvidenceFile, { state: "read" }>, start: number, end: number, budget: ScopeOperationBudget): string | undefined {
+  const key = `${start}:${end}`;
+  if (!file.hashes.has(key)) {
+    const digest = createHash("sha256");
+    for (let line = start; line <= end; line += 1) {
+      budget.deadline.check();
+      const chunk = file.lines[line - 1];
+      if (!chunk || chunk.truncated) {
+        file.hashes.set(key, undefined);
+        return undefined;
+      }
+      if (line !== start) digest.update("\n");
+      digest.update(chunk.text, "utf8");
+    }
+    file.hashes.set(key, `sha256:${digest.digest("hex")}`);
+  }
+  return file.hashes.get(key);
+}
+
+interface BriefWithheldRecord {
+  id: string;
+  reason: "stale" | "terminal" | "unverified";
+  reasons: string[];
+}
+
+function briefFileKey(path: string): string {
+  return process.platform === "win32" ? pathKey(path) : path;
+}
+
+function briefRevisionLookup(previous: unknown, budget: ScopeOperationBudget): (path: string) => string | undefined {
+  const files = typeof previous === "object" && previous !== null && "files" in previous ? previous.files : previous;
+  let byWindowsPath: Map<string, string | null> | undefined;
+  return (path) => {
+    if (!files || typeof files !== "object" || Array.isArray(files)) return undefined;
+    const exact = Object.hasOwn(files, path) ? (files as Record<string, unknown>)[path] : undefined;
+    if (typeof exact === "string" && fingerprintPattern.test(exact)) return exact;
+    if (process.platform !== "win32") return undefined;
+    if (!byWindowsPath) {
+      byWindowsPath = new Map();
+      for (const [revisionPath, fingerprint] of Object.entries(revisionFiles(previous, undefined, budget.deadline))) {
+        if (!fingerprintPattern.test(fingerprint)) continue;
+        const key = pathKey(revisionPath);
+        const existing = byWindowsPath.get(key);
+        byWindowsPath.set(key, existing === undefined || existing === fingerprint ? fingerprint : null);
+      }
+    }
+    return byWindowsPath.get(pathKey(path)) ?? undefined;
+  };
+}
+
+function briefDuplicateIds(records: ManifestRecord[], selected: ManifestRecord[], budget: ScopeOperationBudget): Set<string> {
+  const selectedIds = new Set(selected.map(({ id }) => id));
+  const seen = new Set<string>();
+  const duplicates = new Set<string>();
+  for (const { id } of records) {
+    budget.deadline.check();
+    if (typeof id !== "string" || !selectedIds.has(id)) continue;
+    if (seen.has(id)) duplicates.add(id);
+    else seen.add(id);
+  }
+  return duplicates;
+}
+
+function briefEmpty(reason: "no-manifest" | "no-match"): Record<string, unknown> {
+  return { records: [], freshness: { scope: "selected-record-evidence", status: "unknown", comparedFiles: 0 }, reason };
+}
+
+async function queryContextBrief(
+  scope: ResolvedScope,
+  manifest: Manifest | undefined,
+  query: string,
+  paths: string[],
+  modules: string[],
+  maxRecords: number,
+  maxEvidence: number,
+  options: ServiceOptions,
+  budget: ScopeOperationBudget
+): Promise<Record<string, unknown>> {
+  if (!manifest) return briefEmpty("no-manifest");
+  const target = repositoryPath(relative(scope.root, scope.target));
+  const candidates = briefCandidates(manifest, query, target && paths.length === 0 ? [target] : paths, modules, options, budget);
+  if (candidates.length === 0) return briefEmpty("no-match");
+
+  const selected = candidates.slice(0, maxRecords);
+  const duplicateIds = briefDuplicateIds(manifest.records, selected, budget);
+  const reportedDuplicates = new Set<string>();
+  const revision = briefRevisionLookup(manifest.sourceRevision, budget);
+  const files = new Map<string, BriefEvidenceFile>();
+  const evidenceBudget = new CounterBudget("brief file evidence", budget.maxEvidence);
+  const withheld: BriefWithheldRecord[] = [];
+  const current: Array<{ id: string; record: ManifestRecord; references: BriefEvidenceReference[] }> = [];
+
+  for (const record of selected) {
+    budget.deadline.check();
+    const canonicalId = briefRecordId.safeParse(record.id);
+    const id = canonicalId.success ? canonicalId.data : "unknown-record";
+    if (canonicalId.success && duplicateIds.has(id)) {
+      if (!reportedDuplicates.has(id)) withheld.push({ id, reason: "unverified", reasons: ["record-id-duplicate"] });
+      reportedDuplicates.add(id);
+      continue;
+    }
+    const invalidSchema3State = manifest.schemaVersion === "3.0" && !briefSchema3State.safeParse({
+      status: record.status, lifecycle: record.lifecycle, strength: record.strength, approval: record.approval
+    }).success;
+    if (canonicalId.success && !invalidSchema3State && terminalRecord(record)) {
+      withheld.push({ id, reason: "terminal", reasons: [] });
+      continue;
+    }
+    const references = briefEvidence(record);
+    const reasons = new Set<string>();
+    if (!canonicalId.success || invalidSchema3State || typeof record.statement !== "string" || !record.statement.trim() ||
+      typeof record.scope !== "string" || !record.scope.trim() || Buffer.byteLength(record.scope, "utf8") > briefScopeMaxBytes ||
+      !["required", "preferred", "informational", "pending"].includes(record.strength as string) ||
+      !["confirmed", "not-required", "pending"].includes(record.approval as string)) reasons.add("record-metadata-invalid");
+    if (typeof record.statement === "string" && Buffer.byteLength(record.statement, "utf8") > briefStatementMaxBytes) {
+      reasons.add("record-statement-too-large");
+    }
+    if (record.status === "proposed" || record.status === "conflicted" || record.strength === "pending" || record.approval === "pending" ||
+      ((record.strength === "required" || record.strength === "preferred") && !isNormativeRecord(record))) reasons.add("record-not-current");
+    if (!references) reasons.add("evidence-reference-invalid");
+    else if (references.length === 0) reasons.add("evidence-required");
+    else if (references.some(({ path }) => !revision(path))) reasons.add("evidence-source-unrevisioned");
+    if (!references || reasons.size > 0) {
+      withheld.push({ id, reason: "unverified", reasons: [...reasons] });
+      continue;
+    }
+
+    let stale = false;
+    for (const reference of references) {
+      budget.deadline.check();
+      const key = briefFileKey(reference.path);
+      let file = files.get(key);
+      if (!file) {
+        file = await readBriefEvidenceFile(scope.root, reference.path, evidenceBudget, options, budget);
+        files.set(key, file);
+      }
+      if (file.state !== "read") {
+        reasons.add(`evidence-source-${file.state}`);
+        if (file.state === "deleted") stale = true;
+        continue;
+      }
+      if (file.fingerprint !== revision(reference.path)) {
+        reasons.add("evidence-source-modified");
+        stale = true;
+        continue;
+      }
+      const endLine = reference.endLine ?? reference.line;
+      if (endLine > file.lines.length) {
+        reasons.add("evidence-line-invalid");
+        stale = true;
+      } else if (reference.excerptHash) {
+        const hash = briefExcerptHash(file, reference.line, endLine, budget);
+        if (hash === undefined) reasons.add("evidence-excerpt-unavailable");
+        else if (hash !== reference.excerptHash) {
+          reasons.add("evidence-excerpt-mismatch");
+          stale = true;
+        }
+      }
+    }
+    if (reasons.size > 0) {
+      withheld.push({ id, reason: stale ? "stale" : "unverified", reasons: [...reasons] });
+      continue;
+    }
+    current.push({ id, record, references });
+  }
+
+  const displayed = current.slice(0, maxEvidence);
+  let remainingLocators = maxEvidence;
+  const records = displayed.map(({ id, record, references }, index) => {
+    const availableLocators = remainingLocators - (displayed.length - index - 1);
+    const evidence = references.slice(0, availableLocators).map(({ path, line, endLine }) =>
+      ({ path, line, ...(endLine === undefined ? {} : { endLine }) }));
+    remainingLocators -= evidence.length;
+    return { id, statement: record.statement, scope: record.scope, strength: record.strength, approval: record.approval, evidence };
+  });
+
+  const counts = { stale: 0, terminal: 0, unverified: 0 };
+  for (const { reason } of withheld) counts[reason] += 1;
+  const comparedFiles = [...files.values()].filter((file) => file.state === "read").length;
+  return {
+    records,
+    freshness: {
+      scope: "selected-record-evidence",
+      status: counts.stale > 0 ? "stale" : counts.unverified > 0 || current.length === 0 ? "unknown" : "fresh",
+      comparedFiles
+    },
+    ...(withheld.length > 0 ? { withheld: { counts, records: withheld } } : {}),
+    ...(selected.length < candidates.length || displayed.length < current.length ? { moreRecords: true } : {})
+  };
+}
+
 export async function queryContext(input: Record<string, unknown>, options: ServiceOptions = {}): Promise<Record<string, unknown>> {
+  if (input.view !== undefined && input.view !== "brief") throw new Error("Context view must be brief");
   const query = typeof input.query === "string" ? input.query : "";
   const paths = asArray(input.paths);
   const modules = asArray(input.modules ?? input.module);
-  const maxRecords = boundedInteger(input.maxRecords, 20, 100, "maxRecords");
-  const maxEvidence = boundedInteger(input.maxEvidence, 100, 500, "maxEvidence");
+  const brief = input.view === "brief";
+  const maxRecords = boundedInteger(input.maxRecords, brief ? 8 : 20, 100, "maxRecords");
+  const maxEvidence = boundedInteger(input.maxEvidence, brief ? 12 : 100, 500, "maxEvidence");
   const budget = createScopeOperationBudget(options);
   const scope = await resolveScope(scopeInput(input), options, budget);
   const manifest = await manifestFor(scope, options, budget);
+  if (brief) return queryContextBrief(scope, manifest, query, paths, modules, maxRecords, maxEvidence, options, budget);
   const evidencePaths = manifest ? manifestEvidencePaths(manifest, budget) : [];
   const result = manifest && evidencePaths.length > 0
     ? await scanSelectedPaths(scope.root, evidencePaths, manifest.sourceRevision, options, false, budget)
     : await scan(scopeInput(input), options, false, budget);
   const related = matchingRecords(manifest, query, paths, modules, result.chunks, options, budget).slice(0, maxRecords);
   const verified = freshnessFor(result, manifest?.sourceRevision, related, options.now ?? Date.now, manifest?.schemaVersion);
-  const currentStates = verified.records.filter((state) => {
-    const lifecycle = state.record.lifecycle;
-    const terminal = state.record.status === "superseded" ||
-      (lifecycle && typeof lifecycle === "object" && !Array.isArray(lifecycle) && (lifecycle as ManifestRecord).state === "terminal");
-    return state.verification === "verified" && !terminal;
-  });
+  const currentStates = verified.records.filter((state) => state.verification === "verified" && !terminalRecord(state.record));
   const currentRecords = currentStates.map((state) => state.record as ManifestRecord);
   const withheldRecords = verified.records.flatMap((state) => {
-    const lifecycle = state.record.lifecycle;
-    const terminal = state.record.status === "superseded" ||
-      (lifecycle && typeof lifecycle === "object" && !Array.isArray(lifecycle) && (lifecycle as ManifestRecord).state === "terminal");
     const id = typeof state.record.id === "string" ? state.record.id : "unknown-record";
-    if (terminal) return [{ id, reason: "terminal", reasons: state.reasons }];
+    if (terminalRecord(state.record)) return [{ id, reason: "terminal", reasons: state.reasons }];
     if (state.verification === "historical") return [{ id, reason: "stale", reasons: state.reasons }];
     if (state.verification === "unverified") return [{ id, reason: "unverified", reasons: state.reasons }];
     return [];

@@ -600,9 +600,11 @@ test("release and complete source are separate trees", async () => {
   assert.equal(releasePackage.version, "1.1.1");
   assert.equal(Object.hasOwn(releasePackage, "scripts"), false);
   assert.equal(Object.hasOwn(releasePackage, "devDependencies"), false);
-  const releaseSkill = await readFile(path.join(repoRoot, "plugins", pluginName, "skills", "distill-project-design", "SKILL.md"), "utf8");
-  assert.match(releaseSkill, /codex plugin marketplace upgrade project-design-keeper/u);
-  assert.doesNotMatch(releaseSkill, /codex plugin upgrade project-design-keeper/u);
+  const skillRoot = path.join(repoRoot, "plugins", pluginName, "skills", "distill-project-design");
+  const releaseSkill = await readFile(path.join(skillRoot, "SKILL.md"), "utf8");
+  const workflow = await readFile(path.join(skillRoot, "references", "workflow.md"), "utf8");
+  assert.doesNotMatch(releaseSkill, /codex plugin (?:marketplace )?upgrade|activate-installed-plugin\.ps1/u);
+  assert.match(workflow, /codex plugin marketplace upgrade project-design\n/u);
 });
 
 test("committed release exactly matches the source packager output", async () => {
@@ -709,6 +711,7 @@ function assertWorkflowContracts(workflow) {
     run: "npm run test:ci",
     env: { PLUGIN_DATA: "${{ runner.temp }}/keeper-test-ci" },
   });
+  assertStepContract(keeper, "Test Keeper model benchmark harness", { run: "npm run test:on-demand-benchmark" });
   assertStepContract(keeper, "Run Keeper coverage", {
     if: "runner.os == 'Windows'",
     run: "npm run test:coverage",

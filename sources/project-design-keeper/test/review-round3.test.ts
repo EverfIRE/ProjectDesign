@@ -76,6 +76,41 @@ async function mutateChangeset(id: unknown, mutate: (value: Record<string, any>)
 }
 
 describe("Keeper-owned Skill envelope", () => {
+  test("refresh upgrades the owned context template and its trigger without changing the pack", async () => {
+    const api = await keeper();
+    const path = ".agents/skills/project-design-context/SKILL.md";
+    const target = join(project().repository, ...path.split("/"));
+    const oldSkill = skillEnvelope("Old design gate", "Use when planning or implementing work in a project with a knowledge pack.")
+      .replace('record-id="skill-context"', 'record-id="skill.project-design-context.workflow"');
+    await mkdir(join(target, ".."), { recursive: true });
+    await writeFile(target, oldSkill, "utf8");
+    const currentTemplate = await readFile(
+      new URL("../skills/distill-project-design/assets/project-design-context/SKILL.md", import.meta.url), "utf8"
+    );
+
+    const unowned = await api.previewUpdate({
+      root: project().repository,
+      changes: [{ path, content: currentTemplate + "Human notes\n" }]
+    });
+    expect(unowned).toMatchObject({ applicable: false, conflicts: [expect.stringMatching(/Skill|managed/iu)] });
+    const droppedId = await api.previewUpdate({
+      root: project().repository,
+      changes: [{ path, content: currentTemplate.replace('record-id="skill.project-design-context.workflow"', 'record-id="different-workflow"') }]
+    });
+    expect(droppedId).toMatchObject({ applicable: false, conflicts: [expect.stringMatching(/retain.*managed block IDs/iu)] });
+    await expect(readFile(target, "utf8")).resolves.toBe(oldSkill);
+
+    const preview = await api.previewUpdate({
+      root: project().repository,
+      changes: [{ path, content: currentTemplate }]
+    });
+    expect(preview).toMatchObject({ applicable: true, conflicts: [] });
+    await expect(readFile(target, "utf8")).resolves.toBe(oldSkill);
+    await expect(api.applyUpdate({ root: project().repository, changesetId: preview.changesetId }))
+      .resolves.toMatchObject({ applied: true });
+    await expect(readFile(target, "utf8")).resolves.toBe(currentTemplate);
+  });
+
   test("creates a quick-validator-compatible Skill and preserves its frontmatter bytes on managed-block updates", async () => {
     const api = await keeper();
     const path = ".agents/skills/project-design-context/SKILL.md";

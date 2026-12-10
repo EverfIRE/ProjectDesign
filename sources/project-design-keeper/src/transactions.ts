@@ -54,6 +54,7 @@ import {
   persistedDiffDigest,
   type LoadedAuthenticatedChangeset
 } from "./changesets/store.js";
+import { buildApprovalPreview } from "./changesets/approval-preview.js";
 import {
   stableId,
   assertPackValidationInputBounds,
@@ -431,6 +432,41 @@ function managedBlockHashes(contents: Buffer | string): Map<string, string> {
   return new Map([...text.matchAll(
     /<!-- project-design-keeper:managed record-id="([A-Za-z0-9][A-Za-z0-9._:-]*)" content-hash="(sha256:[a-f0-9]{64})" -->/gu
   )].map((match) => [match[1], match[2]]));
+}
+
+function changedManagedRecordDetails(
+  changes: PersistedChange[],
+  originals: ReadonlyMap<string, Buffer | undefined>,
+  deadline: DeadlineBudget
+): Set<string> {
+  const before = new Map<string, string>();
+  const after = new Map<string, string>();
+  for (const change of changes) {
+    deadline.check();
+    if (!change.path.startsWith("docs/project-design/") || !/\.md$/iu.test(change.path)) continue;
+    const original = originals.get(change.path);
+    if (original) {
+      for (const [id, hash] of managedBlockHashes(original)) before.set(id, hash);
+    }
+    if (change.content !== undefined) {
+      for (const [id, hash] of managedBlockHashes(change.content)) after.set(id, hash);
+    }
+  }
+  // Compare by record ID across the affected files so a pure block move has
+  // no body edit in the approval summary.
+  const changed = new Set<string>();
+  for (const [id, hash] of after) {
+    const previous = before.get(id);
+    if (previous !== undefined && previous !== hash) changed.add(id);
+  }
+  return changed;
+}
+
+function keeperSkillReplacementAllowed(original: Buffer, candidate: Buffer): boolean {
+  if (!keeperSkillOwnership(candidate.toString("utf8")).fullyOwned) return false;
+  const before = managedBlockHashes(original);
+  const after = managedBlockHashes(candidate);
+  return before.size === after.size && [...before.keys()].every((id) => after.has(id));
 }
 
 function derivedReplacementAllowed(
@@ -869,7 +905,8 @@ function approvalBinding(changeset: PersistedChangeset): ChangesetApprovalBindin
       archivedRecordIds: [...changeset.archiveActions.archivedRecordIds],
       tombstonedRecordIds: [...changeset.archiveActions.tombstonedRecordIds]
     },
-    semanticDecisionIds: [...changeset.semanticDecisionIds]
+    semanticDecisionIds: [...changeset.semanticDecisionIds],
+    approvalPreview: changeset.approvalPreview ?? buildApprovalPreview(changeset.changes)
   };
 }
 
@@ -2470,14 +2507,17 @@ export function createTransactionService(options: ServiceOptions = {}, sharedApp
         const candidateBytes = Buffer.from(firstChange.content, "utf8");
         const migratingToDerivedNavigation = candidatePack?.schemaVersion === "2.0" || candidatePack?.schemaVersion === "3.0";
         const machineOutput = /\.jsonl?$/iu.test(path);
-        if (original && !machineOutput && !derivedReplacementAllowed(
-          original,
-          candidateBytes,
-          migratingToDerivedNavigation,
-          allowSchemaMigrationRegrouping
-        )) {
-          conflicts.push(`${path}: existing Markdown must be updated through managed blocks`);
-          continue;
+        if (original && !machineOutput) {
+          const isKeeperSkill = windowsRepositoryPathKey(path) === keeperSkillPathKey;
+          const canReplace = isKeeperSkill
+            ? keeperSkillReplacementAllowed(original, candidateBytes)
+            : derivedReplacementAllowed(original, candidateBytes, migratingToDerivedNavigation, allowSchemaMigrationRegrouping);
+          if (!canReplace) {
+            conflicts.push(isKeeperSkill
+              ? `${path}: Keeper Skill replacement must retain its managed block IDs and valid envelope`
+              : `${path}: existing Markdown must be updated through managed blocks`);
+            continue;
+          }
         }
         const isCandidateManifest = candidatePack !== undefined && windowsRepositoryPathKey(path) ===
           windowsRepositoryPathKey("docs/project-design/manifest.json") && parseCandidateManifest(candidateBytes) !== undefined;
@@ -2713,10 +2753,15 @@ export function createTransactionService(options: ServiceOptions = {}, sharedApp
       : undefined;
     const confirmedSemanticDecisionIds = semanticDecisionIds(currentPackForChangeset, candidatePack, decisions);
     const diff = unifiedDiff(persisted, originals);
+    const changedDetails = candidatePack && currentPackForChangeset
+      ? changedManagedRecordDetails(persisted, originals, previewReads.deadline)
+      : undefined;
+    const approvalPreview = buildApprovalPreview(persisted, currentPackForChangeset, candidatePack, confirmedArchiveActions, changedDetails);
     const changeset: PersistedChangeset = {
       version: 3,
       policy,
       diff,
+      approvalPreview,
       changesetId,
       root: scope.root,
       createdAt,
@@ -2744,6 +2789,7 @@ export function createTransactionService(options: ServiceOptions = {}, sharedApp
       createdAt: new Date(createdAt).toISOString(),
       expiresAt: new Date(changeset.expiresAt).toISOString(),
       summary: summaryFor(persisted),
+      approvalPreview,
       statistics: {
         files: persisted.length,
         writeBytes: persisted.reduce((total, change) => total + (change.delete ? 0 : Buffer.byteLength(change.content!, "utf8")), 0),
@@ -2816,6 +2862,10 @@ export function createTransactionService(options: ServiceOptions = {}, sharedApp
           if (change.delete && !currentOwnership.fullyOwned) throw new Error(`Delete target is not fully Keeper-owned: ${change.path}`);
           if (change.content !== undefined && !ownership(change.path, Buffer.from(change.content, "utf8")).owned) {
             throw new Error(`Replacement output lacks Keeper ownership/schema: ${change.path}`);
+          }
+          if (change.content !== undefined && !change.managedBlocks && windowsRepositoryPathKey(change.path) === keeperSkillPathKey &&
+              !keeperSkillReplacementAllowed(current.contents, Buffer.from(change.content, "utf8"))) {
+            throw new Error(`Replacement Skill does not retain managed block IDs: ${change.path}`);
           }
         } else if (change.content !== undefined) {
           const candidate = creationOwnership(change.path, Buffer.from(change.content, "utf8"));

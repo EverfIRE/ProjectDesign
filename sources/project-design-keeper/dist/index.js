@@ -447,9 +447,9 @@ var require_codegen = __commonJS({
       }
     };
     var Label = class extends Node {
-      constructor(label) {
+      constructor(label2) {
         super();
-        this.label = label;
+        this.label = label2;
         this.names = {};
       }
       render({ _n }) {
@@ -457,14 +457,14 @@ var require_codegen = __commonJS({
       }
     };
     var Break = class extends Node {
-      constructor(label) {
+      constructor(label2) {
         super();
-        this.label = label;
+        this.label = label2;
         this.names = {};
       }
       render({ _n }) {
-        const label = this.label ? ` ${this.label}` : "";
-        return `break${label};` + _n;
+        const label2 = this.label ? ` ${this.label}` : "";
+        return `break${label2};` + _n;
       }
     };
     var Throw = class extends Node {
@@ -876,12 +876,12 @@ var require_codegen = __commonJS({
         return this._endBlockNode(For);
       }
       // `label` statement
-      label(label) {
-        return this._leafNode(new Label(label));
+      label(label2) {
+        return this._leafNode(new Label(label2));
       }
       // `break` statement
-      break(label) {
-        return this._leafNode(new Break(label));
+      break(label2) {
+        return this._leafNode(new Break(label2));
       }
       // `return` statement
       return(value) {
@@ -6914,7 +6914,7 @@ var require_dist = __commonJS({
 import { createHash as createHash4 } from "node:crypto";
 import { execFile as execFileCallback } from "node:child_process";
 import { lstat as lstat5, open as open5, opendir as opendir4, realpath as realpath4, stat } from "node:fs/promises";
-import { basename as basename3, dirname as dirname4, isAbsolute as isAbsolute3, join as join4, relative as relative3, resolve as resolve5, sep as sep3 } from "node:path";
+import { basename as basename3, dirname as dirname4, extname, isAbsolute as isAbsolute3, join as join4, relative as relative3, resolve as resolve5, sep as sep3 } from "node:path";
 import { performance as performance4 } from "node:perf_hooks";
 import { promisify, TextDecoder as TextDecoder3 } from "node:util";
 
@@ -10964,6 +10964,168 @@ import { createHash } from "node:crypto";
 import { lstat, open, opendir, realpath } from "node:fs/promises";
 import { dirname, isAbsolute, relative, resolve, sep, win32 } from "node:path";
 
+// src/changesets/approval-preview.ts
+import { isDeepStrictEqual } from "node:util";
+var recordLimit = 4;
+var fileLimit = 4;
+var displayBytes = 96;
+var previewText = external_exports.string().min(1).max(displayBytes);
+var fileActionSchema = external_exports.enum(["create", "update", "delete"]);
+var recordActionSchema = external_exports.enum(["added", "changed", "replaced", "retired", "deleted", "archived", "tombstoned"]);
+var approvalPreviewRecordSchema = external_exports.object({
+  action: recordActionSchema,
+  id: previewText,
+  before: previewText.optional(),
+  after: previewText.optional(),
+  previousImpact: previewText.optional(),
+  impact: previewText.optional(),
+  reason: previewText.optional(),
+  beforeClassification: previewText.optional(),
+  afterClassification: previewText.optional(),
+  beforeScope: previewText.optional(),
+  afterScope: previewText.optional(),
+  detailsChanged: external_exports.literal(true).optional(),
+  additionalSuccessors: external_exports.number().int().nonnegative().optional()
+}).strict();
+var approvalPreviewSchema = external_exports.object({
+  records: external_exports.array(approvalPreviewRecordSchema).max(recordLimit),
+  omittedRecords: external_exports.number().int().nonnegative(),
+  files: external_exports.array(external_exports.object({ action: fileActionSchema, path: previewText }).strict()).max(fileLimit),
+  omittedFiles: external_exports.number().int().nonnegative()
+}).strict();
+function previewLabel(value, maxBytes = displayBytes) {
+  let text = "";
+  let byteLength = 0;
+  for (const character of value.trim()) {
+    const escaped2 = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\u0000-\u001f<>`\[\]\\]/u.test(character) ? `\\u${character.codePointAt(0).toString(16).padStart(4, "0")}` : character;
+    const bytes = Buffer.byteLength(escaped2, "utf8");
+    if (byteLength + bytes > maxBytes - 3) return `${text}\u2026`;
+    text += escaped2;
+    byteLength += bytes;
+  }
+  return text;
+}
+function recordObject(value) {
+  return value && typeof value === "object" && !Array.isArray(value) ? value : void 0;
+}
+function stringList(value) {
+  return Array.isArray(value) ? value.filter((entry) => typeof entry === "string") : [];
+}
+function packRecords(pack) {
+  const result = /* @__PURE__ */ new Map();
+  if (!Array.isArray(pack?.records)) return result;
+  for (const value of pack.records) {
+    const record2 = recordObject(value);
+    if (record2 && typeof record2.id === "string" && typeof record2.statement === "string") result.set(record2.id, record2);
+  }
+  return result;
+}
+function label(value) {
+  return typeof value === "string" && previewLabel(value) || void 0;
+}
+function recordImpact(record2) {
+  const values = stringList(record2?.impact).filter((value) => value.trim());
+  if (values.length === 0) return void 0;
+  const suffix = values.length > 1 ? ` (+${values.length - 1} more)` : "";
+  return previewLabel(values[0], displayBytes - Buffer.byteLength(suffix)) + suffix;
+}
+function classification(record2) {
+  const fields = [record2?.strength, record2?.approval, record2?.status];
+  return label(fields.filter((field) => typeof field === "string").join(" / "));
+}
+var scopeFields = ["domain", "scope", "module", "modules", "path", "paths", "kind"];
+function recordScope(record2) {
+  return label(scopeFields.flatMap((field) => {
+    const value = record2[field];
+    return typeof value === "string" ? [value] : stringList(value);
+  }).join(" / "));
+}
+function recordDetails(action, id, before, after, transitionReason, additionalSuccessors = 0) {
+  const impact = recordImpact(after ?? before);
+  const previousImpact = before && after && !isDeepStrictEqual(before.impact, after.impact) ? recordImpact(before) : void 0;
+  const reason = label(transitionReason ?? after?.rationale ?? before?.rationale);
+  const beforeClassification = classification(before);
+  const afterClassification = classification(after);
+  const scopeChanged = before && after && scopeFields.some((field) => !isDeepStrictEqual(before[field], after[field]));
+  const beforeScope = scopeChanged ? recordScope(before) : void 0;
+  const afterScope = scopeChanged ? recordScope(after) : void 0;
+  return {
+    action,
+    id: previewLabel(id),
+    ...before && { before: label(before.statement) },
+    ...after && { after: label(after.statement) },
+    ...impact && { impact },
+    ...previousImpact && { previousImpact },
+    ...reason && { reason },
+    ...beforeClassification && { beforeClassification },
+    ...afterClassification && { afterClassification },
+    ...beforeScope && { beforeScope },
+    ...afterScope && { afterScope },
+    ...additionalSuccessors > 0 && { additionalSuccessors }
+  };
+}
+function changedRule(before, after) {
+  const fields = ["statement", "impact", "strength", "approval", "status", "rationale", ...scopeFields];
+  return fields.some((field) => !isDeepStrictEqual(before[field], after[field]));
+}
+function buildApprovalPreview(files, previousPack, candidatePack, archiveActions, changedDetails) {
+  const before = packRecords(previousPack);
+  const after = packRecords(candidatePack);
+  const matches = [];
+  if (candidatePack) {
+    const archived = new Set(archiveActions?.archivedRecordIds);
+    const tombstoned = new Set(archiveActions?.tombstonedRecordIds);
+    const replacements = /* @__PURE__ */ new Map();
+    for (const [id, record2] of after) {
+      if (typeof record2.supersedes === "string") replacements.set(record2.supersedes, id);
+    }
+    for (const [id, previous] of before) {
+      const next = after.get(id);
+      const previousLifecycle = recordObject(previous.lifecycle);
+      const lifecycle = recordObject(next?.lifecycle);
+      const relationship = next?.supersededBy ?? replacements.get(id);
+      const newlyTerminal = lifecycle?.state === "terminal" && previousLifecycle?.state !== "terminal";
+      const newSuccessor = typeof relationship === "string" && relationship !== previous.supersededBy && !(replacements.get(id) === relationship && before.get(relationship)?.supersedes === id);
+      const successorIds = newlyTerminal ? stringList(lifecycle?.successorIds) : newSuccessor ? [relationship] : [];
+      if (successorIds.length > 0) {
+        const successor = after.get(successorIds[0]);
+        matches.push(recordDetails("replaced", id, previous, successor, lifecycle?.reason ?? "superseded", successorIds.length - 1));
+      } else if (newlyTerminal || next?.status === "superseded" && previous.status !== "superseded") {
+        matches.push(recordDetails("retired", id, previous, void 0, lifecycle?.reason ?? "superseded"));
+      } else if (!next) {
+        const action = tombstoned.has(id) ? "tombstoned" : archived.has(id) ? "archived" : "deleted";
+        matches.push(recordDetails(action, id, previous));
+      } else {
+        const detailsChanged = changedDetails?.has(id);
+        if (detailsChanged || changedRule(previous, next)) {
+          matches.push({ ...recordDetails("changed", id, previous, next), ...detailsChanged && { detailsChanged: true } });
+        }
+      }
+    }
+    for (const id of tombstoned) {
+      if (!before.has(id)) matches.push(recordDetails("tombstoned", id));
+    }
+    for (const id of archived) {
+      if (!before.has(id) && !tombstoned.has(id)) matches.push(recordDetails("archived", id));
+    }
+    for (const [id, next] of after) {
+      if (!before.has(id)) matches.push(recordDetails("added", id, void 0, next));
+    }
+  }
+  const actionPriority = recordActionSchema.options.slice().reverse();
+  const isNormative = (change) => [change.beforeClassification, change.afterClassification].some((classification2) => /^(?:required|preferred) \/ confirmed\b/u.test(classification2 ?? ""));
+  matches.sort((left, right) => actionPriority.indexOf(left.action) - actionPriority.indexOf(right.action) || Number(isNormative(right)) - Number(isNormative(left)) || left.id.localeCompare(right.id, "en-US"));
+  return {
+    records: matches.slice(0, recordLimit),
+    omittedRecords: Math.max(0, matches.length - recordLimit),
+    files: files.slice(0, fileLimit).map((file) => ({
+      path: previewLabel(file.path),
+      action: file.delete ? "delete" : file.previousHash ? "update" : "create"
+    })),
+    omittedFiles: Math.max(0, files.length - fileLimit)
+  };
+}
+
 // src/knowledge/model.ts
 var confidenceRank = { low: 0, medium: 1, high: 2 };
 var confidenceByRank = ["low", "medium", "high"];
@@ -11065,9 +11227,9 @@ var changesetRemovalRecoveryLimits = Object.freeze({
   maxArtifactBytes: 512 * 1024 * 1024,
   deadlineMs: 3e4
 });
-function cappedOverride(label, hardLimit, override) {
+function cappedOverride(label2, hardLimit, override) {
   if (override === void 0) return hardLimit;
-  positiveLimit(label, override, "units");
+  positiveLimit(label2, override, "units");
   return Math.min(override, hardLimit);
 }
 function resolveKeeperLimits(overrides = {}, runtimePolicy) {
@@ -11115,11 +11277,11 @@ function resolveKeeperLimits(overrides = {}, runtimePolicy) {
     })
   });
 }
-function positiveLimit(label, value, unit) {
-  if (!Number.isSafeInteger(value) || value < 0) throw new Error(`${label} limit must be a non-negative integer ${unit}`);
+function positiveLimit(label2, value, unit) {
+  if (!Number.isSafeInteger(value) || value < 0) throw new Error(`${label2} limit must be a non-negative integer ${unit}`);
 }
-function exceeded(label, max, unit) {
-  return new Error(`${label} exceeds the limit of ${max} ${unit}`);
+function exceeded(label2, max, unit) {
+  return new Error(`${label2} exceeds the limit of ${max} ${unit}`);
 }
 function serializedBytes(value) {
   let serialized;
@@ -11131,9 +11293,9 @@ function serializedBytes(value) {
   if (serialized === void 0) throw new Error("Value cannot be serialized for resource-limit measurement");
   return Buffer.byteLength(serialized, "utf8");
 }
-function assertSerializedWithin(label, value, maxBytes) {
-  positiveLimit(label, maxBytes, "bytes");
-  if (serializedBytes(value) > maxBytes) throw exceeded(label, maxBytes, "bytes");
+function assertSerializedWithin(label2, value, maxBytes) {
+  positiveLimit(label2, maxBytes, "bytes");
+  if (serializedBytes(value) > maxBytes) throw exceeded(label2, maxBytes, "bytes");
 }
 var mcpToolResultBudgetBytes = 1024 * 1024;
 var mcpToolResultEnvelopeReserveBytes = 16 * 1024;
@@ -11142,21 +11304,21 @@ function assertToolResultBudget(value) {
     throw new Error("MCP structured response exceeds the one MiB response budget; narrow the request or use pagination");
   }
 }
-function assertArrayWithin(label, value, maxItems) {
-  positiveLimit(label, maxItems, "items");
-  if (!Array.isArray(value)) throw new Error(`${label} must be an array`);
-  if (value.length > maxItems) throw exceeded(label, maxItems, "items");
+function assertArrayWithin(label2, value, maxItems) {
+  positiveLimit(label2, maxItems, "items");
+  if (!Array.isArray(value)) throw new Error(`${label2} must be an array`);
+  if (value.length > maxItems) throw exceeded(label2, maxItems, "items");
 }
-function assertStringWithin(label, value, maxBytes) {
-  positiveLimit(label, maxBytes, "bytes");
-  if (typeof value !== "string") throw new Error(`${label} must be a string`);
-  if (Buffer.byteLength(value, "utf8") > maxBytes) throw exceeded(label, maxBytes, "bytes");
+function assertStringWithin(label2, value, maxBytes) {
+  positiveLimit(label2, maxBytes, "bytes");
+  if (typeof value !== "string") throw new Error(`${label2} must be a string`);
+  if (Buffer.byteLength(value, "utf8") > maxBytes) throw exceeded(label2, maxBytes, "bytes");
 }
 var ByteBudget = class {
-  constructor(label, maxBytes) {
-    this.label = label;
+  constructor(label2, maxBytes) {
+    this.label = label2;
     this.maxBytes = maxBytes;
-    positiveLimit(label, maxBytes, "bytes");
+    positiveLimit(label2, maxBytes, "bytes");
   }
   #used = 0;
   consume(bytes) {
@@ -11166,10 +11328,10 @@ var ByteBudget = class {
   }
 };
 var CounterBudget = class {
-  constructor(label, maxItems) {
-    this.label = label;
+  constructor(label2, maxItems) {
+    this.label = label2;
     this.maxItems = maxItems;
-    positiveLimit(label, maxItems, "items");
+    positiveLimit(label2, maxItems, "items");
   }
   #used = 0;
   consume(items = 1) {
@@ -11179,11 +11341,11 @@ var CounterBudget = class {
   }
 };
 var DeadlineBudget = class {
-  constructor(label, durationMs, now = () => performance.now()) {
-    this.label = label;
+  constructor(label2, durationMs, now = () => performance.now()) {
+    this.label = label2;
     this.durationMs = durationMs;
     this.now = now;
-    positiveLimit(label, durationMs, "milliseconds");
+    positiveLimit(label2, durationMs, "milliseconds");
     this.#startedAt = now();
   }
   #startedAt;
@@ -11203,26 +11365,26 @@ var CanonicalJsonLinesError = class extends Error {
     this.name = "CanonicalJsonLinesError";
   }
 };
-function decodeCanonicalJsonLines(bytes, label, options = {}) {
+function decodeCanonicalJsonLines(bytes, label2, options = {}) {
   const maxBytes = options.maxBytes ?? managedReadLimits.maxFileBytes;
   const maxLines = options.maxLines ?? keeperLimits.pack.maxRecords;
   if (!Number.isSafeInteger(maxBytes) || maxBytes < 0 || maxBytes > managedReadLimits.maxFileBytes) {
-    throw new CanonicalJsonLinesError("size", `${label} byte limit is invalid`);
+    throw new CanonicalJsonLinesError("size", `${label2} byte limit is invalid`);
   }
   if (!Number.isSafeInteger(maxLines) || maxLines < 0 || maxLines > keeperLimits.pack.maxRecords) {
-    throw new CanonicalJsonLinesError("count", `${label} line limit is invalid`);
+    throw new CanonicalJsonLinesError("count", `${label2} line limit is invalid`);
   }
   if (bytes.byteLength > maxBytes) {
-    throw new CanonicalJsonLinesError("size", `${label} exceeds the JSONL file limit of ${maxBytes} bytes`);
+    throw new CanonicalJsonLinesError("size", `${label2} exceeds the JSONL file limit of ${maxBytes} bytes`);
   }
   if (bytes.length >= 3 && bytes[0] === 239 && bytes[1] === 187 && bytes[2] === 191) {
-    throw new CanonicalJsonLinesError("encoding", `${label} JSONL has a forbidden UTF-8 BOM`);
+    throw new CanonicalJsonLinesError("encoding", `${label2} JSONL has a forbidden UTF-8 BOM`);
   }
   let text;
   try {
     text = new TextDecoder2("utf-8", { fatal: true }).decode(bytes);
   } catch {
-    throw new CanonicalJsonLinesError("encoding", `${label} JSONL is not valid UTF-8`);
+    throw new CanonicalJsonLinesError("encoding", `${label2} JSONL is not valid UTF-8`);
   }
   let lines;
   if (text.length === 0) {
@@ -11231,35 +11393,35 @@ function decodeCanonicalJsonLines(bytes, label, options = {}) {
     if (!text.endsWith("\n") || text.endsWith("\n\n") || text.includes("\r")) {
       throw new CanonicalJsonLinesError(
         "format",
-        `${label} JSONL must end with exactly one canonical LF and contain no CR characters`
+        `${label2} JSONL must end with exactly one canonical LF and contain no CR characters`
       );
     }
     lines = text.slice(0, -1).split("\n");
     const blank = lines.findIndex((line) => line.trim().length === 0);
     if (blank >= 0) {
-      throw new CanonicalJsonLinesError("format", `${label} JSONL has a blank line at ${blank + 1}`, blank + 1);
+      throw new CanonicalJsonLinesError("format", `${label2} JSONL has a blank line at ${blank + 1}`, blank + 1);
     }
     const padded = lines.findIndex((line) => line !== line.trim());
     if (padded >= 0) {
       throw new CanonicalJsonLinesError(
         "format",
-        `${label} JSONL has noncanonical surrounding whitespace at line ${padded + 1}`,
+        `${label2} JSONL has noncanonical surrounding whitespace at line ${padded + 1}`,
         padded + 1
       );
     }
   }
   if (lines.length > maxLines) {
-    throw new CanonicalJsonLinesError("count", `${label} exceeds the JSONL line limit of ${maxLines}`);
+    throw new CanonicalJsonLinesError("count", `${label2} exceeds the JSONL line limit of ${maxLines}`);
   }
   if (options.expectedCount !== void 0) {
     const expected = options.expectedCount;
     if (!Number.isSafeInteger(expected) || Number(expected) < 0 || Number(expected) > maxLines) {
-      throw new CanonicalJsonLinesError("count", `${label} expected line count is invalid`);
+      throw new CanonicalJsonLinesError("count", `${label2} expected line count is invalid`);
     }
     if (lines.length !== expected) {
       throw new CanonicalJsonLinesError(
         "count",
-        `${label} declares ${String(expected)} entries but contains ${lines.length}`
+        `${label2} declares ${String(expected)} entries but contains ${lines.length}`
       );
     }
   }
@@ -11267,7 +11429,7 @@ function decodeCanonicalJsonLines(bytes, label, options = {}) {
     try {
       return { value: JSON.parse(line), line: index2 + 1 };
     } catch {
-      throw new CanonicalJsonLinesError("json", `${label} JSONL is malformed at line ${index2 + 1}`, index2 + 1);
+      throw new CanonicalJsonLinesError("json", `${label2} JSONL is malformed at line ${index2 + 1}`, index2 + 1);
     }
   });
 }
@@ -11787,9 +11949,9 @@ async function optionalMetadata(path) {
     throw error2;
   }
 }
-function assertPackArrayLimit(label, value, maximum) {
+function assertPackArrayLimit(label2, value, maximum) {
   if (Array.isArray(value) && value.length > maximum) {
-    throw new Error(`${label} exceeds the limit of ${maximum} items`);
+    throw new Error(`${label2} exceeds the limit of ${maximum} items`);
   }
 }
 function consumeJsonStringBytes(value, bytes, deadline) {
@@ -12249,9 +12411,9 @@ async function validatePack(input, options = {}) {
     if (!Number.isSafeInteger(size) || size < 0) {
       throw new Error(`Pack validation file ${path} has an invalid byte length`);
     }
-    const fileLimit = safeRepositoryPath(path, true) ? managedFileBytes : budget.maxFileBytes;
-    if (size > fileLimit) {
-      throw new Error(`Pack validation file ${path} exceeds the limit of ${fileLimit} bytes`);
+    const fileLimit2 = safeRepositoryPath(path, true) ? managedFileBytes : budget.maxFileBytes;
+    if (size > fileLimit2) {
+      throw new Error(`Pack validation file ${path} exceeds the limit of ${fileLimit2} bytes`);
     }
     let canonical2;
     try {
@@ -13110,6 +13272,7 @@ var persistedChangesetSchema = external_exports.object({
   version: external_exports.union([external_exports.literal(2), external_exports.literal(3)]),
   policy: external_exports.object({ revision: external_exports.string().min(1).max(128), easyMode: external_exports.boolean(), maxUpdateMiB: external_exports.number().int().min(1).max(64) }).strict().optional(),
   diff: external_exports.string().optional(),
+  approvalPreview: approvalPreviewSchema.optional(),
   changesetId: canonicalUuidSchema,
   root: external_exports.string().min(1),
   createdAt: external_exports.number().finite().int().nonnegative(),
@@ -20145,30 +20308,413 @@ async function searchEvidence(input, options = {}) {
     matches: filterEvidenceChunks(result.chunks, query, records, 100, options, budget)
   };
 }
+var projectWideScopes = /* @__PURE__ */ new Set([".", "global", "project", "project-wide", "repository", "repository-wide", "root"]);
+var fingerprintPattern = /^sha256:[a-f0-9]{64}$/u;
+var briefStatementMaxBytes = 4 * 1024;
+var briefScopeMaxBytes = 1024;
+var briefRecordId = stableId.max(256);
+var briefSchema3State = strictHistoryKnowledgeRecordSchema.innerType().pick({
+  status: true,
+  lifecycle: true,
+  strength: true,
+  approval: true
+});
+var briefWordSegmenter = new Intl.Segmenter("en", { granularity: "word" });
+var briefQueryStopWords = /* @__PURE__ */ new Set([
+  "add",
+  "and",
+  "are",
+  "can",
+  "change",
+  "could",
+  "does",
+  "for",
+  "from",
+  "had",
+  "has",
+  "have",
+  "how",
+  "into",
+  "make",
+  "should",
+  "still",
+  "than",
+  "that",
+  "the",
+  "their",
+  "then",
+  "there",
+  "they",
+  "this",
+  "update",
+  "use",
+  "was",
+  "what",
+  "when",
+  "where",
+  "which",
+  "while",
+  "will",
+  "with",
+  "would",
+  "\u5728",
+  "\u4E2D",
+  "\u7684",
+  "\u4E86",
+  "\u662F\u5426",
+  "\u5982\u4F55"
+]);
+function terminalRecord(record2) {
+  const lifecycle = record2.lifecycle;
+  return record2.status === "superseded" || Boolean(lifecycle && typeof lifecycle === "object" && !Array.isArray(lifecycle) && lifecycle.state === "terminal");
+}
+function normalizedBriefPath(path) {
+  return repositoryPath2(path.trim()).replace(/^\.\//u, "").replace(/\/+$/u, "");
+}
+function normalizedBriefModule(module) {
+  return module.trim().replace(/^module:\s*/iu, "").toLocaleLowerCase("en-US");
+}
+function isNormativeRecord(record2) {
+  return record2.approval === "confirmed" && (record2.strength === "required" || record2.strength === "preferred");
+}
+function briefSearchText(text) {
+  return text.normalize("NFKC").replace(new RegExp("([\\p{Ll}\\p{N}])(\\p{Lu})", "gu"), "$1 $2").replace(/[_-]/gu, " ").toLocaleLowerCase("en-US");
+}
+function briefWordStem(word) {
+  return /^[a-z]{4,}[^s]s$/u.test(word) ? word.slice(0, -1) : word;
+}
+function briefQueryTerms(query) {
+  const terms = /* @__PURE__ */ new Set();
+  for (const { segment, isWordLike } of briefWordSegmenter.segment(query)) {
+    if (!isWordLike || briefQueryStopWords.has(segment) || segment.length < 3 && !new RegExp("\\p{Script=Han}", "u").test(segment)) continue;
+    terms.add(briefWordStem(segment));
+    if (terms.size === 16) break;
+  }
+  return terms;
+}
+function briefMatchScore(record2, query, terms) {
+  if (!query) return 0;
+  const fields = ["id", "statement", "scope", "domain", "summary", "paths", "path", "module", "modules", "impact"];
+  const metadata = fields.flatMap((field) => asArray(record2[field])).join(" ");
+  const haystack = briefSearchText(metadata.slice(0, 16 * 1024));
+  if (haystack.includes(query)) return terms.size + 1;
+  if (terms.size === 0) return 0;
+  const matches = /* @__PURE__ */ new Set();
+  for (const { segment, isWordLike } of briefWordSegmenter.segment(haystack)) {
+    if (!isWordLike) continue;
+    const word = briefWordStem(segment);
+    if (terms.has(word)) matches.add(word);
+    if (matches.size === terms.size) break;
+  }
+  return matches.size;
+}
+function modulePathPart(module) {
+  return `/${module.replaceAll(".", "/")}/`;
+}
+function briefCandidates(manifest2, query, paths, modules, options, budget) {
+  const queryTerm = briefSearchText(query.trim().slice(0, 1024));
+  const queryTerms = briefQueryTerms(queryTerm);
+  const pathTerms = paths.map(normalizedBriefPath).filter((path) => safeRepositoryPath(path));
+  const selectedPaths = pathTerms.length > 0 ? pathSelector(pathTerms, budget, options) : void 0;
+  const directPathKeys = new Set(pathTerms.map(pathKey));
+  const selectedPathKeys = pathTerms.map((path) => `/${pathKey(path)}/`);
+  const moduleTerms = new Set(modules.map(normalizedBriefModule).filter(Boolean));
+  const modulePathParts = [...moduleTerms].map(modulePathPart);
+  const scoped2 = Boolean(selectedPaths) || moduleTerms.size > 0;
+  if (!scoped2 && !queryTerm) return [];
+  const documentPathsById = /* @__PURE__ */ new Map();
+  const documentPathKeys = /* @__PURE__ */ new Set();
+  for (const document of manifest2.documents) {
+    if (typeof document.path !== "string" || !safeRepositoryPath(document.path, true)) continue;
+    documentPathKeys.add(pathKey(document.path));
+    if (typeof document.id === "string") documentPathsById.set(document.id, document.path);
+  }
+  const matches = [];
+  for (const record2 of manifest2.records) {
+    consumeSelectorWork(budget, options, "record-filter");
+    const scope = typeof record2.scope === "string" ? record2.scope.trim() : "";
+    const scopePath = /^(?:path|file|directory):\s*(.+)$/iu.exec(scope)?.[1] ?? (/[\\/]/u.test(scope) ? scope : "");
+    const scopeModule = /^module:\s*(.+)$/iu.exec(scope)?.[1];
+    const ownPaths = [normalizedBriefPath(scopePath)].filter((path) => safeRepositoryPath(path));
+    const documentPaths = [];
+    const ownerPath = typeof record2.ownerDocument === "string" ? documentPathsById.get(record2.ownerDocument) : void 0;
+    if (ownerPath) documentPaths.push(ownerPath);
+    for (const fieldPath of [...asArray(record2.paths), ...asArray(record2.path)]) {
+      const path = normalizedBriefPath(fieldPath);
+      if (!safeRepositoryPath(path)) continue;
+      if (documentPathKeys.has(pathKey(path))) documentPaths.push(path);
+      else ownPaths.push(path);
+    }
+    const ownModules = [...asArray(record2.modules), ...asArray(record2.module), ...scopeModule ? [scopeModule] : []].map(normalizedBriefModule).filter(Boolean);
+    const global = ownPaths.length === 0 && ownModules.length === 0 && projectWideScopes.has(scope.toLocaleLowerCase("en-US"));
+    if (scoped2 && !global) {
+      const pathMatch = selectedPaths && ownPaths.some((path) => pathSelectorMatches(selectedPaths, path, budget, options));
+      const moduleMatch = ownModules.some((module) => moduleTerms.has(module) || moduleTerms.has(module.split(/[./]/u).at(-1)));
+      if (selectedPaths && ownPaths.length > 0 && !pathMatch) continue;
+      if (moduleTerms.size > 0 && ownModules.length > 0 && !moduleMatch) continue;
+      const scopeNameMatch = moduleTerms.has(normalizedBriefModule(scope));
+      const documentMatch = selectedPaths && documentPaths.some((path) => pathSelectorMatches(selectedPaths, path, budget, options));
+      if (!pathMatch && !moduleMatch && !scopeNameMatch && !documentMatch) {
+        const inferredPathMatch = ownModules.some((module) => {
+          const part = modulePathPart(module);
+          return selectedPathKeys.some((path) => {
+            consumeSelectorWork(budget, options, "record-filter");
+            return path.includes(part);
+          });
+        });
+        const inferredModuleMatch = ownPaths.some((path) => {
+          const pathKeyWithSlashes = `/${pathKey(path)}/`;
+          return modulePathParts.some((part) => {
+            consumeSelectorWork(budget, options, "record-filter");
+            return pathKeyWithSlashes.includes(part);
+          });
+        });
+        const evidencePathMatch = selectedPaths && (moduleTerms.size === 0 || ownModules.length === 0) && recordEvidence(record2).some(({ path }) => safeRepositoryPath(path) && pathSelectorMatches(selectedPaths, path, budget, options));
+        if (!inferredPathMatch && !inferredModuleMatch && !evidencePathMatch) continue;
+      }
+    }
+    const terminal = terminalRecord(record2);
+    const rule = scoped2 && !terminal && isNormativeRecord(record2);
+    const score = briefMatchScore(record2, queryTerm, queryTerms);
+    const exactTerminalPath = terminal && directPathKeys.size > 0 && (recordEvidence(record2).some(({ path }) => safeRepositoryPath(path) && directPathKeys.has(pathKey(path))) || documentPaths.some((path) => directPathKeys.has(pathKey(path))) || ownPaths.some((path) => directPathKeys.has(pathKey(path)) && (/^file:/iu.test(scope) || !/^directory:/iu.test(scope) && extname(path) !== "")));
+    if (!rule && !exactTerminalPath && score === 0 && (queryTerm || global)) continue;
+    if (terminal && queryTerm && !exactTerminalPath && score < Math.min(2, queryTerms.size)) continue;
+    const priority = rule ? 1 : 0;
+    matches.push({ record: record2, score, priority });
+  }
+  return matches.sort((left, right) => right.priority - left.priority || right.score - left.score).map(({ record: record2 }) => record2);
+}
+function briefEvidence(record2) {
+  const evidence = recordEvidence(record2);
+  if (!Array.isArray(record2.evidence) || evidence.length !== record2.evidence.length) return void 0;
+  const raw = record2.evidence;
+  const references = [];
+  for (const [index2, { path, line, endLine }] of evidence.entries()) {
+    const item = raw[index2];
+    if (!safeRepositoryPath(path) || typeof item !== "string" && (!Number.isSafeInteger(item.startLine) || item.endLine !== void 0 && !Number.isSafeInteger(item.endLine) || typeof item.excerptHash !== "string" || !fingerprintPattern.test(item.excerptHash))) return void 0;
+    references.push({
+      path,
+      line,
+      ...endLine !== void 0 && endLine > line ? { endLine } : {},
+      ...typeof item !== "string" ? { excerptHash: item.excerptHash } : {}
+    });
+  }
+  return references;
+}
+async function readBriefEvidenceFile(root, path, evidenceBudget, options, budget) {
+  const absolutePath = resolve5(root, path);
+  try {
+    budget.repositoryFiles.consume();
+  } catch {
+    return { state: "unavailable" };
+  }
+  await runBeforeRepositoryStatHook(options, absolutePath, budget);
+  let metadata;
+  try {
+    metadata = await lstat5(absolutePath, { bigint: true });
+  } catch (error2) {
+    return { state: error2.code === "ENOENT" ? "deleted" : "unavailable" };
+  }
+  const size = Number(metadata.size);
+  if (!metadata.isFile() || !Number.isSafeInteger(size) || size > budget.maxFileBytes) return { state: "unavailable" };
+  try {
+    budget.repositoryBytes.consume(size);
+  } catch {
+    return { state: "unavailable" };
+  }
+  const { file, evidence } = await readIndexedFile({
+    absolutePath,
+    outputPath: path,
+    bytes: new ByteBudget("brief evidence file bytes", size),
+    evidence: evidenceBudget,
+    deadline: budget.deadline,
+    maxFileBytes: budget.maxFileBytes
+  }, { beforeOpen: (filePath) => runBeforeRepositoryContentHook(options, filePath, budget) });
+  return file ? { state: "read", fingerprint: file.fingerprint, lines: evidence, hashes: /* @__PURE__ */ new Map() } : { state: "unavailable" };
+}
+function briefExcerptHash(file, start, end, budget) {
+  const key = `${start}:${end}`;
+  if (!file.hashes.has(key)) {
+    const digest = createHash4("sha256");
+    for (let line = start; line <= end; line += 1) {
+      budget.deadline.check();
+      const chunk = file.lines[line - 1];
+      if (!chunk || chunk.truncated) {
+        file.hashes.set(key, void 0);
+        return void 0;
+      }
+      if (line !== start) digest.update("\n");
+      digest.update(chunk.text, "utf8");
+    }
+    file.hashes.set(key, `sha256:${digest.digest("hex")}`);
+  }
+  return file.hashes.get(key);
+}
+function briefFileKey(path) {
+  return process.platform === "win32" ? pathKey(path) : path;
+}
+function briefRevisionLookup(previous, budget) {
+  const files = typeof previous === "object" && previous !== null && "files" in previous ? previous.files : previous;
+  let byWindowsPath;
+  return (path) => {
+    if (!files || typeof files !== "object" || Array.isArray(files)) return void 0;
+    const exact = Object.hasOwn(files, path) ? files[path] : void 0;
+    if (typeof exact === "string" && fingerprintPattern.test(exact)) return exact;
+    if (process.platform !== "win32") return void 0;
+    if (!byWindowsPath) {
+      byWindowsPath = /* @__PURE__ */ new Map();
+      for (const [revisionPath, fingerprint2] of Object.entries(revisionFiles(previous, void 0, budget.deadline))) {
+        if (!fingerprintPattern.test(fingerprint2)) continue;
+        const key = pathKey(revisionPath);
+        const existing = byWindowsPath.get(key);
+        byWindowsPath.set(key, existing === void 0 || existing === fingerprint2 ? fingerprint2 : null);
+      }
+    }
+    return byWindowsPath.get(pathKey(path)) ?? void 0;
+  };
+}
+function briefDuplicateIds(records, selected2, budget) {
+  const selectedIds = new Set(selected2.map(({ id }) => id));
+  const seen = /* @__PURE__ */ new Set();
+  const duplicates = /* @__PURE__ */ new Set();
+  for (const { id } of records) {
+    budget.deadline.check();
+    if (typeof id !== "string" || !selectedIds.has(id)) continue;
+    if (seen.has(id)) duplicates.add(id);
+    else seen.add(id);
+  }
+  return duplicates;
+}
+function briefEmpty(reason) {
+  return { records: [], freshness: { scope: "selected-record-evidence", status: "unknown", comparedFiles: 0 }, reason };
+}
+async function queryContextBrief(scope, manifest2, query, paths, modules, maxRecords, maxEvidence, options, budget) {
+  if (!manifest2) return briefEmpty("no-manifest");
+  const target = repositoryPath2(relative3(scope.root, scope.target));
+  const candidates = briefCandidates(manifest2, query, target && paths.length === 0 ? [target] : paths, modules, options, budget);
+  if (candidates.length === 0) return briefEmpty("no-match");
+  const selected2 = candidates.slice(0, maxRecords);
+  const duplicateIds = briefDuplicateIds(manifest2.records, selected2, budget);
+  const reportedDuplicates = /* @__PURE__ */ new Set();
+  const revision = briefRevisionLookup(manifest2.sourceRevision, budget);
+  const files = /* @__PURE__ */ new Map();
+  const evidenceBudget = new CounterBudget("brief file evidence", budget.maxEvidence);
+  const withheld = [];
+  const current = [];
+  for (const record2 of selected2) {
+    budget.deadline.check();
+    const canonicalId = briefRecordId.safeParse(record2.id);
+    const id = canonicalId.success ? canonicalId.data : "unknown-record";
+    if (canonicalId.success && duplicateIds.has(id)) {
+      if (!reportedDuplicates.has(id)) withheld.push({ id, reason: "unverified", reasons: ["record-id-duplicate"] });
+      reportedDuplicates.add(id);
+      continue;
+    }
+    const invalidSchema3State = manifest2.schemaVersion === "3.0" && !briefSchema3State.safeParse({
+      status: record2.status,
+      lifecycle: record2.lifecycle,
+      strength: record2.strength,
+      approval: record2.approval
+    }).success;
+    if (canonicalId.success && !invalidSchema3State && terminalRecord(record2)) {
+      withheld.push({ id, reason: "terminal", reasons: [] });
+      continue;
+    }
+    const references = briefEvidence(record2);
+    const reasons = /* @__PURE__ */ new Set();
+    if (!canonicalId.success || invalidSchema3State || typeof record2.statement !== "string" || !record2.statement.trim() || typeof record2.scope !== "string" || !record2.scope.trim() || Buffer.byteLength(record2.scope, "utf8") > briefScopeMaxBytes || !["required", "preferred", "informational", "pending"].includes(record2.strength) || !["confirmed", "not-required", "pending"].includes(record2.approval)) reasons.add("record-metadata-invalid");
+    if (typeof record2.statement === "string" && Buffer.byteLength(record2.statement, "utf8") > briefStatementMaxBytes) {
+      reasons.add("record-statement-too-large");
+    }
+    if (record2.status === "proposed" || record2.status === "conflicted" || record2.strength === "pending" || record2.approval === "pending" || (record2.strength === "required" || record2.strength === "preferred") && !isNormativeRecord(record2)) reasons.add("record-not-current");
+    if (!references) reasons.add("evidence-reference-invalid");
+    else if (references.length === 0) reasons.add("evidence-required");
+    else if (references.some(({ path }) => !revision(path))) reasons.add("evidence-source-unrevisioned");
+    if (!references || reasons.size > 0) {
+      withheld.push({ id, reason: "unverified", reasons: [...reasons] });
+      continue;
+    }
+    let stale = false;
+    for (const reference of references) {
+      budget.deadline.check();
+      const key = briefFileKey(reference.path);
+      let file = files.get(key);
+      if (!file) {
+        file = await readBriefEvidenceFile(scope.root, reference.path, evidenceBudget, options, budget);
+        files.set(key, file);
+      }
+      if (file.state !== "read") {
+        reasons.add(`evidence-source-${file.state}`);
+        if (file.state === "deleted") stale = true;
+        continue;
+      }
+      if (file.fingerprint !== revision(reference.path)) {
+        reasons.add("evidence-source-modified");
+        stale = true;
+        continue;
+      }
+      const endLine = reference.endLine ?? reference.line;
+      if (endLine > file.lines.length) {
+        reasons.add("evidence-line-invalid");
+        stale = true;
+      } else if (reference.excerptHash) {
+        const hash2 = briefExcerptHash(file, reference.line, endLine, budget);
+        if (hash2 === void 0) reasons.add("evidence-excerpt-unavailable");
+        else if (hash2 !== reference.excerptHash) {
+          reasons.add("evidence-excerpt-mismatch");
+          stale = true;
+        }
+      }
+    }
+    if (reasons.size > 0) {
+      withheld.push({ id, reason: stale ? "stale" : "unverified", reasons: [...reasons] });
+      continue;
+    }
+    current.push({ id, record: record2, references });
+  }
+  const displayed = current.slice(0, maxEvidence);
+  let remainingLocators = maxEvidence;
+  const records = displayed.map(({ id, record: record2, references }, index2) => {
+    const availableLocators = remainingLocators - (displayed.length - index2 - 1);
+    const evidence = references.slice(0, availableLocators).map(({ path, line, endLine }) => ({ path, line, ...endLine === void 0 ? {} : { endLine } }));
+    remainingLocators -= evidence.length;
+    return { id, statement: record2.statement, scope: record2.scope, strength: record2.strength, approval: record2.approval, evidence };
+  });
+  const counts = { stale: 0, terminal: 0, unverified: 0 };
+  for (const { reason } of withheld) counts[reason] += 1;
+  const comparedFiles = [...files.values()].filter((file) => file.state === "read").length;
+  return {
+    records,
+    freshness: {
+      scope: "selected-record-evidence",
+      status: counts.stale > 0 ? "stale" : counts.unverified > 0 || current.length === 0 ? "unknown" : "fresh",
+      comparedFiles
+    },
+    ...withheld.length > 0 ? { withheld: { counts, records: withheld } } : {},
+    ...selected2.length < candidates.length || displayed.length < current.length ? { moreRecords: true } : {}
+  };
+}
 async function queryContext(input, options = {}) {
+  if (input.view !== void 0 && input.view !== "brief") throw new Error("Context view must be brief");
   const query = typeof input.query === "string" ? input.query : "";
   const paths = asArray(input.paths);
   const modules = asArray(input.modules ?? input.module);
-  const maxRecords = boundedInteger(input.maxRecords, 20, 100, "maxRecords");
-  const maxEvidence = boundedInteger(input.maxEvidence, 100, 500, "maxEvidence");
+  const brief = input.view === "brief";
+  const maxRecords = boundedInteger(input.maxRecords, brief ? 8 : 20, 100, "maxRecords");
+  const maxEvidence = boundedInteger(input.maxEvidence, brief ? 12 : 100, 500, "maxEvidence");
   const budget = createScopeOperationBudget(options);
   const scope = await resolveScope(scopeInput(input), options, budget);
   const manifest2 = await manifestFor(scope, options, budget);
+  if (brief) return queryContextBrief(scope, manifest2, query, paths, modules, maxRecords, maxEvidence, options, budget);
   const evidencePaths3 = manifest2 ? manifestEvidencePaths(manifest2, budget) : [];
   const result = manifest2 && evidencePaths3.length > 0 ? await scanSelectedPaths(scope.root, evidencePaths3, manifest2.sourceRevision, options, false, budget) : await scan(scopeInput(input), options, false, budget);
   const related = matchingRecords(manifest2, query, paths, modules, result.chunks, options, budget).slice(0, maxRecords);
   const verified = freshnessFor(result, manifest2?.sourceRevision, related, options.now ?? Date.now, manifest2?.schemaVersion);
-  const currentStates = verified.records.filter((state) => {
-    const lifecycle = state.record.lifecycle;
-    const terminal = state.record.status === "superseded" || lifecycle && typeof lifecycle === "object" && !Array.isArray(lifecycle) && lifecycle.state === "terminal";
-    return state.verification === "verified" && !terminal;
-  });
+  const currentStates = verified.records.filter((state) => state.verification === "verified" && !terminalRecord(state.record));
   const currentRecords = currentStates.map((state) => state.record);
   const withheldRecords = verified.records.flatMap((state) => {
-    const lifecycle = state.record.lifecycle;
-    const terminal = state.record.status === "superseded" || lifecycle && typeof lifecycle === "object" && !Array.isArray(lifecycle) && lifecycle.state === "terminal";
     const id = typeof state.record.id === "string" ? state.record.id : "unknown-record";
-    if (terminal) return [{ id, reason: "terminal", reasons: state.reasons }];
+    if (terminalRecord(state.record)) return [{ id, reason: "terminal", reasons: state.reasons }];
     if (state.verification === "historical") return [{ id, reason: "stale", reasons: state.reasons }];
     if (state.verification === "unverified") return [{ id, reason: "unverified", reasons: state.reasons }];
     return [];
@@ -30629,7 +31175,7 @@ var StdioServerTransport = class {
 };
 
 // src/mcp.ts
-var serverInstructions = "Read get_settings for current policy. Safe sequence: scan/search -> preview -> inspect diff/conflicts (read_preview pages when incomplete) -> apply the unexpired change-set. Normal mode requires explicit user confirmation. Saved Easy mode skips Keeper human confirmation only; all automatic validation still applies. Never enable Easy to work around errors. Use open_settings only when the user requests settings. Use query_context for relevant context, detect_drift before refreshes, and validate_pack before completion.";
+var serverInstructions = "Use query_context with view brief for a compact read when project-design context is requested. For a requested write, read get_settings, scan or search the relevant evidence, preview the update, review approvalPreview and conflicts, then apply the unexpired change-set. Use read_preview when more diff detail is needed. Normal mode asks for one confirmation in the apply_update form. Saved Easy mode applies the same automatic checks without the form. Never enable Easy to work around errors. Use open_settings only when the user requests settings, detect_drift before refreshes, and validate_pack before completion.";
 function boundedString(maxBytes, minimum = 0) {
   return external_exports.string().min(minimum).max(maxBytes).superRefine((value, context) => {
     try {
@@ -30652,13 +31198,13 @@ var snapshotInput = external_exports.union([
 var sourceRevisionInput = external_exports.object({ files: fingerprintRecord }).passthrough();
 var changesetAdapterInput = external_exports.object({ changesetId: nonemptyString }).strict();
 var stringOrStrings = external_exports.union([nonemptyString, external_exports.array(nonemptyString).nonempty().max(1e3)]);
-var scopeFields = {
+var scopeFields2 = {
   root: nonemptyString.optional(),
   path: nonemptyString.optional()
 };
 var pageLimit = external_exports.number().int().min(1).max(1e3);
 function scoped(shape) {
-  return external_exports.object({ ...scopeFields, ...shape }).strict();
+  return external_exports.object({ ...scopeFields2, ...shape }).strict();
 }
 var scanInput = scoped({
   previousSnapshot: snapshotInput.optional(),
@@ -30688,6 +31234,7 @@ var contextInput = scoped({
   path: nonemptyString.optional(),
   module: stringOrStrings.optional(),
   modules: stringOrStrings.optional(),
+  view: external_exports.enum(["brief"]).optional(),
   maxRecords: external_exports.number().int().min(1).max(100).optional(),
   maxEvidence: external_exports.number().int().min(1).max(500).optional()
 });
@@ -30806,11 +31353,11 @@ function previewOperation(service) {
       return total + (typeof managedBlock2?.content === "string" ? Buffer.byteLength(managedBlock2.content, "utf8") : 0);
     }, 0);
     const aggregateLimit = (settings?.maxUpdateMiB ?? 8) * 1024 * 1024;
-    const fileLimit = settings?.easyMode ? aggregateLimit : keeperLimits.preview.maxFileBytes;
+    const fileLimit2 = settings?.easyMode ? aggregateLimit : keeperLimits.preview.maxFileBytes;
     for (const change of changes) {
       const block = change.managedBlock;
       const content = change.content ?? block?.content;
-      if (typeof content === "string") assertStringWithin("Proposed file content", content, fileLimit);
+      if (typeof content === "string") assertStringWithin("Proposed file content", content, fileLimit2);
     }
     if (totalBytes > aggregateLimit) {
       throw new Error(`Proposed file content exceeds the aggregate limit of ${aggregateLimit} bytes`);
@@ -30818,8 +31365,8 @@ function previewOperation(service) {
     return packOperation(service.previewUpdate)(input);
   };
 }
-function assertOptionalPackArrayWithin(label, value, maxItems) {
-  if (Array.isArray(value)) assertArrayWithin(label, value, maxItems);
+function assertOptionalPackArrayWithin(label2, value, maxItems) {
+  if (Array.isArray(value)) assertArrayWithin(label2, value, maxItems);
 }
 function assertPackWithin(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return;
@@ -30873,23 +31420,62 @@ function registerTool(server, name, description, inputSchema, annotations, opera
   });
 }
 function approvalMessage(binding) {
-  const escapeFormatControls = (value) => value.replace(
-    /[\u007f-\u009f\p{Cf}\p{Zl}\p{Zp}]/gu,
-    (character) => `\\u${character.codePointAt(0).toString(16).padStart(4, "0")}`
-  );
-  const rootCharacters = Array.from(escapeFormatControls(JSON.stringify(binding.root)));
-  const rootLabel = rootCharacters.length > 120 ? `${rootCharacters.slice(0, 76).join("")}\u2026${rootCharacters.slice(-40).join("")} (shortened)` : rootCharacters.join("");
-  const message = [
-    `Select approve and type the final eight hexadecimal digest characters: ${binding.diffDigest.slice(-8)}`,
-    "Project Design Keeper: review the full file list and diff in preview_update before approving.",
-    `Project: ${rootLabel}`,
-    `Files: ${binding.summary.create} create, ${binding.summary.update} update, ${binding.summary.delete} delete`,
-    `Records: ${binding.archiveActions.archivedRecordIds.length} archive, ${binding.archiveActions.tombstonedRecordIds.length} tombstone; semantic confirmations: ${binding.semanticDecisionIds.length}`,
-    `Changeset: ${binding.changesetId}`,
-    `Digest: ${binding.diffDigest}`,
-    `Expires: ${new Date(binding.expiresAt).toISOString()}`
-  ].join("\n");
-  assertStringWithin("Approval message", message, 1536);
+  const messageBytes = 1536;
+  const root = previewLabel(binding.root, 160);
+  const rootLabel = root.endsWith("\u2026") ? `${root} (shortened)` : root;
+  const preview = binding.approvalPreview;
+  const records = preview?.records ?? [];
+  const files = preview?.files.map((file) => `- ${file.action} ${file.path}`) ?? [];
+  const compact = (value, maxBytes) => {
+    const bytes = Buffer.from(value, "utf8");
+    if (bytes.length <= maxBytes) return value;
+    let end = maxBytes - 3;
+    while ((bytes[end] & 192) === 128) end -= 1;
+    return `${bytes.subarray(0, end).toString("utf8")}\u2026`;
+  };
+  const render = (recordCount2, fileCount2, fieldBytes) => {
+    const field = (value) => compact(value, fieldBytes);
+    const shownRecords = records.slice(0, recordCount2).flatMap((record2) => [
+      `- ${record2.action[0].toUpperCase()}${record2.action.slice(1)} ${field(record2.id)}`,
+      ...record2.before ? [`  Before: \u201C${field(record2.before)}\u201D${record2.beforeClassification ? ` (${field(record2.beforeClassification)})` : ""}`] : [],
+      ...record2.after ? [`  After: \u201C${field(record2.after)}\u201D${record2.afterClassification ? ` (${field(record2.afterClassification)})` : ""}`] : [],
+      ...record2.beforeScope ? [`  Previous scope: ${field(record2.beforeScope)}`] : [],
+      ...record2.afterScope ? [`  Scope: ${field(record2.afterScope)}`] : [],
+      ...record2.reason ? [`  Reason: ${field(record2.reason)}`] : [],
+      ...record2.detailsChanged ? ["  Managed record details changed."] : [],
+      ...record2.previousImpact ? [`  Previous impact: ${field(record2.previousImpact)}`] : [],
+      ...record2.impact ? [`  Impact: ${field(record2.impact)}`] : [],
+      ...record2.additionalSuccessors ? [`  Additional replacements in the full diff: ${record2.additionalSuccessors}`] : []
+    ]);
+    const omittedRecords = (preview?.omittedRecords ?? 0) + records.length - recordCount2;
+    const omittedFiles = (preview?.omittedFiles ?? 0) + files.length - fileCount2;
+    return [
+      "Approve these Project Design Keeper changes?",
+      `Project: ${rootLabel}`,
+      `Files: ${binding.summary.create} create, ${binding.summary.update} update, ${binding.summary.delete} delete`,
+      `History: ${binding.archiveActions.archivedRecordIds.length} archive, ${binding.archiveActions.tombstonedRecordIds.length} tombstone. Separate semantic decisions: ${binding.semanticDecisionIds.length}`,
+      ...recordCount2 > 0 ? ["Design record changes:", ...shownRecords] : [],
+      ...omittedRecords > 0 ? [`Additional design record changes in the full diff: ${omittedRecords}`] : [],
+      ...fileCount2 > 0 ? ["Affected files:", ...files.slice(0, fileCount2)] : [],
+      ...omittedFiles > 0 ? [`Additional files in the full diff: ${omittedFiles}`] : [],
+      "The complete diff is available through read_preview.",
+      `Changeset: ${binding.changesetId}`,
+      `Digest: ${binding.diffDigest}`,
+      `Expires: ${new Date(binding.expiresAt).toISOString()}`
+    ].join("\n");
+  };
+  let recordCount = records.length;
+  let fileCount = files.length;
+  let message = render(recordCount, fileCount, 96);
+  while (Buffer.byteLength(message, "utf8") > messageBytes && (fileCount > 1 || recordCount > 1)) {
+    if (fileCount > 1) fileCount -= 1;
+    else recordCount -= 1;
+    message = render(recordCount, fileCount, 96);
+  }
+  if (Buffer.byteLength(message, "utf8") > messageBytes) {
+    message = render(recordCount, fileCount, 56);
+  }
+  assertStringWithin("Approval message", message, messageBytes);
   return message;
 }
 function approvalRequestIdentity(extra) {
@@ -30899,18 +31485,12 @@ function approvalRequestIdentity(extra) {
     ...extra.authInfo?.clientId !== void 0 ? { clientId: extra.authInfo.clientId } : {}
   });
 }
-function validateElicitationApproval(result, expectedSuffix) {
+function validateElicitationApproval(result) {
   if (result.action === "decline") throw new Error("Apply approval was declined");
   if (result.action === "cancel") throw new Error("Apply approval was cancelled");
   if (result.action !== "accept") throw new Error("Apply approval action is malformed");
-  if (!result.content || Array.isArray(result.content)) throw new Error("Apply approval response content is malformed");
-  const keys = Object.keys(result.content).sort();
-  if (keys.length !== 2 || keys[0] !== "confirmation" || keys[1] !== "decision") {
+  if (result.content !== void 0 && (!result.content || typeof result.content !== "object" || Array.isArray(result.content) || Object.keys(result.content).length > 0)) {
     throw new Error("Apply approval response content is malformed");
-  }
-  if (result.content.decision !== "approve") throw new Error("Apply approval decision is malformed");
-  if (typeof result.content.confirmation !== "string" || !/^[a-f0-9]{8}$/u.test(result.content.confirmation) || result.content.confirmation !== expectedSuffix) {
-    throw new Error("Apply approval digest confirmation does not match");
   }
 }
 function registerApplyTool(server, service) {
@@ -30935,22 +31515,7 @@ function registerApplyTool(server, service) {
           message,
           requestedSchema: {
             type: "object",
-            properties: {
-              decision: {
-                type: "string",
-                enum: ["approve"],
-                title: "Approve changeset",
-                description: "Select approve only after reviewing the full preview_update diff."
-              },
-              confirmation: {
-                type: "string",
-                minLength: 8,
-                maxLength: 8,
-                title: `Confirmation code: ${binding.diffDigest.slice(-8)}`,
-                description: "Type the eight hexadecimal characters shown above to confirm this changeset."
-              }
-            },
-            required: ["decision", "confirmation"]
+            properties: {}
           }
         }, {
           signal: extra.signal,
@@ -30958,7 +31523,7 @@ function registerApplyTool(server, service) {
           timeout: 6e4
         });
         extra.signal.throwIfAborted();
-        validateElicitationApproval(result, binding.diffDigest.slice(-8));
+        validateElicitationApproval(result);
       }
       extra.signal.throwIfAborted();
       const authorization = service.issueApplyAuthorization(binding, requestIdentity);
@@ -30980,10 +31545,10 @@ function createMcpServer(service) {
   registerTool(server, "scan_scope", "Scan a repository scope and return a bounded summary or cursor-paged files/evidence for an immutable snapshot.", scanInput, readOnlyAnnotations, scopedOperation(service.scanScope));
   registerTool(server, "search_evidence", "Search repository evidence by query and optional design classifications.", searchInput, readOnlyAnnotations, scopedOperation(service.searchEvidence));
   registerTool(server, "detect_drift", "Compare current source evidence with a prior snapshot or design pack.", driftInput, readOnlyAnnotations, packOperation(scopedOperation(service.detectDrift)));
-  registerTool(server, "query_context", "Return the smallest relevant design context for a task, path, or module.", contextInput, readOnlyAnnotations, scopedOperation(service.queryContext));
+  registerTool(server, "query_context", "Return relevant design context for a task, path, or module. The brief view gives compact verified conclusions, evidence locations, and withholding status.", contextInput, readOnlyAnnotations, scopedOperation(service.queryContext));
   registerTool(server, "query_history", "Query stale, terminal, archived, and optionally tombstoned project-design knowledge.", historyInput, readOnlyAnnotations, service.queryHistory);
   registerTool(server, "analyze_redundancy", "Find deterministic semantic-redundancy candidates for explicit Agent and user decisions.", redundancyInput, readOnlyAnnotations, service.analyzeRedundancy);
-  registerTool(server, "preview_update", "Validate a proposed managed update, store an expiring change-set in keeper cache, and return its diff and conflicts without changing the project. Read remaining diff pages with read_preview when incomplete.", previewInput, previewAnnotations, previewOperation(service));
+  registerTool(server, "preview_update", "Validate a proposed managed update and store an expiring change-set in Keeper cache. Return approvalPreview, conflicts, and the first diff page. Use read_preview when more diff detail is needed.", previewInput, previewAnnotations, previewOperation(service));
   registerApplyTool(server, service);
   registerTool(server, "validate_pack", "Validate a project-design knowledge pack, links, records, evidence, and ownership metadata.", validateInput, readOnlyAnnotations, async (input) => {
     assertSerializedWithin("MCP arguments", input, resolveKeeperLimits({}, await service.getSettings?.()).mcpArgumentBytes);
@@ -30997,7 +31562,7 @@ function createMcpServer(service) {
     if (!service.openSettings) throw new Error("Settings panel is unavailable in this service");
     return service.openSettings();
   });
-  registerTool(server, "read_preview", "Read the complete authenticated diff in bounded pages. Continue nextCursor until complete before normal-mode approval.", external_exports.object({ root: nonemptyString, changesetId: nonemptyString, cursor: nonemptyString.optional() }).strict(), readOnlyAnnotations, async (input) => {
+  registerTool(server, "read_preview", "Read the authenticated diff in bounded pages when more detail is needed. Follow nextCursor to retrieve the complete diff.", external_exports.object({ root: nonemptyString, changesetId: nonemptyString, cursor: nonemptyString.optional() }).strict(), readOnlyAnnotations, async (input) => {
     if (!service.readPreview) throw new Error("Preview pagination is unavailable in this service");
     return service.readPreview(input);
   });
@@ -31019,7 +31584,7 @@ import { createHash as createHash9, randomUUID as randomUUID3 } from "node:crypt
 import { lstat as lstat9, mkdir as mkdir2, open as open9, opendir as opendir6, readdir as readdir2, realpath as realpath7, rename as rename3, rmdir as rmdir2, unlink as unlink2 } from "node:fs/promises";
 import { homedir as homedir2 } from "node:os";
 import { basename as basename4, dirname as dirname5, isAbsolute as isAbsolute5, join as join7, relative as relative5, resolve as resolve7, win32 as win322 } from "node:path";
-import { isDeepStrictEqual } from "node:util";
+import { isDeepStrictEqual as isDeepStrictEqual3 } from "node:util";
 
 // src/security/process-lock.ts
 import { createHash as createHash5, randomBytes as randomBytes4, randomUUID as randomUUID2 } from "node:crypto";
@@ -31045,10 +31610,10 @@ var TransientProcessLeaseObservationError = class extends Error {
 };
 var AmbiguousProcessLeaseCleanupError = class extends Error {
 };
-function duration3(value, fallback, label) {
+function duration3(value, fallback, label2) {
   const selected2 = value ?? fallback;
   if (!Number.isSafeInteger(selected2) || selected2 <= 0 || selected2 > maximumDurationMs) {
-    throw new Error(`${label} must be a positive bounded integer`);
+    throw new Error(`${label2} must be a positive bounded integer`);
   }
   return selected2;
 }
@@ -32365,26 +32930,26 @@ async function runBeforeRepositoryContentReadHook(budget, path) {
 function sameFileIdentity(left, right) {
   return left.dev === right.dev && left.ino === right.ino && left.uid === right.uid && left.gid === right.gid && left.mode === right.mode && left.nlink === right.nlink && left.mtimeNs === right.mtimeNs && left.ctimeNs === right.ctimeNs && left.isFile() && right.isFile() && !left.isSymbolicLink() && !right.isSymbolicLink();
 }
-async function readBoundedRepositoryFile(root, repositoryPath3, budget, label, collectBytes) {
+async function readBoundedRepositoryFile(root, repositoryPath3, budget, label2, collectBytes) {
   consumeReadBudget(budget);
   const lexical = resolve6(root, ...repositoryPath3.split("/"));
   const metadata = await lstat7(lexical, { bigint: true });
-  if (metadata.isSymbolicLink() || !metadata.isFile()) throw new Error(`${label} must be a regular file`);
+  if (metadata.isSymbolicLink() || !metadata.isFile()) throw new Error(`${label2} must be a regular file`);
   if (metadata.size > BigInt(budget.maxFileBytes)) {
-    throw new RedundancyReadLimitError(`${label} exceeds the file byte limit of ${budget.maxFileBytes} bytes`);
+    throw new RedundancyReadLimitError(`${label2} exceeds the file byte limit of ${budget.maxFileBytes} bytes`);
   }
   const size = Number(metadata.size);
-  if (!Number.isSafeInteger(size) || size < 0) throw new Error(`${label} has an invalid byte length`);
+  if (!Number.isSafeInteger(size) || size < 0) throw new Error(`${label2} has an invalid byte length`);
   consumeReadBudget(budget, size);
   const canonical2 = await realpath6(lexical);
-  if (!inside(root, canonical2) || canonical2 !== lexical) throw new Error(`${label} resolves outside the repository`);
+  if (!inside(root, canonical2) || canonical2 !== lexical) throw new Error(`${label2} resolves outside the repository`);
   checkReadDeadline(budget);
   await runBeforeRepositoryContentReadHook(budget, lexical);
   const handle = await open7(canonical2, "r");
   try {
     const opened = await handle.stat({ bigint: true });
     if (!sameFileIdentity(metadata, opened) || opened.size !== metadata.size) {
-      throw new Error(`${label} identity or byte length changed before bounded read`);
+      throw new Error(`${label2} identity or byte length changed before bounded read`);
     }
     checkReadDeadline(budget);
     const digest = createHash6("sha256");
@@ -32396,7 +32961,7 @@ async function readBoundedRepositoryFile(root, repositoryPath3, budget, label, c
         checkReadDeadline(budget);
         const length = Math.min(64 * 1024, size - offset);
         const result = await handle.read(bytes, offset, length, offset);
-        if (result.bytesRead === 0) throw new Error(`${label} ended during bounded read`);
+        if (result.bytesRead === 0) throw new Error(`${label2} ended during bounded read`);
         digest.update(bytes.subarray(offset, offset + result.bytesRead));
         offset += result.bytesRead;
       }
@@ -32408,15 +32973,15 @@ async function readBoundedRepositoryFile(root, repositoryPath3, budget, label, c
         offset += chunk.byteLength;
         if (offset > size) {
           stream.destroy();
-          throw new Error(`${label} exceeded its validated byte length during bounded read`);
+          throw new Error(`${label2} exceeded its validated byte length during bounded read`);
         }
         digest.update(chunk);
       }
     }
-    if (offset !== size) throw new Error(`${label} ended during bounded read`);
+    if (offset !== size) throw new Error(`${label2} ended during bounded read`);
     const overflow = Buffer.allocUnsafe(1);
     if ((await handle.read(overflow, 0, 1, size)).bytesRead !== 0) {
-      throw new Error(`${label} exceeded its validated byte length during bounded read`);
+      throw new Error(`${label2} exceeded its validated byte length during bounded read`);
     }
     const [finalPath, finalCanonical, finalHandle] = await Promise.all([
       lstat7(lexical, { bigint: true }),
@@ -32424,7 +32989,7 @@ async function readBoundedRepositoryFile(root, repositoryPath3, budget, label, c
       handle.stat({ bigint: true })
     ]);
     if (!sameFileIdentity(metadata, finalPath) || !sameFileIdentity(metadata, finalHandle) || finalPath.size !== metadata.size || finalHandle.size !== metadata.size || finalCanonical !== canonical2) {
-      throw new Error(`${label} identity or byte length changed during bounded read`);
+      throw new Error(`${label2} identity or byte length changed during bounded read`);
     }
     checkReadDeadline(budget);
     return { ...bytes ? { bytes } : {}, digest: `sha256:${digest.digest("hex")}` };
@@ -33030,14 +33595,14 @@ async function validateArchiveTransition(input) {
       }
     }
   }
-  const readTombstones = async (pack, read, label) => {
+  const readTombstones = async (pack, read, label2) => {
     try {
       return await jsonLines2(tombstonePath(pack), tombstoneCount(pack), read);
     } catch (error2) {
       issues.push({
         code: "tombstone_history_invalid",
         path: "archive.tombstones",
-        message: `${label}: ${error2 instanceof Error ? error2.message : "invalid tombstone JSONL"}`
+        message: `${label2}: ${error2 instanceof Error ? error2.message : "invalid tombstone JSONL"}`
       });
       return [];
     }
@@ -33219,19 +33784,19 @@ var strictHistoryPackSchema = external_exports.object({
     rightDigest: sha256HashSchema
   }).strict()).max(keeperLimits.redundancy.maxDecisions)
 }).strict();
-function schemaError(label, error2) {
+function schemaError(label2, error2) {
   const detail = error2.issues.slice(0, 8).map((issue2) => {
-    const path = issue2.path.length > 0 ? issue2.path.join(".") : label;
+    const path = issue2.path.length > 0 ? issue2.path.join(".") : label2;
     return `${path}: ${issue2.message}`;
   }).join("; ");
-  return new Error(`${label} is invalid${detail ? `: ${detail}` : ""}`);
+  return new Error(`${label2} is invalid${detail ? `: ${detail}` : ""}`);
 }
-function assertUnique(values, label) {
+function assertUnique(values, label2) {
   const seen = /* @__PURE__ */ new Map();
   for (const value of values) {
     const key = windowsRepositoryPathKey(value);
     const prior = seen.get(key);
-    if (prior !== void 0) throw new Error(`${label} contains a duplicate or aliased value: ${value}`);
+    if (prior !== void 0) throw new Error(`${label2} contains a duplicate or aliased value: ${value}`);
     seen.set(key, value);
   }
 }
@@ -33423,10 +33988,10 @@ function validateHistoryRelationships(pack, generations2, tombstones) {
   const edges = new Map([...nodes.keys()].map((id) => [id, /* @__PURE__ */ new Set()]));
   let edgeCount = 0;
   const maximumEdges = keeperLimits.pack.maxRecords * 4;
-  const addEdge = (successorId, predecessorId, label) => {
-    if (!nodes.has(successorId)) throw new Error(`${label} references an unknown successor: ${successorId}`);
-    if (!nodes.has(predecessorId)) throw new Error(`${label} references an unknown predecessor: ${predecessorId}`);
-    if (successorId === predecessorId) throw new Error(`${label} contains a self relationship: ${successorId}`);
+  const addEdge = (successorId, predecessorId, label2) => {
+    if (!nodes.has(successorId)) throw new Error(`${label2} references an unknown successor: ${successorId}`);
+    if (!nodes.has(predecessorId)) throw new Error(`${label2} references an unknown predecessor: ${predecessorId}`);
+    if (successorId === predecessorId) throw new Error(`${label2} contains a self relationship: ${successorId}`);
     const outgoing = edges.get(successorId);
     if (!outgoing.has(predecessorId)) {
       edgeCount += 1;
@@ -33510,6 +34075,7 @@ async function loadAndValidateHistoryOverlay(value, read) {
 }
 
 // src/security/approval.ts
+import { isDeepStrictEqual as isDeepStrictEqual2 } from "node:util";
 function snapshotBinding(binding) {
   return {
     ...binding.policy ? { policy: { ...binding.policy } } : {},
@@ -33524,14 +34090,15 @@ function snapshotBinding(binding) {
       archivedRecordIds: [...binding.archiveActions.archivedRecordIds],
       tombstonedRecordIds: [...binding.archiveActions.tombstonedRecordIds]
     },
-    semanticDecisionIds: [...binding.semanticDecisionIds]
+    semanticDecisionIds: [...binding.semanticDecisionIds],
+    ...binding.approvalPreview ? { approvalPreview: structuredClone(binding.approvalPreview) } : {}
   };
 }
 function equalStrings(left, right) {
   return left.length === right.length && left.every((value, index2) => value === right[index2]);
 }
 function equalBindings(left, right) {
-  return left.policy?.revision === right.policy?.revision && left.policy?.easyMode === right.policy?.easyMode && left.policy?.maxUpdateMiB === right.policy?.maxUpdateMiB && left.authorizationSource === right.authorizationSource && left.root === right.root && left.changesetId === right.changesetId && left.diffDigest === right.diffDigest && left.expiresAt === right.expiresAt && equalStrings(left.paths, right.paths) && left.summary.create === right.summary.create && left.summary.update === right.summary.update && left.summary.delete === right.summary.delete && equalStrings(left.archiveActions.archivedRecordIds, right.archiveActions.archivedRecordIds) && equalStrings(left.archiveActions.tombstonedRecordIds, right.archiveActions.tombstonedRecordIds) && equalStrings(left.semanticDecisionIds, right.semanticDecisionIds);
+  return left.policy?.revision === right.policy?.revision && left.policy?.easyMode === right.policy?.easyMode && left.policy?.maxUpdateMiB === right.policy?.maxUpdateMiB && left.authorizationSource === right.authorizationSource && left.root === right.root && left.changesetId === right.changesetId && left.diffDigest === right.diffDigest && left.expiresAt === right.expiresAt && equalStrings(left.paths, right.paths) && left.summary.create === right.summary.create && left.summary.update === right.summary.update && left.summary.delete === right.summary.delete && equalStrings(left.archiveActions.archivedRecordIds, right.archiveActions.archivedRecordIds) && equalStrings(left.archiveActions.tombstonedRecordIds, right.archiveActions.tombstonedRecordIds) && equalStrings(left.semanticDecisionIds, right.semanticDecisionIds) && isDeepStrictEqual2(left.approvalPreview, right.approvalPreview);
 }
 function createApplyApprovalAuthority(now) {
   const records = /* @__PURE__ */ new WeakMap();
@@ -33745,11 +34312,11 @@ function changesetMac(key, value) {
   for (const chunk of canonicalJsonChunks(value)) mac.update(chunk, "utf8");
   return mac.digest("hex");
 }
-function parseJson(bytes, label) {
+function parseJson(bytes, label2) {
   try {
     return JSON.parse(bytes.toString("utf8"));
   } catch (error2) {
-    throw new Error(`${label} is malformed`, { cause: error2 });
+    throw new Error(`${label2} is malformed`, { cause: error2 });
   }
 }
 function parseSignature(value, changesetId) {
@@ -33776,46 +34343,46 @@ function assertIdentityEqual(expected, actual) {
     throw new Error("Cache file identity changed or was replaced");
   }
 }
-async function cacheFileMetadata(cache, path, label, maxBytes) {
+async function cacheFileMetadata(cache, path, label2, maxBytes) {
   await validateCacheFile(cache, path, false);
   const identity = await captureSecurePathIdentity(cache, path, "file");
   const metadata = await lstat8(path, { bigint: true });
   if (metadata.dev !== identity.dev || metadata.ino !== identity.ino || !metadata.isFile() || metadata.isSymbolicLink()) {
-    throw new Error(`${label} identity changed during validation`);
+    throw new Error(`${label2} identity changed during validation`);
   }
-  if (metadata.size > BigInt(maxBytes)) throw new Error(`${label} exceeds the limit of ${maxBytes} bytes`);
+  if (metadata.size > BigInt(maxBytes)) throw new Error(`${label2} exceeds the limit of ${maxBytes} bytes`);
   const size = Number(metadata.size);
   const mtimeMs = Number(metadata.mtimeMs);
   if (!Number.isSafeInteger(size) || size < 0 || !Number.isFinite(mtimeMs)) {
-    throw new Error(`${label} has invalid filesystem metadata`);
+    throw new Error(`${label2} has invalid filesystem metadata`);
   }
   return { path, identity, size, mtimeMs };
 }
-async function readMetadataFile(cache, metadata, label, beforeFinalValidation = async () => void 0) {
+async function readMetadataFile(cache, metadata, label2, beforeFinalValidation = async () => void 0) {
   await validateSecurePathIdentity(cache, metadata.identity);
   const handle = await open8(metadata.path, "r");
   try {
     const before = await handle.stat({ bigint: true });
     assertSecureOwnerFileMetadata(before, metadata.path, 1n);
     if (before.dev !== metadata.identity.dev || before.ino !== metadata.identity.ino || !before.isFile() || before.isSymbolicLink() || before.size !== BigInt(metadata.size)) {
-      throw new Error(`${label} identity or byte length changed before bounded read`);
+      throw new Error(`${label2} identity or byte length changed before bounded read`);
     }
     const bytes = Buffer.allocUnsafe(metadata.size);
     let offset = 0;
     while (offset < bytes.byteLength) {
       const result = await handle.read(bytes, offset, bytes.byteLength - offset, offset);
-      if (result.bytesRead === 0) throw new Error(`${label} ended during bounded read`);
+      if (result.bytesRead === 0) throw new Error(`${label2} ended during bounded read`);
       offset += result.bytesRead;
     }
     const overflowProbe = Buffer.allocUnsafe(1);
     if ((await handle.read(overflowProbe, 0, 1, metadata.size)).bytesRead !== 0) {
-      throw new Error(`${label} exceeded its validated byte length during bounded read`);
+      throw new Error(`${label2} exceeded its validated byte length during bounded read`);
     }
     await beforeFinalValidation(metadata.path);
     const after = await handle.stat({ bigint: true });
     assertSecureOwnerFileMetadata(after, metadata.path, 1n);
     if (after.dev !== before.dev || after.ino !== before.ino || after.size !== before.size) {
-      throw new Error(`${label} identity or byte length changed during bounded read`);
+      throw new Error(`${label2} identity or byte length changed during bounded read`);
     }
     await validateSecurePathIdentity(cache, metadata.identity);
     await validateCacheFile(cache, metadata.path, false);
@@ -33934,8 +34501,8 @@ async function removeExactPair(cache, changesetIdentity, signatureIdentity, remo
     throw new Error("Changeset primary half was removed but exact signature cleanup failed", { cause: error2 });
   }
 }
-function quotaError(label, limit) {
-  return new Error(`${label} quota of ${limit} live pairs would be exceeded; live changesets are never evicted`);
+function quotaError(label2, limit) {
+  return new Error(`${label2} quota of ${limit} live pairs would be exceeded; live changesets are never evicted`);
 }
 function createChangesetStore(options = {}) {
   const now = options.now ?? (() => Date.now());
@@ -34356,14 +34923,14 @@ function pathHash(contents) {
 function equalOptionalBytes(left, right) {
   return left === void 0 ? right === void 0 : right !== void 0 && left.equals(right);
 }
-function projectFileReadBudget(label, maxFileBytes, maxAggregateBytes, maxFiles, deadlineMs) {
+function projectFileReadBudget(label2, maxFileBytes, maxAggregateBytes, maxFiles, deadlineMs) {
   return {
-    label,
+    label: label2,
     maxFileBytes,
-    files: new CounterBudget(`${label} files`, maxFiles),
+    files: new CounterBudget(`${label2} files`, maxFiles),
     accountedFiles: /* @__PURE__ */ new Set(),
-    aggregate: new ByteBudget(label, maxAggregateBytes),
-    deadline: new DeadlineBudget(label, deadlineMs)
+    aggregate: new ByteBudget(label2, maxAggregateBytes),
+    deadline: new DeadlineBudget(label2, deadlineMs)
   };
 }
 function canonicalRelativePath(requestedPath) {
@@ -34644,6 +35211,33 @@ function managedBlockHashes(contents) {
     /<!-- project-design-keeper:managed record-id="([A-Za-z0-9][A-Za-z0-9._:-]*)" content-hash="(sha256:[a-f0-9]{64})" -->/gu
   )].map((match) => [match[1], match[2]]));
 }
+function changedManagedRecordDetails(changes, originals, deadline) {
+  const before = /* @__PURE__ */ new Map();
+  const after = /* @__PURE__ */ new Map();
+  for (const change of changes) {
+    deadline.check();
+    if (!change.path.startsWith("docs/project-design/") || !/\.md$/iu.test(change.path)) continue;
+    const original = originals.get(change.path);
+    if (original) {
+      for (const [id, hash2] of managedBlockHashes(original)) before.set(id, hash2);
+    }
+    if (change.content !== void 0) {
+      for (const [id, hash2] of managedBlockHashes(change.content)) after.set(id, hash2);
+    }
+  }
+  const changed = /* @__PURE__ */ new Set();
+  for (const [id, hash2] of after) {
+    const previous = before.get(id);
+    if (previous !== void 0 && previous !== hash2) changed.add(id);
+  }
+  return changed;
+}
+function keeperSkillReplacementAllowed(original, candidate) {
+  if (!keeperSkillOwnership(candidate.toString("utf8")).fullyOwned) return false;
+  const before = managedBlockHashes(original);
+  const after = managedBlockHashes(candidate);
+  return before.size === after.size && [...before.keys()].every((id) => after.has(id));
+}
 function derivedReplacementAllowed(original, candidate, migratingToV2, allowSchemaMigrationRegrouping = false) {
   const before = parseManagedDocument(original.toString("utf8"));
   const after = parseManagedDocument(candidate.toString("utf8"));
@@ -34708,14 +35302,14 @@ async function migrationPreservationDiagnostics(root, currentPack, candidatePack
       diagnostics.push({ code: "migration_managed_body_changed", path: `records.${index2}.id`, message: `Schema migration must preserve the exact managed body for ${id}` });
     }
     for (const field of preservedFields) {
-      if (!isDeepStrictEqual(candidate[field], record2[field])) {
+      if (!isDeepStrictEqual3(candidate[field], record2[field])) {
         diagnostics.push({ code: "migration_record_changed", path: `records.${index2}.${field}`, message: `Schema migration must preserve ${field} for ${id}` });
       }
     }
     if (candidate.assertedConfidence !== record2.confidence) {
       diagnostics.push({ code: "migration_confidence_changed", path: `records.${index2}.assertedConfidence`, message: `Schema migration must preserve asserted confidence for ${id}` });
     }
-    if (!isDeepStrictEqual(candidate.legacyEvidence, record2.evidence)) {
+    if (!isDeepStrictEqual3(candidate.legacyEvidence, record2.evidence)) {
       diagnostics.push({ code: "migration_evidence_history_missing", path: `records.${index2}.legacyEvidence`, message: `Schema migration must retain legacy evidence for ${id}` });
     }
     if (candidate.legacyStatus !== record2.status) {
@@ -34902,12 +35496,12 @@ function actionBearingHistoryPaths(currentPack, candidatePack) {
   }
   return [...new Set(paths)].sort();
 }
-function jsonLineObjects(bytes, expectedCount, label) {
+function jsonLineObjects(bytes, expectedCount, label2) {
   if (!bytes) {
     if (expectedCount === 0) return [];
-    throw new Error(`${label} is missing`);
+    throw new Error(`${label2} is missing`);
   }
-  return decodeCanonicalJsonLines(bytes, label, { expectedCount }).map(({ value }) => {
+  return decodeCanonicalJsonLines(bytes, label2, { expectedCount }).map(({ value }) => {
     const record2 = objectRecord(value);
     if (!record2) throw new Error("Validated archive history could not be summarized for approval");
     return record2;
@@ -34977,7 +35571,8 @@ function approvalBinding(changeset) {
       archivedRecordIds: [...changeset.archiveActions.archivedRecordIds],
       tombstonedRecordIds: [...changeset.archiveActions.tombstonedRecordIds]
     },
-    semanticDecisionIds: [...changeset.semanticDecisionIds]
+    semanticDecisionIds: [...changeset.semanticDecisionIds],
+    approvalPreview: changeset.approvalPreview ?? buildApprovalPreview(changeset.changes)
   };
 }
 async function persistJson(cache, path, value) {
@@ -35336,7 +35931,7 @@ async function storeRecoverySnapshot(cache, changeset, now, hooks = {}) {
     inventoryDeadline.check();
   }
   let active = snapshots.filter(({ changesetId }) => changesetId === changeset.changesetId).sort((left, right) => right.createdAt - left.createdAt || right.name.localeCompare(left.name, "en-US"));
-  if (active.some((snapshot2) => !isDeepStrictEqual(snapshot2.value.files, files))) {
+  if (active.some((snapshot2) => !isDeepStrictEqual3(snapshot2.value.files, files))) {
     throw new Error("Active recovery snapshot does not match the currently authenticated pre-state");
   }
   if (active.length > 1) {
@@ -35660,13 +36255,13 @@ async function assertTargetState(changeset, item, expected) {
   }
   return current;
 }
-async function removeProjectArtifact(changeset, parentIdentity, identity, relativePath, artifactName, label) {
+async function removeProjectArtifact(changeset, parentIdentity, identity, relativePath, artifactName, label2) {
   try {
     await validateProjectPathIdentity(changeset.root, parentIdentity, relativePath);
     await validateProjectPathIdentity(changeset.root, identity, relativePath);
     await unlink2(identity.path);
   } catch (error2) {
-    throw new Error(`${label === "quarantine" ? "Quarantine" : "Temporary"} cleanup is ambiguous for ${artifactName}`, { cause: error2 });
+    throw new Error(`${label2 === "quarantine" ? "Quarantine" : "Temporary"} cleanup is ambiguous for ${artifactName}`, { cause: error2 });
   }
 }
 function primaryMessage(error2) {
@@ -36228,14 +36823,13 @@ function createTransactionService(options = {}, sharedApprovalAuthority) {
         const candidateBytes = Buffer.from(firstChange.content, "utf8");
         const migratingToDerivedNavigation = candidatePack?.schemaVersion === "2.0" || candidatePack?.schemaVersion === "3.0";
         const machineOutput = /\.jsonl?$/iu.test(path);
-        if (original && !machineOutput && !derivedReplacementAllowed(
-          original,
-          candidateBytes,
-          migratingToDerivedNavigation,
-          allowSchemaMigrationRegrouping
-        )) {
-          conflicts.push(`${path}: existing Markdown must be updated through managed blocks`);
-          continue;
+        if (original && !machineOutput) {
+          const isKeeperSkill = windowsRepositoryPathKey(path) === keeperSkillPathKey;
+          const canReplace = isKeeperSkill ? keeperSkillReplacementAllowed(original, candidateBytes) : derivedReplacementAllowed(original, candidateBytes, migratingToDerivedNavigation, allowSchemaMigrationRegrouping);
+          if (!canReplace) {
+            conflicts.push(isKeeperSkill ? `${path}: Keeper Skill replacement must retain its managed block IDs and valid envelope` : `${path}: existing Markdown must be updated through managed blocks`);
+            continue;
+          }
         }
         const isCandidateManifest = candidatePack !== void 0 && windowsRepositoryPathKey(path) === windowsRepositoryPathKey("docs/project-design/manifest.json") && parseCandidateManifest(candidateBytes) !== void 0;
         if (original && machineOutput && !ownership(path, candidateBytes).owned && !isCandidateManifest) {
@@ -36371,7 +36965,7 @@ function createTransactionService(options = {}, sharedApprovalAuthority) {
       const manifest2 = manifestBytes ? parseCandidateManifest(manifestBytes) : void 0;
       if (!manifest2) {
         validationErrors.push({ code: "manifest_missing_or_invalid", path: manifestPath, message: "Candidate manifest is missing or lacks Keeper ownership/schema" });
-      } else if (!isDeepStrictEqual(manifest2, candidatePack)) {
+      } else if (!isDeepStrictEqual3(manifest2, candidatePack)) {
         validationErrors.push({ code: "manifest_pack_mismatch", path: manifestPath, message: "Candidate manifest does not equal the validated pack" });
       }
       const currentManifest = currentPackForChangeset;
@@ -36444,10 +37038,13 @@ function createTransactionService(options = {}, sharedApprovalAuthority) {
     const sourcePaths = candidateSourceRevision && typeof candidateSourceRevision === "object" && !Array.isArray(candidateSourceRevision) ? Object.keys(candidateSourceRevision).sort() : void 0;
     const confirmedSemanticDecisionIds = semanticDecisionIds(currentPackForChangeset, candidatePack, decisions);
     const diff = unifiedDiff(persisted, originals);
+    const changedDetails = candidatePack && currentPackForChangeset ? changedManagedRecordDetails(persisted, originals, previewReads.deadline) : void 0;
+    const approvalPreview = buildApprovalPreview(persisted, currentPackForChangeset, candidatePack, confirmedArchiveActions, changedDetails);
     const changeset = {
       version: 3,
       policy,
       diff,
+      approvalPreview,
       changesetId,
       root: scope.root,
       createdAt,
@@ -36471,6 +37068,7 @@ function createTransactionService(options = {}, sharedApprovalAuthority) {
       createdAt: new Date(createdAt).toISOString(),
       expiresAt: new Date(changeset.expiresAt).toISOString(),
       summary: summaryFor(persisted),
+      approvalPreview,
       statistics: {
         files: persisted.length,
         writeBytes: persisted.reduce((total, change) => total + (change.delete ? 0 : Buffer.byteLength(change.content, "utf8")), 0),
@@ -36536,6 +37134,9 @@ function createTransactionService(options = {}, sharedApprovalAuthority) {
           if (change.delete && !currentOwnership.fullyOwned) throw new Error(`Delete target is not fully Keeper-owned: ${change.path}`);
           if (change.content !== void 0 && !ownership(change.path, Buffer.from(change.content, "utf8")).owned) {
             throw new Error(`Replacement output lacks Keeper ownership/schema: ${change.path}`);
+          }
+          if (change.content !== void 0 && !change.managedBlocks && windowsRepositoryPathKey(change.path) === keeperSkillPathKey && !keeperSkillReplacementAllowed(current.contents, Buffer.from(change.content, "utf8"))) {
+            throw new Error(`Replacement Skill does not retain managed block IDs: ${change.path}`);
           }
         } else if (change.content !== void 0) {
           const candidate = creationOwnership(change.path, Buffer.from(change.content, "utf8"));
@@ -36692,7 +37293,7 @@ function normalized2(value) {
 function stringArray(value) {
   return Array.isArray(value) ? value.filter((item) => typeof item === "string") : [];
 }
-async function safeRead(root, path, budget, label, archiveOnly = false) {
+async function safeRead(root, path, budget, label2, archiveOnly = false) {
   if (!safeRepositoryPath(path) || archiveOnly && !path.startsWith("docs/project-design/archive/")) {
     throw new Error("History path is outside the managed archive");
   }
@@ -36702,10 +37303,10 @@ async function safeRead(root, path, budget, label, archiveOnly = false) {
   const metadata = await lstat10(lexical, { bigint: true });
   if (metadata.isSymbolicLink() || !metadata.isFile()) throw new Error("History path must be a regular file");
   if (metadata.size > BigInt(budget.maxFileBytes)) {
-    throw new Error(`${label} exceeds the history file limit of ${budget.maxFileBytes} bytes`);
+    throw new Error(`${label2} exceeds the history file limit of ${budget.maxFileBytes} bytes`);
   }
   const size = Number(metadata.size);
-  if (!Number.isSafeInteger(size) || size < 0) throw new Error(`${label} has an invalid byte length`);
+  if (!Number.isSafeInteger(size) || size < 0) throw new Error(`${label2} has an invalid byte length`);
   budget.bytes.consume(size);
   const canonical2 = await realpath8(lexical);
   if (!inside2(root, canonical2) || canonical2 !== lexical) throw new Error("History path resolves outside the repository");
@@ -36713,27 +37314,27 @@ async function safeRead(root, path, budget, label, archiveOnly = false) {
   try {
     const before = await handle.stat({ bigint: true });
     if (!before.isFile() || before.isSymbolicLink() || before.dev !== metadata.dev || before.ino !== metadata.ino || before.size !== metadata.size) {
-      throw new Error(`${label} identity or byte length changed before bounded read`);
+      throw new Error(`${label2} identity or byte length changed before bounded read`);
     }
     const bytes = Buffer.allocUnsafe(size);
     let offset = 0;
     while (offset < size) {
       budget.deadline?.check();
       const result = await handle.read(bytes, offset, size - offset, offset);
-      if (result.bytesRead === 0) throw new Error(`${label} ended during bounded read`);
+      if (result.bytesRead === 0) throw new Error(`${label2} ended during bounded read`);
       offset += result.bytesRead;
     }
     const overflow = Buffer.allocUnsafe(1);
     if ((await handle.read(overflow, 0, 1, size)).bytesRead !== 0) {
-      throw new Error(`${label} exceeded its validated byte length during bounded read`);
+      throw new Error(`${label2} exceeded its validated byte length during bounded read`);
     }
     const after = await handle.stat({ bigint: true });
     if (after.dev !== before.dev || after.ino !== before.ino || after.size !== before.size || !after.isFile() || after.isSymbolicLink()) {
-      throw new Error(`${label} identity or byte length changed during bounded read`);
+      throw new Error(`${label2} identity or byte length changed during bounded read`);
     }
     const finalCanonical = await realpath8(lexical);
     if (finalCanonical !== canonical2 || !inside2(root, finalCanonical)) {
-      throw new Error(`${label} path changed during bounded read`);
+      throw new Error(`${label2} path changed during bounded read`);
     }
     return bytes;
   } finally {
@@ -36775,8 +37376,8 @@ function evidencePaths2(record2) {
     return [];
   });
 }
-function updateHashFrame(hasher, label, bytes) {
-  const labelBytes = Buffer.from(label, "utf8");
+function updateHashFrame(hasher, label2, bytes) {
+  const labelBytes = Buffer.from(label2, "utf8");
   const header = Buffer.allocUnsafe(8);
   header.writeUInt32BE(labelBytes.byteLength, 0);
   header.writeUInt32BE(bytes.byteLength, 4);

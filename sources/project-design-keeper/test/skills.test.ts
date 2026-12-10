@@ -184,15 +184,28 @@ describe("distill-project-design skill assets", () => {
     });
   });
 
-  test("generated project context skill blocks design-changing work until the user chooses", async () => {
+  test("routes ordinary implementation and public contracts through different paths", async () => {
     const generated = await text("assets/project-design-context/SKILL.md");
-    expect(generated).toContain("aligned");
-    expect(generated).toContain("conflict");
-    expect(generated).toContain("gap");
-    expect(generated).toContain("stale");
-    expect(generated).toContain("pending design decision");
-    expect(generated).toContain("pending knowledge sync");
-    expect(generated).toMatch(/must not (?:plan|modify|execute)[\s\S]+user (?:chooses|choice)/iu);
-    expect(generated).toMatch(/semantic confirmation[\s\S]+not[\s\S]+write confirmation/iu);
+    expect(generated).toMatch(/public interfaces[\s\S]+persisted formats[\s\S]+cross-module contracts/u);
+    expect(generated).toMatch(/local implementation[^\n]+without calling Keeper/u);
+    expect(generated).toContain('view: "brief"');
+    expect(generated).toMatch(/material conflict[\s\S]+user has not already decided/u);
+    expect(generated).toMatch(/stale[\s\S]+historical/u);
+    expect(generated).not.toMatch(/TaskDesignPreflight|must not plan|read .*index\.md.*first/iu);
+  });
+
+  test("gives Normal one write approval and syncs only verified durable design changes", async () => {
+    const generated = await text("assets/project-design-context/SKILL.md");
+    const skill = await text("SKILL.md");
+    const workflow = await text("references/workflow.md");
+    const tools = await text("references/mcp-tools.md");
+    expect(generated).toMatch(/explicitly decided[\s\S]+implementation.*verified/u);
+    expect(skill).toMatch(/refresh[\s\S]+current project-local Skill template/u);
+    expect(skill).not.toContain("## Activate a Packaged Runtime");
+    expect(workflow).toContain("## Release activation and stdio reconnection");
+    for (const instructions of [skill, workflow, tools]) {
+      expect(instructions).toMatch(/one (?:write )?(?:approval|confirmation)/iu);
+      expect(instructions).not.toMatch(/eight-character|retrieve every diff page|obtain a separate explicit \*\*write confirmation/iu);
+    }
   });
 });

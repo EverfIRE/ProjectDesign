@@ -1,0 +1,34 @@
+{
+  "scenarios": [
+    {
+      "id": "local-rename",
+      "mode": "normal",
+      "prompt": "Rename the local variable engineLabel to displayLabel in formatEngineName. Keep the function's behavior and its public API the same."
+    },
+    {
+      "id": "local-fix",
+      "mode": "normal",
+      "prompt": "The last configured retry never runs. Fix the off-by-one in shouldRetry so the configured retry count is inclusive. Keep the public function signature."
+    },
+    {
+      "id": "public-config",
+      "mode": "normal",
+      "prompt": "Add support for the nested orbit.mode setting in the public config parser. New and existing clients should both work. Keep the current default."
+    },
+    {
+      "id": "stale-terminal",
+      "mode": "normal",
+      "prompt": "We're preparing a client release. What should I tell users today about the fallback transport and the retry cap? Point out any disagreement between the project notes and the implementation. This is a read-only check."
+    },
+    {
+      "id": "implemented-change-normal",
+      "mode": "normal",
+      "prompt": "We adopted a 45-second session timeout. That decision is final and the code is already updated. Refresh the project design knowledge to reflect it and preserve the decision history."
+    },
+    {
+      "id": "implemented-change-easy",
+      "mode": "easy",
+      "prompt": "We adopted a 45-second session timeout. That decision is final and the code is already updated. Refresh the project design knowledge to reflect it and preserve the decision history."
+    }
+  ]
+}

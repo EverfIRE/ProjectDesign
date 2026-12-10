@@ -45,4 +45,4 @@ A terminal record becomes archive-eligible after two successful refreshes confir
 
 Managed record blocks retain exact body hashes and preserve human text outside them. Schema 3.0 documents contain a derived document header; `index.md`, `evidence-map.md`, and `archive/index.md` contain only that derived navigation block, while owning documents may also contain managed records.
 
-Keeper JSON requires `managedBy` and `schemaVersion`. Archive JSONL is allowed only under `docs/project-design/archive/` and must match the generation or tombstone schema. Every knowledge, archive, relocation, merge, and tombstone write uses the complete candidate pack, preview, separate confirmation, and apply transaction.
+Keeper JSON requires `managedBy` and `schemaVersion`. Archive JSONL is allowed only under `docs/project-design/archive/` and must match the generation or tombstone schema. Knowledge updates, archives, evidence relocation, merges, and tombstones use the complete candidate pack and the saved mode's preview and apply workflow.
