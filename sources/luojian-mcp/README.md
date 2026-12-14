@@ -1,0 +1,146 @@
+# 络简 MCP
+
+让本机的 Codex 或其他 MCP 客户端直接读取、预演和保存络简服务器工程。服务通过标准输入输出运行，沿用服务器的会话、权限、编辑署名、版本校验和协作广播。安装版已包含依赖，需要 Node.js 22.13 以上，推荐 Node.js 24。
+
+## 安装
+
+已添加 ProjectDesign 市场时，更新一次目录。
+
+```powershell
+codex plugin marketplace upgrade project-design
+```
+
+首次使用该市场时运行以下命令。
+
+```powershell
+codex plugin marketplace add EverfIRE/ProjectDesign --ref main
+```
+
+重启 Codex，在插件目录安装 **络简 MCP**（`luojian-mcp`）。完成下面的配置后，新建任务并使用 `@luojian-mcp` 或 `$edit-luojian-project`。可先请 AI “列出我有权限的服务器工程首页内容和当前修订，先不修改”。
+
+其他 MCP 客户端可将仓库安装目录下的入口注册为 stdio 服务。把示例路径换成本机绝对路径。
+
+```json
+{
+  "mcpServers": {
+    "luojian": {
+      "command": "node",
+      "args": ["D:/UeProject/ProjectDesign/plugins/luojian-mcp/dist/server.cjs"]
+    }
+  }
+}
+```
+
+## 本机配置
+
+将 UTF-8 JSON 放在当前用户的 `~/.config/luojian-mcp/config.json`，Windows 下为 `%USERPROFILE%\.config\luojian-mcp\config.json`。把这个文件放在仓库和交换目录之外，仅允许本人访问。不要把密码、会话值或配置文件发给 AI。修改后重启 MCP 进程或新开 Codex 任务。
+
+```json
+{
+  "url": "https://localhost:3210",
+  "projectId": "P0123456789AB",
+  "nickname": "设计组助手",
+  "role": "editor",
+  "password": "在本机填写此工程的编辑密码",
+  "caFile": "D:/Certificates/local-ca.crt",
+  "fileRoot": "D:/LuojianExchange"
+}
+```
+
+- 将地址、工程编号、署名和凭据换成自己的。地址填写络简服务根地址。远程连接使用 HTTPS，仅回环地址可用 HTTP。服务生成证书时，`caFile` 填经管理员核对的公开 CA 证书副本（服务数据目录下 `.tls/local-ca.crt`）。系统已信任时删除该字段。旧版 Node 缺少动态 CA 支持时，可改为在启动前设置 `NODE_EXTRA_CA_CERTS`。不要关闭证书验证。
+- `projectId` 从项目链接或工作空间获取。密码和项目会话必须绑定单个工程。已绑定时只能加入该工程，以及本进程自己创建、打开示例或恢复的工程。工作空间列表仍由服务器提供。新建、导入、示例属于工作空间操作。
+- `fileRoot` 可选。先创建一个专用空目录，按需放入待上传文件。仅支持该目录下的普通文件名，禁止子目录、链接、覆盖写入。未设置时仍能编辑内容。
+- 默认连接 `https://localhost:3210`。可用 `LUOJIAN_CONFIG` 指定独立配置文件。也可完全通过环境变量配置，须同时设置 `LUOJIAN_URL`，字段按大写下划线映射，如 `LUOJIAN_PROJECT_ID`、`LUOJIAN_SESSION_TOKEN`、`LUOJIAN_FILE_ROOT`。优先级依次为指定文件、环境变量、默认文件。不同来源不会合并。
+
+| 访问方式 | 本机配置 |
+| --- | --- |
+| 工程密码 | `projectId`、`password`，阅读密码另设 `role` 为 `reader` |
+| 开放或免密预览 | 去掉 `password`，省略角色时遵循服务器默认值。免密预览项目的编辑者需提供编辑密码 |
+| 现有合法工程会话 | `projectId` 与 `sessionToken`，去掉 `password`。服务器对每次请求验权，角色显示为 `server-checked`，过期后需更新凭据 |
+| WPS 工程 | `wpsIdentity` 使用本人的有效络简 WPS 登录会话值（`lw_wps_identity`）。服务器决定真实身份、成员角色和所有者。需要额外云授权的操作先在络简中授权 |
+| 仅允许读取 | `role` 设为 `reader`。本地禁止编辑和管理，仍可导出有权读取的资料 |
+| 新建、恢复或更换密码 | 将新密码预置到 `newPassword`、`newReaderPassword`。工具参数显式选 `setEditorPassword: true` 和可选的 `readerPasswordMode: "set"`。清空阅读密码用 `"clear"`。换密后更新本机加入凭据 |
+| 服务器示例 | `demoKey` 使用本人的 64 位十六进制私有示例密钥，同一密钥对应同一示例 |
+
+MCP 使用普通项目会话，可执行该会话获准的敏感修改。仅将其连接到受信任的客户端。管理操作需具备相应权限。服务器原有的受限远程 OAuth MCP 授权继续独立生效。这个插件不访问浏览器工程副本、服务器数据目录或服务器全局管理密钥。
+
+## 编辑流程
+
+1. 调用 `connection` 确认目标服务和配置方式，`workspace` 查看工作空间。`join_project` 提交 `{"projectId":"P0123456789AB"}`，记录当前角色和 revision。新建、恢复、改权限后直接使用返回的会话。
+2. 用 `read_project` 查看 overview、layout、search、page、resource 或 document。页面的共享内容按 resourceId 读取。大响应按 `nextOffset` 续读，使用原 `revision` 作为 `atRevision`。`pointer` 可以只取某个字段，例如 `/resource/board/elements/0`。
+3. `catalog` 列出服务端当前支持的命令、操作和限制。`{"name":"page.create"}` 查询一项参数。大字段按 `expandWithPointer` 展开，在 `section: "schema"` 下按名称解析定义。`section: "openapi"` 查看具体接口。
+4. 用 `preview_changes` 试运行下面的示例，替换工程编号和修订号。检查结果后给 `apply_changes` 发送同一份输入。再次读取页面，核对返回的修订和内容。
+
+```json
+{
+  "projectId": "P0123456789AB",
+  "expectedRevision": 12,
+  "requestId": "reference-page-001",
+  "action": "page.create",
+  "args": { "id": "reference_page", "title": "设计参考", "summary": "整理镜头和素材" }
+}
+```
+
+批量编辑可用 `project.batch` 和 `args.steps`，或用 `ops` 提交原子操作。也可将 `{"action":"…","args":{}}` 或 `{"ops":[…]}` 存为交换目录内 JSON，用工具参数 `file` 代替内联内容，工程编号、修订和请求 ID 仍由调用方传入。预演可指定 `inspect`，例如 `/project/pages/0/title`。
+
+每次新编辑生成唯一 requestId。同一会话发生传输异常时先查实际状态，仅对完全相同的内容复用原 ID。遇到 409 要重读并合并差异，遇到 401 或 403 要检查会话和成员权限。工具不会自动提高修订、重发修改或切换身份。
+
+### 白板与媒体
+
+新建白板时，把下面两项作为同一批 `ops` 提交，填写实际工程编号、当前修订和唯一请求 ID。将示例时间替换为当前 ISO 时间。服务端自动写入最后修改人。
+
+```json
+{
+  "projectId": "P0123456789AB",
+  "expectedRevision": 14,
+  "requestId": "ref-board-001",
+  "ops": [
+    {
+      "kind": "resource:add",
+      "resource": { "id": "refs", "name": "参考", "type": "visualBoard", "board": { "version": 1, "elements": [] } }
+    },
+    {
+      "kind": "page:add",
+      "page": {
+        "id": "ref_page", "title": "参考", "kind": "board", "resourceId": "refs",
+        "createdAt": "2026-12-14T00:00:00.000Z", "updatedAt": "2026-12-14T00:00:00.000Z"
+      }
+    }
+  ]
+}
+```
+
+用 `upload_asset` 上传图片、GIF 或视频，取得 `asset.id`、`asset.mime`。编辑大型白板时只提交变更的完整元素。下面示例中两处修订须相同，附件 ID 替换成实际值。
+
+```json
+{
+  "projectId": "P0123456789AB",
+  "expectedRevision": 15,
+  "requestId": "ref-gif-001",
+  "ops": [{
+    "kind": "resource:board-edit",
+    "resourceId": "refs",
+    "expectedRevision": 15,
+    "remove": [],
+    "upsert": [{
+      "id": "shot_1", "kind": "media", "x": 0, "y": 0, "w": 480, "h": 270,
+      "assetId": "a_00000000000000000000000000000000", "mime": "image/gif", "name": "shot.gif"
+    }]
+  }]
+}
+```
+
+增量操作单独提交。可选 `order` 必须覆盖全部剩余元素。络简 1.22.0 的服务目录列出 62 个高层命令和 31 个原子操作，另支持该白板增量操作。其他版本以实际接口和预演结果为准。
+
+## 工具范围
+
+| 任务 | 工具 |
+| --- | --- |
+| 连接、确认权限、打开示例 | `connection`、`workspace`、`join_project`、`open_example` |
+| 查询、批量编辑、撤销重做和回收站 | `catalog`、`read_project`、`preview_changes`、`apply_changes`，含首页、块、共享资料、图表、代码、白板、电子表格和智能表格 |
+| 附件、脑图、电子表格、截图、ZIP | `upload_asset`、`replace_asset`、`cleanup_assets`、`parse_file`、`save_file` |
+| 工程生命周期及策略 | `create_project`、`set_access`、`delete_project`、`prepare_import`、`import_status`、`commit_import`、`discard_import` |
+| 表单发布、预览和填写 | `form_status`、`publish_form`、`read_form`、`submit_form` |
+| 扩展、授权、公式和布局、自动化、WPS | `extension_type`、`query_service`、`evaluate`、`update_service`、`revoke_grant`、`edit_with_reminders` |
+
+预演仅用于内容命令和原子操作。附件换版、访问设置、删除、表单发布、脚本、通知等使用各自的接口保护。修改访问设置会使旧会话失效。完整 ZIP 恢复创建新编号，先预检再提交。导入票据和新会话只保存在 MCP 进程内。已授权的 WPS 联系人提醒通过专用协作连接提交，要求 WPS 登录、新修订和原始表格旧值。截图、企业目录、云资料及按钮取决于服务器配置和外部授权。

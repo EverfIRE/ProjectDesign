@@ -53,7 +53,7 @@ def validate_plugin(root: Path) -> None:
     require(manifest_path.is_file(), "plugin manifest is missing")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     require(isinstance(manifest, dict), "manifest must be an object")
-    unknown = set(manifest) - MANIFEST_FIELDS
+    unknown = set(manifest) - MANIFEST_FIELDS - {"mcpServers"}
     if unknown:
         raise ValidationError(f"unknown manifest field: {sorted(unknown)[0]}")
     required = MANIFEST_FIELDS - {"assets"}
@@ -70,6 +70,17 @@ def validate_plugin(root: Path) -> None:
     https_url(manifest["repository"], "repository")
     skills = inside(root, manifest["skills"], "skills")
     require(skills.is_dir(), "skills path must exist inside plugin root")
+    if "mcpServers" in manifest:
+        config = inside(root, manifest["mcpServers"], "mcpServers")
+        require(config.is_file(), "MCP configuration file is missing")
+        servers = json.loads(config.read_text(encoding="utf-8")).get("mcpServers")
+        require(isinstance(servers, dict) and bool(servers), "MCP configuration needs a server")
+        for server in servers.values():
+            require(isinstance(server, dict) and server.get("command") == "node", "expected a local Node.js server")
+            require(server.get("cwd") == ".", "MCP must run from the plugin root")
+            args = server.get("args")
+            require(isinstance(args, list) and len(args) == 1, "expected one MCP runtime path")
+            inside(root, args[0], "MCP runtime")
     assets = manifest.get("assets", [])
     require(isinstance(assets, list), "assets must be a list")
     for asset in assets:

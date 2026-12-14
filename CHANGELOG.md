@@ -1,5 +1,11 @@
 # Changelog
 
+## luojian-mcp 1.0.0
+
+- Added a local stdio MCP and the `edit-luojian-project` skill for 络简 server projects.
+- Exposed runtime action and operation discovery, versioned previews and writes, whiteboard deltas, media, smart forms, project access and ZIP migration.
+- Added cross-platform installation tests and optional integration tests against an isolated Luojian server.
+
 ## Unreleased
 
 - Migrated ProjectDesign to a two-plugin monorepo with hand-maintained trees under `sources/*` and deterministic installable releases under `plugins/*`.

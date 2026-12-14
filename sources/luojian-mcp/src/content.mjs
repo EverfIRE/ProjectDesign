@@ -1,0 +1,142 @@
+import { z } from "zod";
+import { id, key, Problem } from "./config.mjs";
+import { overview } from "./client.mjs";
+import { withInput } from "./files.mjs";
+
+export const object = z.record(z.string(), z.unknown());
+export const revision = z.number().int().nonnegative();
+export const project = { projectId: id };
+export const query = z.record(z.string(), z.union([z.string(), z.boolean(), z.number()])).optional();
+export const slice = {
+  pointer: z.string().regex(/^(\/.*)?$/).optional().describe("JSON Pointer into the response, e.g. /resource/board/elements"),
+  offset: revision.optional().describe("Character offset for a large JSON response"),
+  length: revision.min(1).max(40000).optional(),
+  atRevision: revision.optional().describe("Reject a different or unavailable revision when continuing a read")
+};
+
+function select(value, pointer) {
+  if (!pointer) return value;
+  for (const step of pointer.slice(1).split("/")) {
+    const field = step.replaceAll("~1", "/").replaceAll("~0", "~");
+    if (!value || typeof value !== "object" || !Object.hasOwn(value, field)) {
+      throw new Problem("POINTER", "JSON Pointer does not match this response.");
+    }
+    value = value[field];
+  }
+  return value;
+}
+
+export function part(client, value, { pointer, offset = 0, length = 24000, atRevision } = {}) {
+  if (atRevision !== undefined && value.revision !== atRevision) {
+    throw new Problem("STALE_REVISION", "Re-read from offset 0.", { revision: value.revision });
+  }
+  const data = select(value, pointer);
+  const text = client.sanitize(data);
+  const meta = { projectId: value.projectId, revision: value.revision };
+  if (!offset && text.length <= length) return pointer ? { ...meta, data } : value;
+  const next = Math.min(text.length, offset + length);
+  return { ...meta, offset, total: text.length, nextOffset: next < text.length ? next : null,
+    jsonChunk: text.slice(offset, next) };
+}
+
+// v1.22 accepts this revision-checked native edit even though /catalog omits it.
+const board = {
+  kind: "resource:board-edit", description: "Single operation only. Upsert complete visualBoard elements. Optional order lists every remaining ID.",
+  parameters: { type: "object", required: ["kind", "resourceId", "expectedRevision", "remove", "upsert"],
+    properties: { kind: { const: "resource:board-edit" }, resourceId: { type: "string" },
+      expectedRevision: { type: "integer" }, remove: { type: "array", items: { type: "string" } },
+      upsert: { type: "array", items: { type: "object" } }, order: { type: "array", items: { type: "string" } } } }
+};
+
+async function catalog(client, { section, name, ...range }, signal) {
+  const route = { schema: "schema.json", openapi: "openapi.json", renderer: "render/status" }[section] ?? "catalog";
+  const data = await client.request("v1/" + route, { signal });
+  if (section === "schema" || section === "openapi") {
+    if (!name) return part(client, { names: Object.keys(data.$defs ?? data.paths) }, range);
+    const table = data.$defs ?? data.paths;
+    if (Object.hasOwn(table, name)) return part(client, table[name], range);
+  } else if (section === "renderer") return data;
+  else {
+    const { version, limits, actions, operations } = data;
+    const extra = operations.some(o => o.kind === board.kind) ? [] : [board];
+    if (!name) return part(client, { version, limits, actions: actions.map(a => a.name),
+      operations: operations.map(o => o.kind), nativeExtensions: extra.map(o => o.kind) }, range);
+    const entry = [...actions, ...operations, ...extra].find(a => (a.name ?? a.kind) === name);
+    if (entry) {
+      // Rich blocks can inline several hundred KB of schemas. Keep all top-level
+      // argument names visible and let the caller expand one field at a time.
+      if (!range.pointer && !range.offset && !range.length && JSON.stringify(entry).length > 24000) {
+        const parameters = { ...entry.parameters, properties: { ...entry.parameters.properties } };
+        for (const [name, field] of Object.entries(parameters.properties)) {
+          if (JSON.stringify(field).length > 1500) parameters.properties[name] = {
+            type: field.type, description: field.description, expandWithPointer: "/parameters/properties/" + name
+          };
+        }
+        return part(client, { ...entry, parameters }, range);
+      }
+      return part(client, entry, range);
+    }
+  }
+  throw new Problem("UNKNOWN_ENTRY", "List available names without a name filter.");
+}
+
+function required(value, name) {
+  if (!value) throw new Problem("MISSING_FIELD", "Provide " + name + ".");
+  return value;
+}
+
+const views = {
+  overview: "", project: "", home: "/home", pages: "/pages", search: "/search", layout: "/layout",
+  resources: "/resources", documents: "/documents", assets: "/assets", access: "/access", export: "/export.json",
+  page: "/pages/:id", blocks: "/pages/:id/blocks", block: "/pages/:id/blocks/:blockId",
+  backlinks: "/pages/:id/backlinks", markdown: "/pages/:id/markdown", resource: "/resources/:id",
+  document: "/documents/:id", analyze: "/documents/:id/analyze", mermaid: "/documents/:id/mermaid"
+};
+
+const changes = z.object({
+  action: z.string().min(1).optional(), args: object.optional(),
+  ops: z.array(object).min(1).optional()
+}).strict();
+
+async function change(client, input, dryRun, signal) {
+  const { projectId, expectedRevision, requestId, action, args, ops, file, inspect } = input;
+  client.session(projectId, true);
+  if (file && (action || args || ops)) throw new Problem("INPUT", "Use inline changes or file.");
+  const payload = file ? await withInput(client.config, file, f => f.json()) : { action, args, ops };
+  const parsed = changes.safeParse(payload);
+  if (!parsed.success || Boolean(payload.action) === Boolean(payload.ops) || (payload.ops && payload.args)) {
+    throw new Problem("INPUT", "Supply exactly {action,args} or {ops:[...]}.");
+  }
+  const value = await client.project(projectId, payload.action ? "/actions" : "/operations", {
+    method: "POST", write: true, signal, body: { ...parsed.data, expectedRevision, requestId, dryRun }
+  });
+  const { project: snapshot, result, ...receipt } = value;
+  return { ...receipt, result: part(client, result ?? {}),
+    ...(inspect && { preview: part(client, { project: snapshot }, { pointer: inspect }) }) };
+}
+
+export function registerContent(tool, client) {
+  tool("catalog", "List live actions and operations, or get one by exact name. Resolve $defs with schema and routes with openapi.", {
+    section: z.enum(["commands", "schema", "openapi", "renderer"]).default("commands"),
+    name: z.string().optional(), ...slice
+  }, (input, signal) => catalog(client, input, signal));
+
+  tool("read_project", "Read fresh server data. Use id for page, document or resource, blockId for one block. Query supports q, tag, archived, parentId. Follow compact resourceId references with resource.", {
+    ...project, view: z.enum(Object.keys(views)).default("overview"), id: id.optional(), blockId: id.optional(),
+    query, ...slice
+  }, async ({ projectId, view, id, blockId, query, ...range }, signal) => {
+    const path = views[view].replace(":id", () => required(id, "id")).replace(":blockId", () => required(blockId, "blockId"));
+    const value = await client.project(projectId, path, { query, signal });
+    return part(client, view === "overview" ? overview(value.project) : value, range);
+  });
+
+  const edit = {
+    ...project, expectedRevision: revision, requestId: key.describe("Unique per edit. Reuse only for the exact same edit in the same session."),
+    ...changes.shape, file: z.string().optional().describe("Exchange filename containing {action,args} or {ops} instead of inline changes")
+  };
+  tool("preview_changes", "Validate any action or native operation batch with server dryRun. No commit. Optionally inspect a path in the proposed project.", {
+    ...edit, inspect: z.string().regex(/^\/project(\/.*)?$/).optional()
+  }, (input, signal) => change(client, input, true, signal));
+  tool("apply_changes", "Commit any catalog action (including project.batch), or one atomic ops array. Supports whiteboard deltas and history. Re-read after conflicts. May remove data or run automations.",
+    edit, (input, signal) => change(client, input, false, signal), "write");
+}

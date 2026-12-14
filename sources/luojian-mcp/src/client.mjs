@@ -1,0 +1,142 @@
+import { Problem, id } from "./config.mjs";
+
+export function overview(project) {
+  const { id: projectId, revision, name, updatedAt, pages, resources, documents } = project;
+  return { projectId, name, revision, updatedAt, pages: pages?.length,
+    resources: resources?.length, documents: documents?.length };
+}
+
+export class Luojian {
+  sessions = new Map();
+  imports = new Map();
+
+  constructor(config) {
+    this.config = config;
+  }
+
+  status() {
+    const { url, projectId, nickname, role, fileRoot, sessionToken, password, wpsIdentity } = this.config;
+    return { url, projectId, nickname, requestedRole: role ?? "server default",
+      authentication: sessionToken ? "session" : password ? "password" : wpsIdentity ? "wps" : "passwordless",
+      fileRoot, joined: [...this.sessions.keys()] };
+  }
+
+  sanitize(value) {
+    const config = this.config;
+    const secrets = [config.sessionToken, config.password, config.wpsIdentity, config.newPassword, config.newReaderPassword,
+      config.demoKey, ...this.imports.values(), ...[...this.sessions.values()].map(s => s.token)].filter(Boolean);
+    // Redact string values, never JSON syntax or schema property definitions.
+    return JSON.stringify(value, (k, v) => {
+      if (typeof v !== "string") return v;
+      if (/^(?:token|password|readerPassword|authorization|accessToken|refreshToken|cookie|ticket|fillTicket)$/i.test(k)) return undefined;
+      for (const secret of secrets) if (v.includes(secret)) v = v.replaceAll(secret, "[redacted]");
+      return v;
+    });
+  }
+
+  async request(route, { method = "GET", token, query, body, binary, raw, headers = {}, identity = false, signal } = {}) {
+    const url = new URL(this.config.url + "/api/" + route);
+    for (const [k, v] of Object.entries(query ?? {})) url.searchParams.set(k, String(v));
+    const h = { "x-wenshu-project-encoding": "compact", ...headers };
+    if (token) h.authorization = "Bearer " + token;
+    if (identity && this.config.wpsIdentity) h.cookie = [h.cookie, "lw_wps_identity=" + this.config.wpsIdentity].filter(Boolean).join("; ");
+    if (body !== undefined) h["content-type"] = "application/json";
+    const timeout = AbortSignal.timeout(binary || raw ? 600_000 : 120_000);
+    try {
+      const response = await fetch(url, {
+        method, headers: h, redirect: "error", cache: "no-store",
+        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+        body: binary ?? JSON.stringify(body), ...(binary && { duplex: "half" })
+      });
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        const { status } = response;
+        throw new Problem(error?.code ?? "HTTP_ERROR", error?.message ?? error?.error ?? "Luojian HTTP " + status,
+          { status, revision: error?.revision });
+      }
+      if (raw) return response;
+      const type = response.headers.get("content-type") ?? "";
+      if (type.includes("application/json")) return await response.json();
+      if (type.startsWith("text/")) return { text: await response.text() };
+      await response.body?.cancel();
+      throw new Problem("UNEXPECTED_RESPONSE", "Check the server URL and response type.");
+    } catch (error) {
+      if (error instanceof Problem) throw error;
+      throw new Problem("TRANSPORT", "Check the server, TLS trust and connection. Re-read before retrying a write.",
+        { reason: error.cause?.code ?? error.name });
+    }
+  }
+
+  writable() {
+    if (this.config.role === "reader") throw new Problem("READ_ONLY", "This local profile is read-only.");
+  }
+
+  checkTarget(projectId) {
+    if (this.config.projectId && projectId !== this.config.projectId && !this.sessions.has(projectId)) {
+      throw new Problem("PROJECT_SCOPE", "This profile is bound to another project.");
+    }
+  }
+
+  accept(result, expectedId) {
+    const { project, role, nickname, access, clientId, token, authProvider } = result;
+    if (!id.safeParse(project?.id).success || (expectedId && project.id !== expectedId) ||
+        !["editor", "reader"].includes(role) || !/^[A-Za-z0-9_-]{43}$/.test(token)) {
+      throw new Problem("SESSION", "Unexpected server session response. Check the project before retrying.");
+    }
+    this.sessions.set(project.id, { role, token, clientId, authProvider });
+    return { ...overview(project), nickname, role, access, authProvider, readOnlyProfile: this.config.role === "reader" };
+  }
+
+  async join(projectId, signal) {
+    this.checkTarget(projectId);
+    const { sessionToken, password, nickname, role, projectId: bound } = this.config;
+    if (sessionToken && projectId === bound) {
+      const { project, access } = await this.request("projects/" + projectId, { token: sessionToken, signal });
+      if (project?.id !== projectId) throw new Problem("PROJECT_SCOPE", "Unexpected session project.");
+      this.sessions.set(projectId, { token: sessionToken });
+      return { ...overview(project), access, role: "server-checked", readOnlyProfile: role === "reader" };
+    }
+    const result = await this.request("v1/projects/" + projectId + "/join", {
+      method: "POST", identity: true, signal,
+      body: { nickname, role: role ?? (password ? "editor" : undefined), password: projectId === bound ? password : undefined }
+    });
+    return this.accept(result, projectId);
+  }
+
+  session(projectId, write) {
+    this.checkTarget(projectId);
+    const session = this.sessions.get(projectId);
+    if (!session) throw new Problem("JOIN_REQUIRED", "Call join_project for this project first.");
+    if (write) {
+      this.writable();
+      if (session.role === "reader") throw new Problem("READ_ONLY", "This session has reader access.");
+    }
+    return session;
+  }
+
+  async project(projectId, suffix, { write = false, legacy = false, ...options } = {}) {
+    const session = this.session(projectId, write);
+    try {
+      return await this.request((legacy ? "" : "v1/") + "projects/" + projectId + suffix,
+        { ...options, token: session.token, identity: true });
+    } catch (error) {
+      if (error.details?.status === 401 && ["AUTH_REQUIRED", "SESSION_EXPIRED", "WPS_LOGIN_REQUIRED"].includes(error.details.code)
+          && this.sessions.get(projectId) === session) this.sessions.delete(projectId);
+      throw error;
+    }
+  }
+
+  policy({ accessMode, setEditorPassword, readerPasswordMode, wpsMembers }) {
+    if (wpsMembers && accessMode !== "wps") throw new Problem("INVALID_POLICY", "Members require wps accessMode.");
+    if (setEditorPassword && (!this.config.newPassword || !["public-read", "protected"].includes(accessMode))) {
+      throw new Problem("INVALID_POLICY", "Configure newPassword for protected or public-read access.");
+    }
+    if (readerPasswordMode && (accessMode !== "protected" ||
+        (readerPasswordMode === "set" && !this.config.newReaderPassword))) {
+      throw new Problem("INVALID_POLICY", "Reader passwords require protected mode and newReaderPassword when setting.");
+    }
+    return { accessMode, wpsMembers, password: setEditorPassword ? this.config.newPassword : undefined,
+      readerPassword: readerPasswordMode === "set" ? this.config.newReaderPassword :
+        readerPasswordMode === "clear" ? "" : undefined };
+  }
+}

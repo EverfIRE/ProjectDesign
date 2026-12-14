@@ -333,8 +333,41 @@ jobs:
           done < <(git ls-files)
           test "$violations" -eq 0
 
+  luojian-mcp:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: sources/luojian-mcp
+    steps:
+      - name: Checkout Luojian source
+        uses: actions/checkout@v4
+      - name: Set up Luojian Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: sources/luojian-mcp/package-lock.json
+      - name: Install Luojian dependencies
+        run: npm ci
+      - name: Check Luojian release parity
+        run: npm run verify
+      - name: Test Luojian installed MCP
+        run: npm test
+      - name: Validate Luojian manifests and skill
+        working-directory: .
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -X utf8 tools/validate_codex_plugin.py plugin sources/luojian-mcp
+          python -X utf8 tools/validate_codex_plugin.py plugin plugins/luojian-mcp
+          python -X utf8 tools/validate_codex_plugin.py skill plugins/luojian-mcp/skills/edit-luojian-project
+
   distribution:
-    needs: [project-design-keeper, physics-simulation-superpowers]
+    needs: [project-design-keeper, physics-simulation-superpowers, luojian-mcp]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository distribution

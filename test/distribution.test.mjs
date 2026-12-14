@@ -10,6 +10,8 @@ const pluginName = "project-design-keeper";
 const keeperSource = "sources/project-design-keeper";
 const physicsName = "physics-simulation-superpowers";
 const physicsSource = `sources/${physicsName}`;
+const luojianName = "luojian-mcp";
+const luojianSource = `sources/${luojianName}`;
 const repositoryURL = "https://github.com/EverfIRE/ProjectDesign";
 const publisherURL = "https://github.com/EverfIRE";
 const archiveHash = ["bf32", "d41b"].join("");
@@ -24,6 +26,12 @@ const expectedPlugins = [
   {
     name: physicsName,
     source: { source: "local", path: `./plugins/${physicsName}` },
+    policy: { installation: "AVAILABLE", authentication: "ON_INSTALL" },
+    category: "Developer Tools",
+  },
+  {
+    name: luojianName,
+    source: { source: "local", path: `./plugins/${luojianName}` },
     policy: { installation: "AVAILABLE", authentication: "ON_INSTALL" },
     category: "Developer Tools",
   },
@@ -422,7 +430,7 @@ function workflowJobNames(workflow) {
   return Array.from(jobs.matchAll(/^  ([A-Za-z0-9][A-Za-z0-9-]*):\s*$/gmu), (match) => match[1]);
 }
 
-test("repo marketplace exposes both isolated installable releases", async () => {
+test("repo marketplace exposes all isolated installable releases", async () => {
   const marketplace = await readJSON(".agents/plugins/marketplace.json");
   assert.equal(marketplace.name, "project-design");
   assert.equal(marketplace.interface.displayName, "ProjectDesign");
@@ -458,7 +466,7 @@ test("marketplace paths remain inside the repository and point to manifests", as
 
 test("plugin source and release roots do not overlap", async () => {
   const roots = await Promise.all(
-    [keeperSource, physicsSource, ...expectedPlugins.map((plugin) => plugin.source.path)].map(async (root) => ({
+    [keeperSource, physicsSource, luojianSource, ...expectedPlugins.map((plugin) => plugin.source.path)].map(async (root) => ({
       root,
       resolved: await realpath(path.resolve(repoRoot, root)),
     })),
@@ -506,7 +514,7 @@ test("tracked generated-artifact predicate rejects nested artifact directories",
 });
 
 test("public release paths have no Git symlink entries", async () => {
-  const { stdout } = await execFile("git", ["ls-files", "-s", "--", "plugins/project-design-keeper", "plugins/physics-simulation-superpowers"], { cwd: repoRoot });
+  const { stdout } = await execFile("git", ["ls-files", "-s", "--", "plugins"], { cwd: repoRoot });
   const symlinks = stdout.split("\n").filter((line) => line.startsWith("120000 "));
   assert.deepEqual(symlinks, []);
 });
@@ -518,7 +526,7 @@ test("legacy singular source root is absent", async () => {
   assert.equal(await exists(`${keeperSource}/scripts/package-plugin.mjs`), true);
 });
 
-test("README explains source/release separation and both plugin activations", async () => {
+test("README explains source/release separation and plugin activation", async () => {
   const readme = await readFile(path.join(repoRoot, "README.md"), "utf8");
   assertDocumentLines(readme, [
     "| `sources/project-design-keeper/` | Hand-maintained TypeScript source, tests, build scripts, and package metadata for Keeper. |",
@@ -528,9 +536,9 @@ test("README explains source/release separation and both plugin activations", as
     "codex plugin marketplace add EverfIRE/ProjectDesign --ref main",
     "codex plugin marketplace upgrade project-design",
     "1. Restart Codex so it reloads the marketplace.",
-    "2. Open the Plugins Directory and install `project-design-keeper`, `physics-simulation-superpowers`, or both.",
+    "2. Open the Plugins Directory and install any of `project-design-keeper`, `physics-simulation-superpowers` and `luojian-mcp`.",
     "3. Create a new task after installation; the task that performed the installation does not hot-refresh newly installed plugins.",
-    "4. Activate the installed plugin in that new task with `@project-design-keeper` or `@physics-simulation-superpowers`.",
+    "4. Activate the installed plugin in that new task with `@project-design-keeper`, `@physics-simulation-superpowers` or `@luojian-mcp`.",
     "Physics Simulation Superpowers is Unreal Engine / Chaos first. Its physics tasks 17–23 concentrate on Unreal Engine; other engines remain concise unless their physics systems are unusually strong, such as Jolt, PhysX, Rapier, or Box2D.",
   ], "README");
 });
@@ -575,6 +583,29 @@ test("physics release notes cover installation, validation, and generated-asset 
     String.raw`$actual = (Get-FileHash .\physics-simulation-superpowers-0.1.0.zip -Algorithm SHA256).Hash.ToLowerInvariant()`,
     "if ($actual -ne $expected) { throw \"SHA-256 mismatch: expected $expected, got $actual\" }",
   ], "release notes");
+});
+
+test("Luojian installs a self-contained MCP with the matching local configuration and skill", async () => {
+  const release = `plugins/${luojianName}`;
+  for (const name of [".mcp.json", ".codex-plugin/plugin.json", "README.md", "skills/edit-luojian-project/SKILL.md",
+    "skills/edit-luojian-project/agents/openai.yaml"]) {
+    const bytes = root => readFile(path.join(repoRoot, root, name));
+    assert.deepEqual(await bytes(release), await bytes(luojianSource), name);
+  }
+  const manifest = await readJSON(`${release}/.codex-plugin/plugin.json`);
+  assert.equal(manifest.name, luojianName);
+  assert.equal(manifest.version, (await readJSON(`${luojianSource}/package.json`)).version);
+  assert.equal(manifest.mcpServers, "./.mcp.json");
+  assert.equal(manifest.repository, repositoryURL);
+  assert.deepEqual(await readJSON(`${release}/.mcp.json`), {
+    mcpServers: { luojian: { command: "node", args: ["dist/server.cjs"], cwd: "." } }
+  });
+  for (const name of ["dist/server.cjs", "THIRD_PARTY_LICENSES.txt"]) {
+    assert.ok((await stat(path.join(repoRoot, release, name))).isFile());
+  }
+  for (const name of ["src", "scripts", "test", "node_modules", ".env"]) {
+    assert.equal(await exists(`${release}/${name}`), false);
+  }
 });
 
 test("physics source snapshot is complete", async () => {
@@ -666,6 +697,7 @@ function assertWorkflowContracts(workflow) {
   assert.deepEqual(Object.keys(jobs), [
     "project-design-keeper",
     "physics-simulation-superpowers",
+    "luojian-mcp",
     "distribution",
   ]);
   assertNamedStepConditions(jobs);
@@ -747,7 +779,26 @@ function assertWorkflowContracts(workflow) {
   assertStepContract(physics, "Reject tracked physics release artifacts", { shell: "bash", run: physicsArtifactsRun });
   assert.doesNotMatch(physics.block, /\.codex[\\/]skills/u);
 
-  assert.equal(distribution.needs, "[project-design-keeper, physics-simulation-superpowers]");
+  const luojian = jobs[luojianName];
+  assert.equal(luojian.runsOn, "${{ matrix.os }}");
+  assert.match(luojian.block, /os:\s*\[windows-latest, ubuntu-latest\]/u);
+  assert.match(luojian.block, /working-directory: sources\/luojian-mcp/u);
+  assertStepContract(luojian, "Checkout Luojian source", { uses: "actions/checkout@v4" });
+  assertStepContract(luojian, "Set up Luojian Node.js", {
+    uses: "actions/setup-node@v4",
+    with: { "node-version": "22", cache: "npm", "cache-dependency-path": "sources/luojian-mcp/package-lock.json" },
+  });
+  assertStepContract(luojian, "Install Luojian dependencies", { run: "npm ci" });
+  assertStepContract(luojian, "Check Luojian release parity", { run: "npm run verify" });
+  assertStepContract(luojian, "Test Luojian installed MCP", { run: "npm test" });
+  assertStepContract(luojian, "Validate Luojian manifests and skill", {
+    "working-directory": ".", shell: "bash",
+    run: `set -euo pipefail
+python -X utf8 tools/validate_codex_plugin.py plugin sources/luojian-mcp
+python -X utf8 tools/validate_codex_plugin.py plugin plugins/luojian-mcp
+python -X utf8 tools/validate_codex_plugin.py skill plugins/luojian-mcp/skills/edit-luojian-project`,
+  });
+  assert.equal(distribution.needs, "[project-design-keeper, physics-simulation-superpowers, luojian-mcp]");
   assert.equal(distribution.runsOn, "ubuntu-latest");
   assertStepContract(distribution, "Checkout repository distribution", { uses: "actions/checkout@v4" });
   assertStepContract(distribution, "Set up distribution Node.js 22", {
@@ -759,7 +810,7 @@ function assertWorkflowContracts(workflow) {
   });
 }
 
-test("CI verifies both plugins and repository distribution independently", async () => {
+test("CI verifies each plugin and repository distribution independently", async () => {
   const workflow = await readFile(path.join(repoRoot, ".github", "workflows", "ci.yml"), "utf8");
   assertWorkflowContracts(workflow);
 });
@@ -776,6 +827,7 @@ test("exact CI step contracts reject every reviewed command neutralization", asy
   const releaseValidator = "python tools/validate_codex_plugin.py plugin plugins/physics-simulation-superpowers";
   const skillLoop = 'for skill in "${skills[@]}"; do python tools/validate_codex_plugin.py skill "$skill"; done';
   const mutations = [
+    ["skip-luojian", replaceOnce("skip-luojian", "run: npm run verify\n", "run: npm run verify --help\n")],
     ["false-and-group", replaceOnce("false-and-group", `          ${sourceValidator}`, `          false && ( ${sourceValidator} )`)],
     ["skipped-process-substitution", replaceOnce("skipped-process-substitution", `          ${releaseValidator}`, `          true || cat < <(${releaseValidator})`)],
     ["zero-loop", replaceOnce("zero-loop", `          ${skillLoop}`, `          for skill in; do python tools/validate_codex_plugin.py skill "$skill"; done`)],

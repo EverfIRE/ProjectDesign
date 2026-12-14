@@ -1,6 +1,6 @@
 # ProjectDesign
 
-ProjectDesign is a two-plugin Codex monorepo. It publishes Project Design Keeper for maintaining reusable project-design context and Physics Simulation Superpowers for evidence-driven physics development, research, analysis, and paper reproduction.
+ProjectDesign publishes independent Codex plugins for project documentation, physics simulation and authorized editing of Luojian server projects.
 
 ## Plugins
 
@@ -8,6 +8,7 @@ ProjectDesign is a two-plugin Codex monorepo. It publishes Project Design Keeper
 | --- | --- | --- |
 | `project-design-keeper` | Distills repository evidence into validated design documentation and reusable project context. | `@project-design-keeper` |
 | `physics-simulation-superpowers` | Develops, investigates, evaluates, and reproduces real-time physics simulations. | `@physics-simulation-superpowers` |
+| [`luojian-mcp`](plugins/luojian-mcp/README.md) | Connects a local MCP client to 络简 server projects for editing, asset transfers, backups and access management. | `@luojian-mcp` |
 
 Physics Simulation Superpowers is Unreal Engine / Chaos first. Its physics tasks 17–23 concentrate on Unreal Engine; other engines remain concise unless their physics systems are unusually strong, such as Jolt, PhysX, Rapier, or Box2D.
 
@@ -23,9 +24,11 @@ codex plugin marketplace upgrade project-design
 Then complete the Codex UI steps:
 
 1. Restart Codex so it reloads the marketplace.
-2. Open the Plugins Directory and install `project-design-keeper`, `physics-simulation-superpowers`, or both.
+2. Open the Plugins Directory and install any of `project-design-keeper`, `physics-simulation-superpowers` and `luojian-mcp`.
 3. Create a new task after installation; the task that performed the installation does not hot-refresh newly installed plugins.
-4. Activate the installed plugin in that new task with `@project-design-keeper` or `@physics-simulation-superpowers`.
+4. Activate the installed plugin in that new task with `@project-design-keeper`, `@physics-simulation-superpowers` or `@luojian-mcp`.
+
+For Luojian, configure the [local profile](plugins/luojian-mcp/README.md) before opening the new task. The same bundled server works with other stdio clients. Use `$edit-luojian-project` to inspect permissions, preview an edit, save and verify the result.
 
 You can then invoke a plugin skill directly, for example `$distill-project-design`, `$unreal-chaos-physics`, `$surveying-real-time-physics-research`, or `$reproducing-simulation-papers`.
 
@@ -44,8 +47,10 @@ The panel runs on loopback only and expires after 15 minutes. Use the browser pa
 | `.agents/plugins/marketplace.json` | The `project-design` marketplace catalog for both plugins. |
 | `sources/project-design-keeper/` | Hand-maintained TypeScript source, tests, build scripts, and package metadata for Keeper. |
 | `sources/physics-simulation-superpowers/` | Hand-maintained physics skills, research resources, tests, validators, and packaging source. |
+| `sources/luojian-mcp/` | Luojian MCP source, tests and deterministic bundler. |
 | `plugins/project-design-keeper/` | Deterministic, installable Keeper release tree. |
 | `plugins/physics-simulation-superpowers/` | Deterministic, installable physics release tree. |
+| `plugins/luojian-mcp/` | Installable Luojian MCP with bundled Node.js runtime dependencies. |
 | `test/distribution.test.mjs` | Repository-wide source/release, marketplace, artifact, and CI contracts. |
 
 For plugin content, `sources/*` is the only hand-maintained source of release bytes. The `plugins/*` directories are deterministic installable outputs produced from their matching source trees and committed so the marketplace can install them. Do not hand-edit `plugins/*`; change the corresponding `sources/*` tree, regenerate the release, and verify byte parity.
@@ -53,6 +58,16 @@ For plugin content, `sources/*` is the only hand-maintained source of release by
 Generated ZIP files and `SHA256SUMS.txt` are GitHub Release assets, not tracked repository files.
 
 ## Build and verify
+
+Luojian MCP uses Node.js 22.13 or newer. Set `LUOJIAN_SOURCE` to a local 络简 source directory with dependencies installed to include isolated server integration tests. These tests create a temporary data directory and use a local identity fixture.
+
+```powershell
+cd sources/luojian-mcp
+npm ci
+npm run build
+npm run verify
+npm test
+```
 
 Project Design Keeper requires Node.js 20 or newer:
 

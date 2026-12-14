@@ -1,0 +1,231 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, mkdir, rm, writeFile, readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { connect } from "./mcp.mjs";
+
+const root = process.env.LUOJIAN_SOURCE;
+const source = file => import(pathToFileURL(path.resolve(root, file)).href);
+const gif = Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64");
+
+async function fixture(t, tls = false) {
+  const { createApp } = await source("server/app.js");
+  const dir = await mkdtemp(path.join(tmpdir(), "luojian-mcp-test-"));
+  const files = path.join(dir, "exchange");
+  await mkdir(files);
+  const app = await createApp({
+    host: "127.0.0.1", port: 0, dataDir: path.join(dir, "data"), automationTickMs: 0, tls: tls ? {} : undefined,
+    wpsOAuthClient: {
+      appId: "fixture", redirectUri: "http://127.0.0.1/api/auth/wps/callback",
+      authorizationUrl: state => "https://example.invalid/authorize?state=" + state,
+      async exchangeCode(code) { return { accessToken: code, expiresIn: 3600 }; },
+      async fetchUser(id) { return { id, companyId: "local", name: "Fixture " + id }; }
+    }
+  });
+  t.after(async () => {
+    await app.close();
+    assert.equal(path.dirname(dir), path.resolve(tmpdir()));
+    assert.ok(path.basename(dir).startsWith("luojian-mcp-test-"));
+    await rm(dir, { recursive: true, force: true });
+  });
+  const url = app.protocol + "://127.0.0.1:" + app.port;
+  const env = { LUOJIAN_URL: url, LUOJIAN_FILE_ROOT: files, LUOJIAN_NICKNAME: "MCP test" };
+  async function login(user) {
+    const open = await fetch(url + "/api/auth/wps/start", { redirect: "manual" });
+    const state = new URL(open.headers.get("location")).searchParams.get("state");
+    const result = await fetch(url + "/api/auth/wps/callback?state=" + state + "&code=" + user,
+      { redirect: "manual", headers: { cookie: open.headers.getSetCookie()[0].split(";")[0] } });
+    return result.headers.getSetCookie().find(v => v.startsWith("lw_wps_identity=")).split(";")[0].split("=")[1];
+  }
+  return { files, url, env, login, caFile: app.caPath };
+}
+
+test("live HTTPS: trusted local CA, multi-feature batch, spreadsheet export and table query", { skip: !root }, async t => {
+  const { env, caFile } = await fixture(t, true);
+  const untrusted = await connect(t, env);
+  await untrusted.call("workspace", {}, "TRANSPORT");
+  const { call } = await connect(t, { ...env, LUOJIAN_CA_FILE: caFile });
+  const { projectId } = await call("create_project", { name: "HTTPS", accessMode: "open" });
+  const steps = [
+    { action: "home.title", args: { title: "Design" } },
+    { action: "document.create", args: { id: "graph", name: "Map" } },
+    { action: "node.create", args: { documentId: "graph", id: "start", label: "Start" } },
+    { action: "resource.create", args: { id: "plan", type: "spreadsheet", name: "Plan" } },
+    { action: "spreadsheet.edit", args: { resourceId: "plan", edit: { kind: "cells", cells: [{ address: "A1", input: "42" }] } } },
+    { action: "smartTable.create", args: { id: "tasks", name: "Tasks", tableId: "work",
+      fields: [{ id: "item", title: "Item", type: "text" }], records: [{ id: "row", values: { item: "Verify" } }] } },
+    { action: "plot.example.create", args: { id: "plot", example: "interference" } },
+    { action: "webgl.example.create", args: { id: "scene", example: "galaxy" } },
+    { action: "page.create", args: { title: "Dashboard", blocks: [
+      { type: "smartTable", resourceId: "tasks" }, { type: "plot", resourceId: "plot" }, { type: "webgl", resourceId: "scene" }
+    ] } }
+  ];
+  const edit = { projectId, action: "project.batch", args: { steps }, requestId: "batch", expectedRevision: 0 };
+  assert.equal((await call("preview_changes", edit)).applied, false);
+  assert.equal((await call("apply_changes", edit)).revision, 1);
+  assert.equal((await call("read_project", { projectId, view: "document", id: "graph" })).document.graph.nodes[0].id, "start");
+  const table = await call("evaluate", { projectId, service: "smart-tables/query", body: { resourceId: "tasks" } });
+  assert.equal(table.records[0].values.item, "Verify");
+  const saved = await call("save_file", { projectId, kind: "spreadsheet", file: "plan.xlsx", body: { resourceId: "plan", format: "xlsx" } });
+  assert.ok(saved.size > 0);
+  const parsed = await call("parse_file", { projectId, kind: "spreadsheets", file: "plan.xlsx" });
+  assert.match(JSON.stringify(parsed), /42/);
+});
+
+test("live service: revisions, native changes, binary media, recovery and revocation", { skip: !root }, async t => {
+  const { files, env, url } = await fixture(t);
+  const { call } = await connect(t, { ...env, LUOJIAN_NEW_PASSWORD: "fixture-editor", LUOJIAN_NEW_READER_PASSWORD: "fixture-reader" });
+  const catalog = await call("catalog");
+  const remote = await (await fetch(url + "/api/v1/catalog")).json();
+  assert.deepEqual(catalog.actions, remote.actions.map(a => a.name));
+  assert.deepEqual(catalog.operations, remote.operations.map(o => o.kind));
+  assert.ok((await call("catalog", { name: "page.create" })).parameters);
+  assert.ok((await call("catalog", { name: "resource:board-edit" })).parameters);
+  const created = await call("create_project", {
+    name: "临时工程", accessMode: "protected", setEditorPassword: true, readerPasswordMode: "set"
+  });
+  assert.equal(created.role, "editor");
+  assert.equal(created.token, undefined);
+  const projectId = created.projectId;
+  const project = { projectId };
+  const reader = await connect(t, { ...env, LUOJIAN_PROJECT_ID: projectId, LUOJIAN_PASSWORD: "fixture-reader", LUOJIAN_ROLE: "reader" });
+  assert.equal((await reader.call("join_project", project)).role, "reader");
+  const peer = await connect(t, { ...env, LUOJIAN_PROJECT_ID: projectId, LUOJIAN_PASSWORD: "fixture-editor" });
+  assert.equal((await peer.call("join_project", project)).role, "editor");
+  const edit = { projectId, action: "page.create", args: { id: "intro", title: "项目说明", summary: "保留摘要" }, expectedRevision: 0, requestId: "make-page" };
+  await reader.call("apply_changes", edit, "READ_ONLY");
+  await reader.call("upload_asset", { projectId, file: "absent.gif", requestId: "denied" }, "READ_ONLY");
+  const preview = await call("preview_changes", { ...edit, inspect: "/project/pages/0/title" });
+  assert.equal(preview.preview.data, "项目说明");
+  assert.equal(preview.applied, false);
+  assert.equal((await reader.call("read_project", project)).revision, 0);
+  assert.equal((await call("apply_changes", edit)).revision, 1);
+  assert.equal((await call("apply_changes", edit)).deduplicated, true);
+  await call("apply_changes", { ...edit, args: { title: "changed" } }, "IDEMPOTENCY_CONFLICT");
+  assert.equal((await peer.call("apply_changes", edit, "STALE_REVISION")).revision, 1);
+  const page = (await peer.call("read_project", { projectId, view: "page", id: "intro" })).page;
+  assert.equal(page.summary, "保留摘要");
+  assert.equal(page.updatedBy, "MCP test");
+  const resource = { id: "board", name: "参考", type: "visualBoard", board: { version: 1, elements: [] } };
+  const timestamp = new Date().toISOString();
+  const ops = [{ kind: "resource:add", resource }, {
+    kind: "page:add", page: { id: "ref_page", title: "参考", kind: "board", resourceId: "board",
+      createdAt: timestamp, updatedAt: timestamp }
+  }];
+  await writeFile(path.join(files, "ops.json"), JSON.stringify({ ops }));
+  assert.equal((await call("apply_changes", { projectId, requestId: "board", expectedRevision: 1, file: "ops.json" })).revision, 2);
+  const boardPage = await call("read_project", { projectId, view: "page", id: "ref_page" });
+  assert.equal(boardPage.page.kind, "board");
+  assert.equal(boardPage.page.resourceId, "board");
+  await writeFile(path.join(files, "a.gif"), gif);
+  const { asset } = await call("upload_asset", { projectId, file: "a.gif", requestId: "asset" });
+  const element = { id: "ref", kind: "media", x: 0, y: 0, w: 200, h: 100, name: "a.gif", assetId: asset.id, mime: "image/gif" };
+  const delta = { kind: "resource:board-edit", expectedRevision: 2, resourceId: "board", remove: [], upsert: [element] };
+  assert.equal((await call("apply_changes", { projectId, requestId: "delta", expectedRevision: 2, ops: [delta] })).revision, 3);
+  const read = { projectId, view: "resource", id: "board", pointer: "/resource/board/elements" };
+  assert.deepEqual((await call("read_project", read)).data, [element]);
+  assert.equal((await call("read_project", { ...read, length: 20 })).nextOffset, 20);
+  await call("read_project", { ...read, atRevision: 2 }, "STALE_REVISION");
+  const updated = Buffer.from(gif);
+  updated[13] = 140;
+  await writeFile(path.join(files, "b.gif"), updated);
+  const replace = { projectId, assetId: asset.id, expectedRevision: 3, file: "b.gif", requestId: "replace" };
+  assert.equal((await call("replace_asset", replace)).revision, 4);
+  const download = { projectId, kind: "asset", assetId: asset.id, file: "copy.gif" };
+  await call("save_file", download);
+  assert.deepEqual(await readFile(path.join(files, download.file)), updated);
+  await call("save_file", download, "EEXIST");
+  assert.equal((await call("cleanup_assets", { projectId, ids: [asset.id] })).removed.length, 0);
+  await call("save_file", { projectId, file: "backup.zip", kind: "backup" });
+  const { importId } = await call("prepare_import", { file: "backup.zip" });
+  assert.equal((await call("import_status", { importId })).state, "ready");
+  const restored = await call("commit_import", { importId, name: "恢复副本", accessMode: "open" });
+  assert.notEqual(restored.projectId, projectId);
+  assert.equal((await call("read_project", { ...read, projectId: restored.projectId })).data.length, 1);
+  assert.equal((await call("delete_project", {
+    projectId: restored.projectId, confirmName: restored.name, requestId: "trash", expectedRevision: restored.revision
+  })).deleted, true);
+  const changed = await call("set_access", { projectId, expectedRevision: 4, accessMode: "public-read" });
+  assert.equal(changed.revision, 5);
+  assert.equal((await call("read_project", project)).revision, 5);
+  await peer.call("apply_changes", { ...edit, expectedRevision: 5, requestId: "revoked" }, "AUTH_REQUIRED");
+  await peer.call("read_project", project, "JOIN_REQUIRED");
+  await reader.call("read_project", project, "AUTH_REQUIRED");
+  assert.equal((await call("read_project", project)).revision, 5);
+});
+
+test("live service: form publication, bound ticket, attachment submission and unpublish", { skip: !root }, async t => {
+  const { files, env } = await fixture(t);
+  const { call } = await connect(t, env);
+  const { createResource } = await source("public/core/resources.js");
+  const { applySmartDocumentOperations } = await source("public/core/smart-document.js");
+  const resource = createResource("smartTable", { id: "orders", name: "Requests" });
+  const tableId = resource.smartTable.tables[0].id, viewId = "form_1";
+  resource.smartTable = applySmartDocumentOperations(resource.smartTable, [
+    { type: "field:add", tableId, field: { id: "photo", title: "Photo", type: "attachment" } },
+    { type: "view:add", tableId, view: { id: viewId, title: "Request", type: "form" } }
+  ]);
+  const { projectId } = await call("create_project", { name: "Forms", accessMode: "open", resources: [resource] });
+  const target = { projectId, resourceId: resource.id, tableId, viewId };
+  const info = await call("form_status", target);
+  assert.equal(info.active, false);
+  const active = await call("publish_form", {
+    ...target, action: "publish", settings: { audience: "project" },
+    expectedShareId: null, expectedSettingsRevision: null
+  });
+  const form = { ...target, shareId: active.shareId };
+  const data = await call("read_form", form);
+  await writeFile(path.join(files, "sample.gif"), gif);
+  const result = await call("submit_form", {
+    ...form, schemaRevision: data.schemaRevision, requestId: "submission", values: { field_1: "Sample" },
+    files: [{ questionId: "photo", mime: "image/gif", file: "sample.gif" }]
+  });
+  assert.equal(result.submitted, true);
+  assert.equal((await call("form_status", target)).responses, 1);
+  assert.equal((await call("publish_form", {
+    ...target, action: "disable", expectedShareId: active.shareId, expectedSettingsRevision: active.settingsRevision
+  })).active, false);
+});
+
+test("live service: verified WPS membership, role changes and contact editing using a local fake identity provider", { skip: !root }, async t => {
+  const { login, env } = await fixture(t);
+  const { createResource } = await source("public/core/resources.js");
+  const { smartAutomationContactId } = await source("public/core/smart-document-contact-actor.js");
+  const owner = await connect(t, { ...env, LUOJIAN_WPS_IDENTITY: await login("owner") });
+  const member = await connect(t, { ...env, LUOJIAN_WPS_IDENTITY: await login("member") });
+  const person = { companyId: "local", userId: "member" };
+  const table = createResource("smartTable", { id: "contacts", name: "Contacts" });
+  const created = await owner.call("create_project", {
+    name: "WPS", accessMode: "wps", wpsMembers: [{ ...person, role: "reader" }], resources: [table]
+  });
+  assert.equal(created.access.canManageAccess, true);
+  const target = { projectId: created.projectId };
+  assert.equal((await member.call("join_project", target)).role, "reader");
+  const change = { ...target, expectedRevision: 0, accessMode: "wps", wpsMembers: [{ ...person, role: "editor" }] };
+  await member.call("set_access", change, "READ_ONLY");
+  await owner.call("set_access", change);
+  await member.call("read_project", target, "AUTH_REQUIRED");
+  const joined = await member.call("join_project", target);
+  assert.equal(joined.role, "editor");
+  assert.equal(joined.access.canManageAccess, false);
+  const denied = await member.raw("set_access", { ...change, expectedRevision: 1, wpsMembers: [] });
+  assert.equal(denied.isError, true);
+  assert.equal(JSON.parse(denied.content[0].text).status, 403);
+  const { resource } = await owner.call("read_project", { ...target, view: "resource", id: "contacts" });
+  const smartTable = structuredClone(resource.smartTable);
+  smartTable.tables[0].title = "Edited";
+  const operation = { kind: "resource:update", resourceId: "contacts",
+    patch: { smartTable }, expected: { smartTable: resource.smartTable } };
+  const result = await owner.call("edit_with_reminders", {
+    ...target, expectedRevision: 1, requestId: "local-contact", ops: [operation],
+    contactReminders: [{ sourceId: "resource:contacts", tableId: smartTable.tables[0].id,
+      recordId: "not_assigned", fieldId: "not_contact", recipientIds: [smartAutomationContactId({ ...person, appId: "fixture" })] }]
+  });
+  assert.equal(result.revision, 2);
+  assert.equal(result.contactReminder, undefined);
+  await owner.call("set_access", { ...change, expectedRevision: 2, wpsMembers: [] });
+  await member.call("read_project", target, "AUTH_REQUIRED");
+  await member.call("join_project", target, "WPS_NOT_MEMBER");
+});
