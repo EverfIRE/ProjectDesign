@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import tls from "node:tls";
 import { pairing, downloadServerCA, localServerCA, serverAddress } from "./server-ca.mjs";
+import { desktopNickname, loadLocalNickname, nicknameSchema, personalNickname } from "./nickname.mjs";
 import { z } from "zod";
 
 export const id = z.string().regex(/^[A-Za-z_][A-Za-z0-9_-]{0,63}$/);
@@ -12,7 +13,7 @@ const settings = z.object({
   url: z.string().default("https://localhost:3210"),
   projectId: id.optional(),
   role: z.enum(["editor", "reader"]).optional(),
-  nickname: z.string().trim().min(1).max(48).default("络简 MCP"),
+  nickname: nicknameSchema.optional(),
   password: z.string().min(1).optional(),
   sessionToken: z.string().regex(/^[A-Za-z0-9_-]{43}$/).optional(),
   wpsIdentity: key.optional(),
@@ -104,7 +105,16 @@ export async function loadConfig(env = process.env) {
       throw new Problem("CONFIG", "Cannot load caFile. Check the PEM certificate and Node version, or use NODE_EXTRA_CA_CERTS.");
     }
   }
-  return { ...config, configFile: filename, downloadRoot:config.fileRoot ?? path.join(homedir(), "Downloads", "Luojian") };
+  let nickname = personalNickname(config.nickname);
+  if (!nickname) {
+    try {
+      nickname = await loadLocalNickname();
+    } catch {
+      // A damaged nickname file must not prevent reads or use of an authorized session.
+    }
+  }
+  nickname ??= await desktopNickname();
+  return { ...config, nickname, configFile: filename, downloadRoot:config.fileRoot ?? path.join(homedir(), "Downloads", "Luojian") };
 }
 
 function envName(field) {

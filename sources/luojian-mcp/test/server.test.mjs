@@ -95,6 +95,17 @@ test("server readers cannot edit, change policy, publish or issue secondary writ
   assert.equal(requests.length, 1);
 });
 
+test("a placeholder session nickname allows reads but cannot stamp a project edit", async t => {
+  const { requests, env } = await service(t, ({ route }) => ({
+    value: route.endsWith("/join") ? { project, role: "editor", nickname: "访客", token } : { project }
+  }));
+  const { call } = await connect(t, env);
+  await call("join_project", { projectId });
+  await call("apply_changes", { projectId, expectedRevision: 8, requestId: "edit", action: "trash.empty" }, "NICKNAME_REQUIRED");
+  await call("read_project", { projectId });
+  assert.equal(requests.length, 2);
+});
+
 test("borrowed session is checked by the server and never retried on revocation", async t => {
   const { requests, env } = await service(t, (_, n) => n === 1 ? { value: { project } } :
     { status: 401, value: { code: "AUTH_REQUIRED", message: "revoked" } });

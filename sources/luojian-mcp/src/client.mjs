@@ -1,4 +1,5 @@
 import { Problem, id } from "./config.mjs";
+import { personalNickname } from "./nickname.mjs";
 
 export function overview(project) {
   const { id: projectId, revision, name, updatedAt, pages, resources, documents } = project;
@@ -16,7 +17,7 @@ export class Luojian {
 
   status() {
     const { url, projectId, nickname, role, fileRoot, sessionToken, password, wpsIdentity } = this.config;
-    return { url, projectId, nickname, requestedRole: role ?? "server default",
+    return { url, projectId, nickname: nickname ?? null, requestedRole: role ?? "server default",
       authentication: sessionToken ? "session" : password ? "password" : wpsIdentity ? "wps" : "passwordless",
       fileRoot, downloadRoot:this.config.downloadRoot, joined: [...this.sessions.keys()] };
   }
@@ -71,6 +72,12 @@ export class Luojian {
     if (this.config.role === "reader") throw new Problem("READ_ONLY", "This local profile is read-only.");
   }
 
+  requireNickname(nickname = this.config.nickname) {
+    if (!personalNickname(nickname)) {
+      throw new Problem("NICKNAME_REQUIRED", "请从本机络简的昵称窗口导入 MCP 署名，或在本机配置中填写相同的昵称，再重启 MCP。");
+    }
+  }
+
   checkTarget(projectId) {
     if (this.config.projectId && projectId !== this.config.projectId && !this.sessions.has(projectId)) {
       throw new Problem("PROJECT_SCOPE", "This profile is bound to another project.");
@@ -83,7 +90,7 @@ export class Luojian {
         !["editor", "reader"].includes(role) || !/^[A-Za-z0-9_-]{43}$/.test(token)) {
       throw new Problem("SESSION", "Unexpected server session response. Check the project before retrying.");
     }
-    this.sessions.set(project.id, { role, token, clientId, authProvider });
+    this.sessions.set(project.id, { role, token, clientId, authProvider, nickname });
     return { ...overview(project), nickname, role, access, authProvider, readOnlyProfile: this.config.role === "reader" };
   }
 
@@ -93,7 +100,7 @@ export class Luojian {
     if (sessionToken && projectId === bound) {
       const { project, access } = await this.request("projects/" + projectId, { token: sessionToken, signal });
       if (project?.id !== projectId) throw new Problem("PROJECT_SCOPE", "Unexpected session project.");
-      this.sessions.set(projectId, { token: sessionToken });
+      this.sessions.set(projectId, { token: sessionToken, existing: true });
       return { ...overview(project), access, role: "server-checked", readOnlyProfile: role === "reader" };
     }
     const result = await this.request("v1/projects/" + projectId + "/join", {
@@ -110,6 +117,7 @@ export class Luojian {
     if (write) {
       this.writable();
       if (session.role === "reader") throw new Problem("READ_ONLY", "This session has reader access.");
+      if (!session.existing && session.authProvider !== "wps") this.requireNickname(session.nickname ?? "");
     }
     return session;
   }

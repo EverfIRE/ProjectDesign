@@ -51,6 +51,18 @@ codex plugin add luojian-mcp@project-design
 
 调用 `workspace` 查找工程，`join_project` 加入后可用 `save_file` 下载附件、完整 ZIP、JSON、电子表格或截图。下载保存至 `connection` 返回的 `downloadRoot`。默认是当前用户的 `Downloads/Luojian`，已有 `fileRoot` 时沿用该目录。默认下载目录不会被用作上传来源。
 
+## 使用本机络简昵称署名
+
+普通项目默认使用运行 MCP 的电脑登录名。若在络简网页中使用了自定义昵称，点击侧栏中的昵称，选择「导出 MCP 署名」。使用 MCP 安装目录中的 `dist/server.cjs` 导入，替换下面两个路径。
+
+```sh
+node "/path/to/luojian-mcp/dist/server.cjs" --import-nickname "/path/to/luojian-mcp-nickname.json"
+```
+
+导入只保存昵称。重启 MCP 后重新加入工程，即可用该昵称署名。修改网页昵称后重新导出并导入。如果网页没有导出按钮，可在本机配置中填写与网页一致的 `nickname`，或设置 `LUOJIAN_NICKNAME`。显式配置的个人昵称优先于导入的本机昵称。
+
+WPS 项目使用服务器确认的 WPS 账号名。使用现有工程会话时，署名沿用该会话在服务器上的昵称。普通项目无法取得个人昵称时仍可读取，编辑会提示设置署名。
+
 ## 本机配置
 
 将 UTF-8 JSON 放在当前用户的 `~/.config/luojian-mcp/config.json`，Windows 下为 `%USERPROFILE%\.config\luojian-mcp\config.json`。把这个文件放在仓库和交换目录之外，仅允许本人访问。不要把密码、会话值或配置文件发给 AI。修改后重启 MCP 进程或新开 Codex 任务。

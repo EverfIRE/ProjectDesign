@@ -4,11 +4,15 @@ import { mkdtemp, mkdir, rm, writeFile, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { connect } from "./mcp.mjs";
+import { desktopNickname } from "../src/nickname.mjs";
 
 const root = process.env.LUOJIAN_SOURCE;
 const source = file => import(pathToFileURL(path.resolve(root, file)).href);
 const gif = Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64");
+const bundledServer = path.resolve(import.meta.dirname, "../../../plugins/luojian-mcp/dist/server.cjs");
 
 async function fixture(t, tls = false, address) {
   const { createApp } = await source("server/app.js");
@@ -80,14 +84,18 @@ test("address alone pins the public CA and downloads an authorized file with no 
   const status=await call("connection");
   const downloads=path.join(env.HOME,"Downloads","Luojian");
   assert.equal(status.downloadRoot,downloads);
-  const {projectId}=await call("create_project",{name:"Download",accessMode:"open"});
+  const creator=await connect(t,env);
+  const {projectId}=await creator.call("create_project",{name:"Download",accessMode:"open"});
+  await call("join_project",{projectId});
   const save={projectId,kind:"json",file:"project.json"};
   await call("save_file",save);
   const saved=JSON.parse(await readFile(path.join(downloads,save.file),"utf8"));
   assert.equal(saved.project?.id ?? saved.id,projectId);
   await call("save_file",save,"EEXIST");
   await call("save_file",{...save,file:"../escape.json"},"INVALID_FILE");
-  await call("upload_asset",{projectId,file:save.file,requestId:"upload"},"FILES_DISABLED");
+  const named=await connect(t,{...addressOnly,LUOJIAN_NICKNAME:env.LUOJIAN_NICKNAME});
+  await named.call("join_project",{projectId});
+  await named.call("upload_asset",{projectId,file:save.file,requestId:"upload"},"FILES_DISABLED");
   const again=await connect(t,addressOnly);
   await again.call("workspace",{});
   await again.call("save_file",{...save,file:"missing.json"},"JOIN_REQUIRED");
@@ -100,6 +108,60 @@ test("address alone pins the public CA and downloads an authorized file with no 
   const blocked=await changed.raw("connection",{});
   assert.equal(blocked.isError,true);
   assert.match(blocked.content[0].text,/SHA-256/);
+});
+
+test("browser nickname configures the local editor and records the last modifier", {skip:!root}, async t => {
+  const { env, url } = await fixture(t);
+  const creator = await connect(t, env);
+  const {projectId, revision} = await creator.call("create_project", {name:"署名测试", accessMode:"open"});
+  const { LUOJIAN_NICKNAME: _, ...local } = env;
+  const device = await connect(t, local);
+  const defaultNickname = await desktopNickname();
+  assert.equal((await device.call("connection")).nickname, defaultNickname ?? null);
+  assert.equal((await device.call("join_project", {projectId})).nickname, defaultNickname ?? "访客");
+  const change = {projectId, expectedRevision:revision, requestId:"page-new", action:"page.create",
+    args:{id:"page", title:"署名测试"}};
+  if (defaultNickname) {
+    const saved = await device.call("apply_changes", {...change, requestId:"device-page",
+      args:{id:"device_page", title:"默认署名"}});
+    const { page } = await device.call("read_project", {projectId, view:"page", id:"device_page"});
+    assert.equal(page.updatedBy, defaultNickname);
+    change.expectedRevision = saved.revision;
+  } else {
+    await device.call("apply_changes", change, "NICKNAME_REQUIRED");
+  }
+  await device.call("read_project", {projectId});
+
+  const exported = path.join(env.HOME, "luojian-mcp-nickname.json");
+  const importLocal = async nickname => {
+    await writeFile(exported, JSON.stringify({format:"luojian-mcp-nickname", nickname}));
+    await promisify(execFile)(process.execPath, [bundledServer, "--import-nickname", exported],
+      {env:{...process.env, ...local}, windowsHide:true});
+  };
+  await importLocal("蓝雨");
+  const first = await connect(t, {...local, LUOJIAN_NICKNAME:"络简 MCP"});
+  assert.equal((await first.call("join_project", {projectId})).nickname, "蓝雨");
+  await first.call("preview_changes", change);
+  const saved = await first.call("apply_changes", change);
+  const page = {projectId, view:"page", id:"page"};
+  assert.equal((await first.call("read_project",page)).page.updatedBy, "蓝雨");
+
+  await importLocal("新署名");
+  const second = await connect(t, local);
+  assert.equal((await second.call("join_project", {projectId})).nickname, "新署名");
+  const named = await connect(t, {...local, LUOJIAN_NICKNAME:"项目专用昵称"});
+  assert.equal((await named.call("join_project", {projectId})).nickname, "项目专用昵称");
+  const result = await second.call("apply_changes", {projectId, expectedRevision:saved.revision,
+    requestId:"page-update", action:"page.update", args:{pageId:"page", patch:{title:"第二次编辑"}}});
+  assert.equal((await named.call("read_project",page)).page.updatedBy, "新署名");
+  const {token} = await (await fetch(url+"/api/v1/projects/"+projectId+"/join", {
+    method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({nickname:"已有会话"})
+  })).json();
+  const borrowed = await connect(t, {...local, LUOJIAN_PROJECT_ID:projectId, LUOJIAN_SESSION_TOKEN:token});
+  await borrowed.call("join_project", {projectId});
+  await borrowed.call("apply_changes", {projectId, expectedRevision:result.revision,
+    requestId:"borrowed-edit", action:"page.update", args:{pageId:"page", patch:{title:"已有会话编辑"}}});
+  assert.equal((await second.call("read_project",page)).page.updatedBy, "已有会话");
 });
 
 test("live HTTPS: trusted local CA, multi-feature batch, spreadsheet export and table query", { skip: !root }, async t => {
@@ -267,6 +329,7 @@ test("live service: verified WPS membership, role changes and contact editing us
   await member.call("read_project", target, "AUTH_REQUIRED");
   const joined = await member.call("join_project", target);
   assert.equal(joined.role, "editor");
+  assert.equal(joined.nickname, "Fixture member");
   assert.equal(joined.access.canManageAccess, false);
   const denied = await member.raw("set_access", { ...change, expectedRevision: 1, wpsMembers: [] });
   assert.equal(denied.isError, true);

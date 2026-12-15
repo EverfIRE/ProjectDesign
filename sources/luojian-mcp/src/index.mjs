@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import { loadConfig, Problem } from "./config.mjs";
+import { importNickname } from "./nickname.mjs";
 import { Luojian } from "./client.mjs";
 import { registerContent } from "./content.mjs";
 import { registerProjects } from "./projects.mjs";
@@ -46,4 +47,14 @@ async function main() {
   await server.connect(new StdioServerTransport());
 }
 
-main().catch(() => { console.error("Luojian MCP startup failed."); process.exitCode = 1; });
+if (process.argv[2] === "--import-nickname") {
+  const imported = process.argv.length === 4 ? importNickname(process.argv[3]) : Promise.reject();
+  imported.then(() => {
+    console.log("已导入本机络简署名。请重启 MCP 后重新加入工程。");
+  }).catch(() => {
+    console.error("无法导入署名。请传入本机络简导出的 luojian-mcp-nickname.json，并检查配置目录的写入权限。");
+    process.exitCode = 1;
+  });
+} else {
+  main().catch(() => { console.error("Luojian MCP startup failed."); process.exitCode = 1; });
+}

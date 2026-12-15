@@ -1,5 +1,10 @@
 # Changelog
 
+## luojian-mcp 1.0.2
+
+- 普通项目默认使用本机电脑登录名署名，也可导入网页中保存的络简昵称。无法取得个人昵称时，编辑会提示设置署名。
+- 继续使用服务器确认的 WPS 或现有工程会话身份。
+
 ## luojian-mcp 1.0.1
 
 - Discover the HTTPS port from a Luojian LAN address and pair with the server's public CA using an administrator-provided fingerprint or first use on a trusted LAN.

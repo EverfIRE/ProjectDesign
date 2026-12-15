@@ -26,6 +26,7 @@ export function registerProjects(tool, client) {
   tool("open_example", "Open or initialize the server example for the private local demoKey.", {}, async (_, signal) => {
     client.writable();
     if (!config.demoKey) throw new Problem("DEMO_KEY", "Configure a private 64-character hexadecimal demoKey.");
+    client.requireNickname();
     return client.accept(await client.request("v1/workspace/demo", {
       method: "POST", body: { key: config.demoKey, nickname: config.nickname }, signal
     }));
@@ -36,6 +37,7 @@ export function registerProjects(tool, client) {
   }, async (input, signal) => {
     client.writable();
     const { name, home, pages, resources, documents } = input;
+    if (input.accessMode !== "wps") client.requireNickname();
     return client.accept(await client.request("v1/projects", { method: "POST", signal, identity: true,
       body: { name, home, pages, resources, documents, nickname: config.nickname, ...client.policy(input) } }));
   }, "write");
@@ -79,6 +81,7 @@ export function registerProjects(tool, client) {
     ...ticket, ...create
   }, async (input, signal) => {
     client.writable();
+    if (input.accessMode !== "wps") client.requireNickname();
     const result = await client.request("v1/project-imports/" + input.importId + "/commit", {
       token: authorization(input.importId), identity: true, method: "POST", signal,
       body: { name: input.name, nickname: config.nickname, ...client.policy(input) }
