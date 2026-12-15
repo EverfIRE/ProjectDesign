@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import tls from "node:tls";
+import { pairing, downloadServerCA, localServerCA, serverAddress } from "./server-ca.mjs";
 import { z } from "zod";
 
 export const id = z.string().regex(/^[A-Za-z_][A-Za-z0-9_-]{0,63}$/);
@@ -19,7 +20,8 @@ const settings = z.object({
   newReaderPassword: z.string().min(1).optional(),
   demoKey: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   fileRoot: absolute.optional(),
-  caFile: absolute.optional()
+  caFile: absolute.optional(),
+  caFingerprint: z.string().min(1).optional()
 }).strict();
 
 export class Problem extends Error {
@@ -34,6 +36,14 @@ export function configuration(raw) {
   if (!parsed.success) throw new Problem("CONFIG", "Invalid configuration. Check " +
     parsed.error.issues.map(i => i.path.join(".") || "field names").join(", "));
   const config = parsed.data;
+  if (config.caFingerprint || config.url.includes("#sha256=")) {
+    if (config.caFile) throw new Problem("CONFIG", "Choose either caFile or the MCP pairing address.");
+    try {
+      const { origin, fingerprint } = pairing(config.url, config.caFingerprint);
+      config.url = origin;
+      config.caFingerprint = fingerprint;
+    } catch (error) { throw new Problem("CONFIG", error.message); }
+  }
   const url = URL.parse(config.url);
   if (!url || url.username || url.password || url.search || url.hash ||
       (url.protocol !== "https:" && !(url.protocol === "http:" &&
@@ -64,9 +74,29 @@ export async function loadConfig(env = process.env) {
       if (error.code !== "ENOENT" || env.LUOJIAN_CONFIG) throw new Problem("CONFIG", "Cannot read Luojian configuration JSON.");
     }
   }
-  const config = configuration(raw);
   if (env.NODE_TLS_REJECT_UNAUTHORIZED === "0") throw new Problem("CONFIG", "TLS verification must be enabled.");
-  if (config.caFile) {
+  const address = raw?.url;
+  if (typeof address === "string" && address.startsWith("http://")) {
+    try { raw.url = await serverAddress(address); }
+    catch (error) { throw new Problem("CONFIG", error.message); }
+  }
+  const config = configuration(raw);
+  const auto = address && !config.caFile && config.url.startsWith("https://") &&
+    new URL(config.url).origin === config.url;
+  if (config.caFingerprint || auto) {
+    try {
+      const hasCredentials = Boolean(config.password || config.sessionToken || config.wpsIdentity ||
+        config.newPassword || config.newReaderPassword || config.demoKey);
+      const ca = config.caFingerprint ? await downloadServerCA(config.url, config.caFingerprint)
+        : await localServerCA(config.url, { address, hasCredentials });
+      // The stdio MCP process serves only one configured origin. Pin its
+      // sole issuer in memory before allowing any project request.
+      if (ca) {
+        if (typeof tls.setDefaultCACertificates !== "function") throw Error("MCP 证书配对需要支持动态 CA 的 Node.js 版本，建议使用 Node.js 24。");
+        tls.setDefaultCACertificates([ca.toString()]);
+      }
+    } catch (error) { throw new Problem("CONFIG", error.message); }
+  } else if (config.caFile) {
     try {
       const cert = await readFile(config.caFile, "utf8");
       tls.setDefaultCACertificates([...tls.getCACertificates(), cert]);
@@ -74,7 +104,7 @@ export async function loadConfig(env = process.env) {
       throw new Problem("CONFIG", "Cannot load caFile. Check the PEM certificate and Node version, or use NODE_EXTRA_CA_CERTS.");
     }
   }
-  return { ...config, configFile: filename };
+  return { ...config, configFile: filename, downloadRoot:config.fileRoot ?? path.join(homedir(), "Downloads", "Luojian") };
 }
 
 function envName(field) {

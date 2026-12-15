@@ -18,7 +18,7 @@ export class Luojian {
     const { url, projectId, nickname, role, fileRoot, sessionToken, password, wpsIdentity } = this.config;
     return { url, projectId, nickname, requestedRole: role ?? "server default",
       authentication: sessionToken ? "session" : password ? "password" : wpsIdentity ? "wps" : "passwordless",
-      fileRoot, joined: [...this.sessions.keys()] };
+      fileRoot, downloadRoot:this.config.downloadRoot, joined: [...this.sessions.keys()] };
   }
 
   sanitize(value) {

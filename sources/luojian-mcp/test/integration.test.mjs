@@ -10,13 +10,14 @@ const root = process.env.LUOJIAN_SOURCE;
 const source = file => import(pathToFileURL(path.resolve(root, file)).href);
 const gif = Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64");
 
-async function fixture(t, tls = false) {
+async function fixture(t, tls = false, address) {
   const { createApp } = await source("server/app.js");
   const dir = await mkdtemp(path.join(tmpdir(), "luojian-mcp-test-"));
   const files = path.join(dir, "exchange");
   await mkdir(files);
   const app = await createApp({
-    host: "127.0.0.1", port: 0, dataDir: path.join(dir, "data"), automationTickMs: 0, tls: tls ? {} : undefined,
+    host: address || "127.0.0.1", port: 0, dataDir: path.join(dir, "data"), automationTickMs: 0, tls: tls ? {} : undefined,
+    ...(address && {httpAddress:address,httpPort:0}),
     wpsOAuthClient: {
       appId: "fixture", redirectUri: "http://127.0.0.1/api/auth/wps/callback",
       authorizationUrl: state => "https://example.invalid/authorize?state=" + state,
@@ -31,7 +32,7 @@ async function fixture(t, tls = false) {
     await rm(dir, { recursive: true, force: true });
   });
   const url = app.protocol + "://127.0.0.1:" + app.port;
-  const env = { LUOJIAN_URL: url, LUOJIAN_FILE_ROOT: files, LUOJIAN_NICKNAME: "MCP test" };
+  const env = { LUOJIAN_URL: url, LUOJIAN_FILE_ROOT: files, LUOJIAN_NICKNAME: "MCP test", HOME:dir, USERPROFILE:dir };
   async function login(user) {
     const open = await fetch(url + "/api/auth/wps/start", { redirect: "manual" });
     const state = new URL(open.headers.get("location")).searchParams.get("state");
@@ -39,13 +40,70 @@ async function fixture(t, tls = false) {
       { redirect: "manual", headers: { cookie: open.headers.getSetCookie()[0].split(";")[0] } });
     return result.headers.getSetCookie().find(v => v.startsWith("lw_wps_identity=")).split(";")[0].split("=")[1];
   }
-  return { files, url, env, login, caFile: app.caPath };
+  return { files, url, env, login, caFile: app.caPath, fingerprint: app.caFingerprint, app };
 }
+
+test("the LAN browser URL discovers the HTTPS port, then downloads project data over TLS", {skip:!root}, async t=>{
+  const { lanAddresses, isLanIPv4 } = await source("server/lan-domain.js");
+  const ip=lanAddresses("0.0.0.0").find(entry=>isLanIPv4(entry.address))?.address;
+  if (!ip) return t.skip("no LAN adapter");
+  const {app,env,files}=await fixture(t,true,ip);
+  const {call}=await connect(t,{...env,LUOJIAN_URL:app.lanHttp.url});
+  assert.equal((await call("connection")).url,"https://"+ip+":"+app.port);
+  const {projectId}=await call("create_project",{name:"附件",accessMode:"open"});
+  await writeFile(path.join(files,"input.gif"),gif);
+  const {asset}=await call("upload_asset",{projectId,file:"input.gif",requestId:"upload_lan"});
+  await call("save_file",{projectId,assetId:asset.id,kind:"asset",file:"output.gif"});
+  assert.deepEqual(await readFile(path.join(files,"output.gif")),gif);
+});
+
+test("live MCP downloads only the paired public CA, without caFile or system installation", { skip: !root }, async t => {
+  const { env, url, fingerprint } = await fixture(t, true);
+  const bad = await connect(t, { ...env, LUOJIAN_CA_FINGERPRINT: "00".repeat(32) });
+  const refused = await bad.raw("connection", {});
+  assert.equal(refused.isError, true);
+  assert.match(refused.content[0].text, /SHA-256/);
+  const paired = await connect(t, { ...env, LUOJIAN_URL: url + "/#sha256=" + fingerprint });
+  await paired.call("workspace", {});
+  const configured = await connect(t, { ...env, LUOJIAN_CA_FINGERPRINT: fingerprint });
+  await configured.call("workspace", {});
+});
+
+test("address alone pins the public CA and downloads an authorized file with no upload directory", {skip:!root},async t=>{
+  const {env,url,caFile}=await fixture(t,true);
+  const addressOnly={LUOJIAN_URL:url,HOME:env.HOME,USERPROFILE:env.HOME};
+  const prebound=await connect(t,{...addressOnly,LUOJIAN_PROJECT_ID:"project",LUOJIAN_PASSWORD:"fixture-only"});
+  const denied=await prebound.raw("connection",{});
+  assert.equal(denied.isError,true);
+  assert.match(denied.content[0].text,/未发送工程凭据/);
+  const {call}=await connect(t,addressOnly);
+  const status=await call("connection");
+  const downloads=path.join(env.HOME,"Downloads","Luojian");
+  assert.equal(status.downloadRoot,downloads);
+  const {projectId}=await call("create_project",{name:"Download",accessMode:"open"});
+  const save={projectId,kind:"json",file:"project.json"};
+  await call("save_file",save);
+  const saved=JSON.parse(await readFile(path.join(downloads,save.file),"utf8"));
+  assert.equal(saved.project?.id ?? saved.id,projectId);
+  await call("save_file",save,"EEXIST");
+  await call("save_file",{...save,file:"../escape.json"},"INVALID_FILE");
+  await call("upload_asset",{projectId,file:save.file,requestId:"upload"},"FILES_DISABLED");
+  const again=await connect(t,addressOnly);
+  await again.call("workspace",{});
+  await again.call("save_file",{...save,file:"missing.json"},"JOIN_REQUIRED");
+  const {knownCertificate}=await import("../src/server-ca.mjs");
+  const cache=knownCertificate(url,path.join(env.HOME,".config","luojian-mcp"));
+  assert.equal((await readFile(cache,"utf8")).trim(),(await readFile(caFile,"utf8")).trim());
+  const other=await fixture(t,true);
+  await writeFile(cache,await readFile(other.caFile));
+  const changed=await connect(t,addressOnly);
+  const blocked=await changed.raw("connection",{});
+  assert.equal(blocked.isError,true);
+  assert.match(blocked.content[0].text,/SHA-256/);
+});
 
 test("live HTTPS: trusted local CA, multi-feature batch, spreadsheet export and table query", { skip: !root }, async t => {
   const { env, caFile } = await fixture(t, true);
-  const untrusted = await connect(t, env);
-  await untrusted.call("workspace", {}, "TRANSPORT");
   const { call } = await connect(t, { ...env, LUOJIAN_CA_FILE: caFile });
   const { projectId } = await call("create_project", { name: "HTTPS", accessMode: "open" });
   const steps = [

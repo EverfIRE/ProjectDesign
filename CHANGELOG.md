@@ -1,5 +1,10 @@
 # Changelog
 
+## luojian-mcp 1.0.1
+
+- Discover the HTTPS port from a Luojian LAN address and pair with the server's public CA using an administrator-provided fingerprint or first use on a trusted LAN.
+- Allow authorized downloads without configuring an upload directory. Downloads default to `Downloads/Luojian` under the current user's home directory.
+
 ## luojian-mcp 1.0.0
 
 - Added a local stdio MCP and the `edit-luojian-project` skill for 络简 server projects.

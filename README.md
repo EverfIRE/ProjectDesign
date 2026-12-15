@@ -28,7 +28,7 @@ Then complete the Codex UI steps:
 3. Create a new task after installation; the task that performed the installation does not hot-refresh newly installed plugins.
 4. Activate the installed plugin in that new task with `@project-design-keeper`, `@physics-simulation-superpowers` or `@luojian-mcp`.
 
-For Luojian, configure the [local profile](plugins/luojian-mcp/README.md) before opening the new task. The same bundled server works with other stdio clients. Use `$edit-luojian-project` to inspect permissions, preview an edit, save and verify the result.
+For Luojian, see the [CLI install and local configuration guide](plugins/luojian-mcp/README.md) before opening the new task. The same bundled server works with other stdio clients. Use `$edit-luojian-project` to inspect permissions, preview an edit, save and verify the result.
 
 You can then invoke a plugin skill directly, for example `$distill-project-design`, `$unreal-chaos-physics`, `$surveying-real-time-physics-research`, or `$reproducing-simulation-papers`.
 
@@ -44,7 +44,7 @@ The panel runs on loopback only and expires after 15 minutes. Use the browser pa
 
 | Path | Purpose |
 | --- | --- |
-| `.agents/plugins/marketplace.json` | The `project-design` marketplace catalog for both plugins. |
+| `.agents/plugins/marketplace.json` | The `project-design` marketplace catalog for all plugins. |
 | `sources/project-design-keeper/` | Hand-maintained TypeScript source, tests, build scripts, and package metadata for Keeper. |
 | `sources/physics-simulation-superpowers/` | Hand-maintained physics skills, research resources, tests, validators, and packaging source. |
 | `sources/luojian-mcp/` | Luojian MCP source, tests and deterministic bundler. |

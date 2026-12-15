@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { lstat, open, realpath, unlink } from "node:fs/promises";
+import { lstat, mkdir, open, realpath, unlink } from "node:fs/promises";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import { Transform } from "node:stream";
@@ -64,7 +64,12 @@ export async function* fileChunks(config, name, expectedSize) {
 }
 
 export async function saveFile(config, name, request) {
-  const filename = await location(config, name);
+  // The default download folder never becomes an upload source.
+  if (!config.fileRoot && config.downloadRoot) {
+    await mkdir(config.downloadRoot, {recursive:true,mode:0o700});
+    if (!(await lstat(config.downloadRoot)).isDirectory()) throw new Problem("INVALID_FILE_ROOT", "Invalid download directory.");
+  }
+  const filename = await location({...config, fileRoot:config.fileRoot ?? config.downloadRoot}, name);
   const handle = await open(filename, "wx", 0o600);
   let complete = false;
   try {
@@ -76,7 +81,7 @@ export async function saveFile(config, name, request) {
     });
     await pipeline(response.body, meter, handle.createWriteStream());
     complete = true;
-    return { file: name, size, sha256: hash.digest("hex"), contentType: response.headers.get("content-type"),
+    return { file: name, path:filename, size, sha256: hash.digest("hex"), contentType: response.headers.get("content-type"),
       revision: response.headers.get("x-wenshu-revision") ?? undefined };
   } finally {
     await handle.close();

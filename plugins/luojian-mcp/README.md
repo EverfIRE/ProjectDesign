@@ -16,7 +16,13 @@ codex plugin marketplace upgrade project-design
 codex plugin marketplace add EverfIRE/ProjectDesign --ref main
 ```
 
-重启 Codex，在插件目录安装 **络简 MCP**（`luojian-mcp`）。完成下面的配置后，新建任务并使用 `@luojian-mcp` 或 `$edit-luojian-project`。可先请 AI “列出我有权限的服务器工程首页内容和当前修订，先不修改”。
+重启 Codex，在插件目录选择 **ProjectDesign** 并安装 **络简 MCP**。也可以用 CLI 安装。
+
+```powershell
+codex plugin add luojian-mcp@project-design
+```
+
+完成下面的配置后，新建任务并使用 `@luojian-mcp` 或 `$edit-luojian-project`。可先请 AI “列出我有权限的服务器工程首页内容和当前修订，先不修改”。
 
 其他 MCP 客户端可将仓库安装目录下的入口注册为 stdio 服务。把示例路径换成本机绝对路径。
 
@@ -31,6 +37,20 @@ codex plugin marketplace add EverfIRE/ProjectDesign --ref main
 }
 ```
 
+## 只配置服务器地址
+
+使用 Node.js 24 和络简 1.24.4 或更高版本。最小配置只需填写服务器地址，也可直接设置环境变量 `LUOJIAN_URL`。
+
+```json
+{ "url": "http://192.168.1.20" }
+```
+
+替换为实际内网地址。已开启同子网直连时，HTTP 入口只用于发现原 IP 的 HTTPS 端口。也可直接填写 HTTPS 地址，如 `https://192.168.1.20:3210`。首次接入请在可信内网进行。MCP 下载并核对服务端的公开 CA，按地址保存在当前用户的 `~/.config/luojian-mcp/known-servers`，仅在 MCP 进程中使用。首次按地址接入依赖当时的网络可信，后续签发者变化时会停止连接。
+
+管理员可以从“局域网接入”复制带指纹的 MCP 连接地址。在不确定网络是否可信或首次就有密码、会话的情况下，使用这个地址配对，或将 SHA-256 指纹填入 `caFingerprint`（环境变量 `LUOJIAN_CA_FINGERPRINT`）。不要在未核实新签发者时替换已保存的证书。配对只验证服务器，访问私有工程仍需要授权。
+
+调用 `workspace` 查找工程，`join_project` 加入后可用 `save_file` 下载附件、完整 ZIP、JSON、电子表格或截图。下载保存至 `connection` 返回的 `downloadRoot`。默认是当前用户的 `Downloads/Luojian`，已有 `fileRoot` 时沿用该目录。默认下载目录不会被用作上传来源。
+
 ## 本机配置
 
 将 UTF-8 JSON 放在当前用户的 `~/.config/luojian-mcp/config.json`，Windows 下为 `%USERPROFILE%\.config\luojian-mcp\config.json`。把这个文件放在仓库和交换目录之外，仅允许本人访问。不要把密码、会话值或配置文件发给 AI。修改后重启 MCP 进程或新开 Codex 任务。
@@ -42,14 +62,13 @@ codex plugin marketplace add EverfIRE/ProjectDesign --ref main
   "nickname": "设计组助手",
   "role": "editor",
   "password": "在本机填写此工程的编辑密码",
-  "caFile": "D:/Certificates/local-ca.crt",
   "fileRoot": "D:/LuojianExchange"
 }
 ```
 
-- 将地址、工程编号、署名和凭据换成自己的。地址填写络简服务根地址。远程连接使用 HTTPS，仅回环地址可用 HTTP。服务生成证书时，`caFile` 填经管理员核对的公开 CA 证书副本（服务数据目录下 `.tls/local-ca.crt`）。系统已信任时删除该字段。旧版 Node 缺少动态 CA 支持时，可改为在启动前设置 `NODE_EXTRA_CA_CERTS`。不要关闭证书验证。
+- 将地址、工程编号、署名和凭据换成自己的。使用带密码或会话的配置前，先完成地址配对。旧服务器可用 `caFile` 指定经核实的公开证书，和指纹配对二选一。不要关闭证书验证。
 - `projectId` 从项目链接或工作空间获取。密码和项目会话必须绑定单个工程。已绑定时只能加入该工程，以及本进程自己创建、打开示例或恢复的工程。工作空间列表仍由服务器提供。新建、导入、示例属于工作空间操作。
-- `fileRoot` 可选。先创建一个专用空目录，按需放入待上传文件。仅支持该目录下的普通文件名，禁止子目录、链接、覆盖写入。未设置时仍能编辑内容。
+- `fileRoot` 可选。先创建一个专用空目录，按需放入待上传文件。仅支持该目录下的普通文件名，禁止子目录、链接、覆盖写入。未设置时仍能编辑内容和下载文件。
 - 默认连接 `https://localhost:3210`。可用 `LUOJIAN_CONFIG` 指定独立配置文件。也可完全通过环境变量配置，须同时设置 `LUOJIAN_URL`，字段按大写下划线映射，如 `LUOJIAN_PROJECT_ID`、`LUOJIAN_SESSION_TOKEN`、`LUOJIAN_FILE_ROOT`。优先级依次为指定文件、环境变量、默认文件。不同来源不会合并。
 
 | 访问方式 | 本机配置 |

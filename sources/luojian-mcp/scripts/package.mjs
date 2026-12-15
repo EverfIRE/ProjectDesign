@@ -23,6 +23,7 @@ for (const name of [...packages].sort()) {
   notices.push(name + " " + info.version + "\n\n" + text.trim().replaceAll("\r\n", "\n"));
 }
 const files = new Map([
+  ["dist/server-ca.mjs", await readFile(path.join(source, "src/server-ca.mjs"))],
   ["dist/server.cjs", Buffer.from(bundle.outputFiles[0].contents)],
   ["THIRD_PARTY_LICENSES.txt", Buffer.from(notices.join("\n\n") + "\n")]
 ]);

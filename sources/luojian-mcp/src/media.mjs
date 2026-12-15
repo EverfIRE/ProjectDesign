@@ -45,8 +45,8 @@ export function registerMedia(tool, client) {
       headers: { "content-type": "application/octet-stream", "content-length": String(f.size) }
     }), range));
   });
-  tool("save_file", "Save full ZIP backup, asset, JSON, spreadsheet or PNG screenshot to a new file in fileRoot. For spreadsheet and screenshot supply the matching API body.", {
-    ...project, file, kind: z.enum(["backup", "asset", "json", "spreadsheet", "screenshot"]),
+  tool("save_file", "Download a ZIP backup, asset, JSON, spreadsheet or PNG from the configured server to a new file in downloadRoot (fileRoot or Downloads/Luojian). For spreadsheet and screenshot supply the matching API body.", {
+    ...project, file:z.string().min(1).describe("Plain filename, without a path"), kind: z.enum(["backup", "asset", "json", "spreadsheet", "screenshot"]),
     assetId: assetId.optional(), body: object.optional()
   }, async ({ projectId, kind, assetId, file, body }, signal) => {
     client.session(projectId);
