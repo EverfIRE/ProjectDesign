@@ -49,7 +49,7 @@ codex plugin add luojian-mcp@project-design
 
 管理员可以从“局域网接入”复制带指纹的 MCP 连接地址。在不确定网络是否可信或首次就有密码、会话的情况下，使用这个地址配对，或将 SHA-256 指纹填入 `caFingerprint`（环境变量 `LUOJIAN_CA_FINGERPRINT`）。不要在未核实新签发者时替换已保存的证书。配对只验证服务器，访问私有工程仍需要授权。
 
-调用 `workspace` 查找工程，`join_project` 加入后可用 `save_file` 下载附件、完整 ZIP、JSON、电子表格或截图。下载保存至 `connection` 返回的 `downloadRoot`。默认是当前用户的 `Downloads/Luojian`，已有 `fileRoot` 时沿用该目录。默认下载目录不会被用作上传来源。
+调用 `workspace` 查找工程，`join_project` 加入后可用 `save_file` 下载附件、完整 ZIP、JSON、Markdown、电子表格或截图。下载保存至 `connection` 返回的 `downloadRoot`。默认是当前用户的 `Downloads/Luojian`，已有 `fileRoot` 时沿用该目录。默认下载目录不会被用作上传来源。
 
 ## 使用本机络简昵称署名
 
@@ -116,6 +116,33 @@ MCP 使用普通项目会话，可执行该会话获准的敏感修改。仅将�
 
 每次新编辑生成唯一 requestId。同一会话发生传输异常时先查实际状态，仅对完全相同的内容复用原 ID。遇到 409 要重读并合并差异，遇到 401 或 403 要检查会话和成员权限。工具不会自动提高修订、重发修改或切换身份。
 
+### 读取和下载 Markdown
+
+在支持 Markdown 导出的服务器上，`read_project` 使用 `"view":"markdown"`，`save_file` 使用 `"kind":"markdown"`。两者都通过 `scope` 选择范围。
+
+| 范围 | `scope` | `id` |
+| --- | --- | --- |
+| 页面 | `page`（默认） | 页面 ID |
+| 共享资料 | `resource` | 资料 ID |
+| 图表 | `document` | 图表 ID |
+| 整个工程，含归档页面 | `project` | 省略，只传工程编号 `projectId` |
+
+读取单页时可省略 `scope`。下面的 `read_project` 示例返回 `text`、`projectId` 和服务器提供的数字修订号 `revision`。
+
+```json
+{"projectId":"P0123456789AB","view":"markdown","id":"reference_page"}
+```
+
+下载时将 `atRevision` 换成刚读到的修订号。下面的 `save_file` 示例保存该修订的完整工程 Markdown，返回路径、字节数、SHA-256 和修订号。文件名不能包含路径，已有文件不会被覆盖。
+
+```json
+{"projectId":"P0123456789AB","kind":"markdown","scope":"project","file":"设计工程.md","atRevision":12}
+```
+
+大响应可指定 `pointer: "/text"`，在同一会话保持范围和参数一致，将 `nextOffset` 传给下一次的 `offset`，并传入首次读取的 `atRevision`。依次拼接 `jsonChunk` 后再解析一次 JSON。遇到 `STALE_REVISION` 时丢弃旧分段，从头读取。旧服务器只提供单页导出且未返回修订号时，可省略 `atRevision` 读取或下载单页，无法校验版本。
+
+导入请先通过 `catalog` 查看 `import.markdown`，使用 `preview_changes` 预演后再提交。导出文件的结构化注释可能含隐藏字段，分享前请检查。迁移附件原件请用完整 ZIP。
+
 ### 白板与媒体
 
 新建白板时，把下面两项作为同一批 `ops` 提交，填写实际工程编号、当前修订和唯一请求 ID。将示例时间替换为当前 ISO 时间。服务端自动写入最后修改人。
@@ -169,7 +196,7 @@ MCP 使用普通项目会话，可执行该会话获准的敏感修改。仅将�
 | --- | --- |
 | 连接、确认权限、打开示例 | `connection`、`workspace`、`join_project`、`open_example` |
 | 查询、批量编辑、撤销重做和回收站 | `catalog`、`read_project`、`preview_changes`、`apply_changes`，含首页、块、共享资料、图表、代码、白板、电子表格和智能表格 |
-| 附件、脑图、电子表格、截图、ZIP | `upload_asset`、`replace_asset`、`cleanup_assets`、`parse_file`、`save_file` |
+| 附件、脑图、电子表格、Markdown、截图、ZIP | `upload_asset`、`replace_asset`、`cleanup_assets`、`parse_file`、`save_file` |
 | 工程生命周期及策略 | `create_project`、`set_access`、`delete_project`、`prepare_import`、`import_status`、`commit_import`、`discard_import` |
 | 表单发布、预览和填写 | `form_status`、`publish_form`、`read_form`、`submit_form` |
 | 扩展、授权、公式和布局、自动化、WPS | `extension_type`、`query_service`、`evaluate`、`update_service`、`revoke_grant`、`edit_with_reminders` |

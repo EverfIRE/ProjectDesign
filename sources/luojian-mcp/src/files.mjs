@@ -63,7 +63,7 @@ export async function* fileChunks(config, name, expectedSize) {
   }
 }
 
-export async function saveFile(config, name, request) {
+export async function saveFile(config, name, request, metadata) {
   // The default download folder never becomes an upload source.
   if (!config.fileRoot && config.downloadRoot) {
     await mkdir(config.downloadRoot, {recursive:true,mode:0o700});
@@ -74,6 +74,7 @@ export async function saveFile(config, name, request) {
   let complete = false;
   try {
     const response = await request();
+    const meta = metadata ? await metadata(response) : { revision: response.headers.get("x-wenshu-revision") ?? undefined };
     const hash = createHash("sha256");
     let size = 0;
     const meter = new Transform({
@@ -81,8 +82,7 @@ export async function saveFile(config, name, request) {
     });
     await pipeline(response.body, meter, handle.createWriteStream());
     complete = true;
-    return { file: name, path:filename, size, sha256: hash.digest("hex"), contentType: response.headers.get("content-type"),
-      revision: response.headers.get("x-wenshu-revision") ?? undefined };
+    return { file: name, path:filename, size, sha256: hash.digest("hex"), contentType: response.headers.get("content-type"), ...meta };
   } finally {
     await handle.close();
     if (!complete) await unlink(filename).catch(() => {});

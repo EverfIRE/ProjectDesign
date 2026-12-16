@@ -26,10 +26,14 @@ function select(value, pointer) {
   return value;
 }
 
-export function part(client, value, { pointer, offset = 0, length = 24000, atRevision } = {}) {
-  if (atRevision !== undefined && value.revision !== atRevision) {
-    throw new Problem("STALE_REVISION", "Re-read from offset 0.", { revision: value.revision });
+function checkRevision(revision, atRevision) {
+  if (atRevision !== undefined && revision !== atRevision) {
+    throw new Problem("STALE_REVISION", "Re-read from offset 0.", { revision });
   }
+}
+
+export function part(client, value, { pointer, offset = 0, length = 24000, atRevision } = {}) {
+  checkRevision(value.revision, atRevision);
   const data = select(value, pointer);
   const text = client.sanitize(data);
   const meta = { projectId: value.projectId, revision: value.revision };
@@ -89,9 +93,69 @@ const views = {
   overview: "", project: "", home: "/home", pages: "/pages", search: "/search", layout: "/layout",
   resources: "/resources", documents: "/documents", assets: "/assets", access: "/access", export: "/export.json",
   page: "/pages/:id", blocks: "/pages/:id/blocks", block: "/pages/:id/blocks/:blockId",
-  backlinks: "/pages/:id/backlinks", markdown: "/pages/:id/markdown", resource: "/resources/:id",
+  backlinks: "/pages/:id/backlinks", markdown: "/markdown", resource: "/resources/:id",
   document: "/documents/:id", analyze: "/documents/:id/analyze", mermaid: "/documents/:id/mermaid"
 };
+
+export const markdownTarget = {
+  scope: z.enum(["project", "page", "resource", "document"]).optional()
+    .describe("Markdown only. Defaults to page. Supply id except for project, which exports the entire project."),
+  id: id.optional()
+};
+
+export function markdownPath(scope = "page", id) {
+  if (scope === "project") {
+    if (id !== undefined) throw new Problem("INPUT", "Omit id for project Markdown.");
+    return views.markdown;
+  }
+  return views[scope].replace(":id", () => required(id, "id")) + views.markdown;
+}
+
+// Validate the same response that supplies the text or file, before consuming its body.
+export async function markdownMetadata(response, projectId, atRevision) {
+  const type = response.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
+  const source = response.headers.get("x-wenshu-project-id");
+  const header = response.headers.get("x-wenshu-revision");
+  // Older page exports omit both headers. Never infer a revision from the session.
+  const revision = header === null ? undefined : Number(header);
+  try {
+    if (type !== "text/markdown" || (header !== null && (!/^\d+$/.test(header) || !Number.isSafeInteger(revision)))) {
+      throw new Problem("UNEXPECTED_RESPONSE", "Invalid Markdown response or revision.");
+    }
+    if (source !== null && source !== projectId) throw new Problem("PROJECT_SCOPE", "Unexpected Markdown project.");
+    checkRevision(revision, atRevision);
+    return { projectId, revision };
+  } catch (error) {
+    await response.body?.cancel().catch(() => {});
+    throw error;
+  }
+}
+
+async function readMarkdown(client, projectId, path, query, { atRevision, ...range }, signal) {
+  const session = client.session(projectId);
+  const response = await client.project(projectId, path, { query, signal, raw: true });
+  const meta = await markdownMetadata(response, projectId, atRevision);
+  // Each export has a random transfer key and matching checksums. Keep one export
+  // across chunks, but recheck access and revision on every request.
+  const key = JSON.stringify([path, query]);
+  const snapshots = session.markdownReads ??= new Map();
+  const cached = snapshots.get(key);
+  if (meta.revision !== undefined && (range.offset || cached?.revision === meta.revision)) {
+    await response.body?.cancel();
+    if (cached?.revision !== meta.revision) {
+      throw new Problem("STALE_REVISION", "Markdown snapshot unavailable. Re-read from offset 0.", meta);
+    }
+    return part(client, cached, range);
+  }
+  const text = await response.text().catch(() => { throw new Problem("TRANSPORT", "Markdown transfer interrupted."); });
+  const value = { ...meta, text };
+  const result = part(client, value, range);
+  if (result.nextOffset && meta.revision !== undefined) {
+    snapshots.set(key, value);
+    if (snapshots.size > 4) snapshots.delete(snapshots.keys().next().value);
+  }
+  return result;
+}
 
 const changes = z.object({
   action: z.string().min(1).optional(), args: object.optional(),
@@ -121,10 +185,15 @@ export function registerContent(tool, client) {
     name: z.string().optional(), ...slice
   }, (input, signal) => catalog(client, input, signal));
 
-  tool("read_project", "Read fresh server data. Use id for page, document or resource, blockId for one block. Query supports q, tag, archived, parentId. Follow compact resourceId references with resource.", {
-    ...project, view: z.enum(Object.keys(views)).default("overview"), id: id.optional(), blockId: id.optional(),
+  tool("read_project", "Read fresh server data. Use id for page, document or resource, blockId for one block. Query supports q, tag, archived, parentId. Follow compact resourceId references with resource. For Markdown choose scope and continue with nextOffset and atRevision in the same session.", {
+    ...project, view: z.enum(Object.keys(views)).default("overview"), ...markdownTarget, blockId: id.optional(),
     query, ...slice
-  }, async ({ projectId, view, id, blockId, query, ...range }, signal) => {
+  }, async ({ projectId, view, scope, id, blockId, query, ...range }, signal) => {
+    if (view === "markdown") {
+      if (blockId !== undefined) throw new Problem("INPUT", "Markdown does not accept blockId.");
+      return readMarkdown(client, projectId, markdownPath(scope, id), query, range, signal);
+    }
+    if (scope !== undefined) throw new Problem("INPUT", "Use scope only for Markdown.");
     const path = views[view].replace(":id", () => required(id, "id")).replace(":blockId", () => required(blockId, "blockId"));
     const value = await client.project(projectId, path, { query, signal });
     return part(client, view === "overview" ? overview(value.project) : value, range);

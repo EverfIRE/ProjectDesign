@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { key, Problem } from "./config.mjs";
-import { object, project, revision, part, slice } from "./content.mjs";
+import { markdownMetadata, markdownPath, markdownTarget, object, project, revision, part, slice } from "./content.mjs";
 import { saveFile, withInput } from "./files.mjs";
 
 const assetId = z.string().regex(/^a_[a-f0-9]{32}$/);
@@ -45,13 +45,23 @@ export function registerMedia(tool, client) {
       headers: { "content-type": "application/octet-stream", "content-length": String(f.size) }
     }), range));
   });
-  tool("save_file", "Download a ZIP backup, asset, JSON, spreadsheet or PNG from the configured server to a new file in downloadRoot (fileRoot or Downloads/Luojian). For spreadsheet and screenshot supply the matching API body.", {
-    ...project, file:z.string().min(1).describe("Plain filename, without a path"), kind: z.enum(["backup", "asset", "json", "spreadsheet", "screenshot"]),
+  tool("save_file", "Download a ZIP backup, asset, JSON, Markdown, spreadsheet or PNG to a new file in downloadRoot. For spreadsheet and screenshot supply the matching API body.", {
+    ...project, file: z.string().min(1).describe("Plain filename, without a path"),
+    kind: z.enum(["backup", "asset", "json", "markdown", "spreadsheet", "screenshot"]),
+    ...markdownTarget, atRevision: revision.optional().describe("Markdown only. Reject a different or unavailable revision."),
     assetId: assetId.optional(), body: object.optional()
-  }, async ({ projectId, kind, assetId, file, body }, signal) => {
+  }, async ({ projectId, kind, scope, id, atRevision, assetId, file, body }, signal) => {
     client.session(projectId);
     if ((kind === "asset") !== Boolean(assetId) || (["spreadsheet", "screenshot"].includes(kind)) !== Boolean(body)) {
       throw new Problem("INPUT", "Check assetId and body for the requested output kind.");
+    }
+    if (kind === "markdown") {
+      const route = markdownPath(scope, id);
+      return saveFile(client.config, file, () => client.project(projectId, route, { signal, raw: true }),
+        response => markdownMetadata(response, projectId, atRevision));
+    }
+    if (scope !== undefined || id !== undefined || atRevision !== undefined) {
+      throw new Problem("INPUT", "Use scope, id and atRevision only for Markdown.");
     }
     const route = { backup: "/export", asset: "/assets/" + assetId, json: "/export.json",
       spreadsheet: "/spreadsheets/export", screenshot: "/render/screenshot.png" }[kind];

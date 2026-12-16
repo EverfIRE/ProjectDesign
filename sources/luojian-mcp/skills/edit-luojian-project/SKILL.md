@@ -11,3 +11,4 @@ description: Use when reading, editing, migrating or administering an authorized
 4. 从 `catalog` 查询当前服务的命令和参数，按需查询 schema 中引用的定义。可使用 `project.batch` 或原生 ops 完成原子批次。保留正文、自定义摘要、引用、旧值校验和其他人的改动，避免重建整页。白板可用独立的 `resource:board-edit`，格式见使用说明。
 5. 内容更新先用 `preview_changes`，核对后用相同参数调用 `apply_changes`。每次编辑给出读取到的 expectedRevision 和唯一 requestId。只对同一会话中完全相同的请求复用该 ID。409 时重新读取并比较差异。结果不明时先核实落盘状态，禁止盲目重试。用 `read_project`、`evaluate` 或 `save_file` 核实最终状态，报告工程 ID、修订与实际结果。
 6. 下载仅限已加入的工程和用户指定的文件，使用 `connection` 返回的 `downloadRoot`。未配置交换目录时可保存到默认下载目录。上传只从用户指定的 `fileRoot` 读取。操作附件、表单、扩展规则、WPS 按钮、权限、备份或回收站前明确目标和影响。删除、公开分享、改权限、发送通知、执行脚本等操作须有用户明确授权。表单先读 form_status，检查发布范围、输出和关联字段。外部发送及管理操作没有内容预演保证。
+7. 读取 Markdown 用 `read_project` 的 `view: "markdown"`，下载用 `save_file` 的 `kind: "markdown"` 和新文件名。页面、共享资料、图表分别传 `scope` 为 `page`、`resource`、`document` 及对应的 `id`。仅在需要整个工程时用 `scope: "project"` 并省略 `id`。续读和按指定版本下载时传 `atRevision`。遇到 `STALE_REVISION` 丢弃旧分段并重读。保留结构化注释，分享前检查隐藏字段，迁移附件原件使用 ZIP。

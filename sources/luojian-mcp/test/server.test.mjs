@@ -33,9 +33,9 @@ async function service(t, respond) {
     const body = req.headers["content-type"] === "application/json" ? JSON.parse(payload) : payload;
     const request = { route: req.url, method: req.method, headers: req.headers, body };
     requests.push(request);
-    const { status = 200, value, headers } = respond(request, requests.length);
+    const { status = 200, value, text, headers } = respond(request, requests.length);
     res.writeHead(status, { "content-type": "application/json", ...headers });
-    res.end(JSON.stringify(value ?? {}));
+    res.end(text ?? JSON.stringify(value ?? {}));
   });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
@@ -80,6 +80,97 @@ test("installable stdio server negotiates tools, omits secrets and limits creden
   assert.equal(requests.length, 4);
   const output = JSON.stringify([session, error, tools, await call("connection")]);
   assert.ok(!output.includes(password) && !output.includes(token));
+});
+
+test("Markdown scopes select fixed routes and never expand an incomplete request to a full export", async t => {
+  const root = await temp(t);
+  const { requests, env } = await service(t, ({ route }) => route.endsWith("/join")
+    ? { value: { role: "reader", token, project } }
+    : { text: "# 内容", headers: { "content-type": "text/markdown; charset=utf-8",
+      "x-wenshu-project-id": projectId, "x-wenshu-revision": "0" } });
+  const { call, raw } = await connect(t, { ...env, LUOJIAN_FILE_ROOT: root });
+  const read = { projectId, view: "markdown", atRevision: 0 };
+  const save = { projectId, kind: "markdown", atRevision: 0, file: "test.md" };
+  await call("save_file", { ...save, scope: "project" }, "JOIN_REQUIRED");
+  await call("join_project", { projectId });
+  await call("read_project", read, "MISSING_FIELD");
+  await call("save_file", { ...save, scope: "resource" }, "MISSING_FIELD");
+  await call("read_project", { ...read, scope: "project", id: "intro" }, "INPUT");
+  await call("save_file", { ...save, scope: "project", id: "intro" }, "INPUT");
+  await call("save_file", { ...save, kind: "json" }, "INPUT");
+  await call("read_project", { ...read, view: "page", id: "intro", scope: "page" }, "INPUT");
+  assert.ok((await raw("read_project", { ...read, scope: "unknown" })).isError);
+  assert.ok((await raw("save_file", { ...save, id: "../other" })).isError);
+  assert.equal(requests.length, 1);
+  for (const [target, path] of [
+    [{ scope: "project" }, ""], [{ id: "intro" }, "/pages/intro"],
+    [{ scope: "resource", id: "book" }, "/resources/book"],
+    [{ scope: "document", id: "graph" }, "/documents/graph"]
+  ]) {
+    const result = await call("read_project", { ...read, ...target });
+    assert.deepEqual(result, { projectId, revision: 0, text: "# 内容" });
+    const saved = await call("save_file", { ...save, ...target, file: (target.scope ?? "page") + ".md" });
+    assert.equal(saved.revision, 0);
+    assert.equal(saved.projectId, projectId);
+    for (const request of requests.slice(-2)) {
+      assert.equal(request.method, "GET");
+      assert.equal(request.route, "/api/v1/projects/" + projectId + path + "/markdown");
+      assert.equal(request.headers.authorization, "Bearer " + token);
+    }
+  }
+  assert.equal(requests.length, 9);
+});
+
+test("Markdown continuations keep one export per target and recheck session access", async t => {
+  let revoked = false;
+  const { env } = await service(t, ({ route }, n) => {
+    if (route.endsWith("/join")) return { value: { role: "reader", token, project } };
+    if (revoked) return { status: 401, value: { code: "AUTH_REQUIRED", message: "revoked" } };
+    return { text: "export " + n + " for " + route, headers: {
+      "content-type": "text/markdown", "x-wenshu-project-id": projectId, "x-wenshu-revision": "8" } };
+  });
+  const { call } = await connect(t, env);
+  await call("join_project", { projectId });
+  const page = { projectId, view: "markdown", id: "intro", pointer: "/text", atRevision: 8 };
+  const first = await call("read_project", { ...page, length: 5 });
+  await call("read_project", { ...page, scope: "resource", length: 5 });
+  const next = { ...page, offset: first.nextOffset };
+  const last = await call("read_project", next);
+  assert.equal(JSON.parse(first.jsonChunk + last.jsonChunk), "export 2 for /api/v1/projects/" + projectId + "/pages/intro/markdown");
+  await call("join_project", { projectId });
+  await call("read_project", next, "STALE_REVISION");
+  await call("read_project", { ...page, length: 5 });
+  revoked = true;
+  await call("read_project", next, "AUTH_REQUIRED");
+  await call("read_project", next, "JOIN_REQUIRED");
+});
+
+test("Markdown handles legacy pages and rejects unverified revisions, other projects and wrong media types", async t => {
+  const root = await temp(t);
+  let headers = {};
+  const { env } = await service(t, ({ route }) => route.endsWith("/join")
+    ? { value: { role: "reader", token, project } }
+    : { text: "# 旧页", headers: { "content-type": "text/markdown", ...headers } });
+  const { call } = await connect(t, { ...env, LUOJIAN_FILE_ROOT: root });
+  await call("join_project", { projectId });
+  const read = { projectId, view: "markdown", id: "intro" };
+  const save = { projectId, kind: "markdown", id: "intro", file: "intro.md" };
+  assert.deepEqual(await call("read_project", read), { projectId, text: "# 旧页" });
+  await call("read_project", { ...read, atRevision: 0 }, "STALE_REVISION");
+  await call("save_file", { ...save, atRevision: 0 }, "STALE_REVISION");
+  for (const [invalid, code] of [
+    [{ "x-wenshu-project-id": "Other" }, "PROJECT_SCOPE"],
+    [{ "content-type": "text/html" }, "UNEXPECTED_RESPONSE"],
+    ...["", "-1", "1.2", "1e2", "9007199254740993"].map(value => [{ "x-wenshu-revision": value }, "UNEXPECTED_RESPONSE"])
+  ]) {
+    headers = invalid;
+    await call("read_project", read, code);
+    await call("save_file", save, code);
+  }
+  assert.deepEqual(await readdir(root), []);
+  headers = {};
+  assert.equal((await call("save_file", save)).revision, undefined);
+  assert.equal(await readFile(path.join(root, save.file), "utf8"), "# 旧页");
 });
 
 test("server readers cannot edit, change policy, publish or issue secondary writes", async t => {

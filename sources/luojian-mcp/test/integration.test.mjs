@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdtemp, mkdir, rm, writeFile, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -192,6 +193,70 @@ test("live HTTPS: trusted local CA, multi-feature batch, spreadsheet export and 
   assert.ok(saved.size > 0);
   const parsed = await call("parse_file", { projectId, kind: "spreadsheets", file: "plan.xlsx" });
   assert.match(JSON.stringify(parsed), /42/);
+});
+
+test("live Markdown reads and downloads share a revision and reject stale continuations", { skip: !root }, async t => {
+  const { env, files } = await fixture(t);
+  const { call } = await connect(t, env);
+  const { projectId, revision } = await call("create_project", { name: "研发工程", accessMode: "open" });
+  const steps = [
+    { action: "page.create", args: { id: "intro", title: "评审页", blocks: [{ type: "markdown", content: "第一段" }] } },
+    { action: "resource.create", args: { id: "plan", type: "spreadsheet", name: "计划表" } },
+    { action: "document.create", args: { id: "graph", name: "流程图" } }
+  ];
+  const { revision: atRevision } = await call("apply_changes", { projectId, expectedRevision: revision,
+    requestId: "setup", action: "project.batch", args: { steps } });
+  const reader = await connect(t, { ...env, LUOJIAN_ROLE: "reader" });
+  assert.equal((await reader.call("join_project", { projectId })).role, "reader");
+  const read = { projectId, view: "markdown", atRevision };
+  const save = { projectId, kind: "markdown", atRevision };
+  for (const [target, title] of [
+    [{ scope: "project" }, "研发工程"], [{ scope: "page", id: "intro" }, "评审页"],
+    [{ scope: "resource", id: "plan" }, "计划表"], [{ scope: "document", id: "graph" }, "流程图"]
+  ]) {
+    const result = await reader.call("read_project", { ...read, ...target });
+    assert.equal(result.projectId, projectId);
+    assert.equal(result.revision, atRevision);
+    assert.match(result.text, /<!-- linkweave:transfer/);
+    assert.ok(result.text.includes(title));
+    const file = target.scope + ".md";
+    const receipt = await reader.call("save_file", { ...save, ...target, file });
+    const bytes = await readFile(path.join(files, file));
+    assert.equal(receipt.projectId, projectId);
+    assert.equal(receipt.revision, atRevision);
+    assert.match(receipt.contentType, /^text\/markdown/);
+    assert.equal(receipt.sha256, createHash("sha256").update(bytes).digest("hex"));
+    assert.equal(receipt.size, bytes.length);
+    // Each independent export uses a new transfer key. Check the server can
+    // restore the original structures, including checksums, without committing.
+    assert.ok(bytes.toString().includes(title));
+    const preview = await call("preview_changes", { projectId, expectedRevision: atRevision,
+      requestId: "verify_" + target.scope, action: "import.markdown", args: { source: bytes.toString() } });
+    assert.equal(preview.applied, false);
+  }
+  const page = { ...read, id: "intro", pointer: "/text" };
+  const first = await reader.call("read_project", { ...page, length: 80 });
+  assert.equal(first.nextOffset, 80);
+  assert.equal(first.revision, atRevision);
+  const next = { ...page, offset: first.nextOffset };
+  const rest = await reader.call("read_project", next);
+  assert.equal(rest.nextOffset, null);
+  const source = JSON.parse(first.jsonChunk + rest.jsonChunk);
+  assert.match(source, /第一段/);
+  assert.equal(source, (await reader.call("read_project", page)).data);
+  const preview = await call("preview_changes", { projectId, expectedRevision: atRevision,
+    requestId: "verify_chunks", action: "import.markdown", args: { source } });
+  assert.equal(preview.result.pageIds.length, 1);
+  const edit = { projectId, expectedRevision: atRevision, requestId: "append", action: "import.markdown",
+    args: { source: "第二段", targetPageId: "intro" } };
+  await call("preview_changes", edit);
+  const updated = await call("apply_changes", edit);
+  assert.equal((await reader.call("read_project", next, "STALE_REVISION")).revision, updated.revision);
+  const download = { ...save, scope: "project", file: "updated.md" };
+  assert.equal((await reader.call("save_file", download, "STALE_REVISION")).revision, updated.revision);
+  await reader.call("save_file", { ...download, atRevision: updated.revision });
+  assert.match(await readFile(path.join(files, download.file), "utf8"), /第二段/);
+  await reader.call("save_file", { ...download, atRevision: updated.revision }, "EEXIST");
 });
 
 test("live service: revisions, native changes, binary media, recovery and revocation", { skip: !root }, async t => {
