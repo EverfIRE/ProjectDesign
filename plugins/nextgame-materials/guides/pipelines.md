@@ -2,17 +2,20 @@
 
 按材质域、光照需求、混合方式、额外渲染特性逐项排除。明确是否必须写深度、绘制暗部、扭曲真实背景或接收场景光。题材、面片或网格载体、参数多少都不单独构成拆分理由。满足表现时选项目成本等级最低的一条路径。
 
-## 已落地的 Surface Unlit
+## 已落地的 8 张 Surface 母材质
 
-位于 `/GameMaterials/SDCMaterials/Material/Effect/`。五张使用 SubstrateUnlitBSDF 接 FrontMaterial，统一做曝光适应补偿。下表为交接基线，静态开关按独立参数名计。
+位于 `/GameMaterials/SDCMaterials/Material/Effect/`。5 张 Unlit 使用 SubstrateUnlitBSDF 接 FrontMaterial。3 张 Default Lit 使用 Substrate Slab，只有自发光支路做曝光补偿。下表为交接基线，静态开关按独立参数名计。
 
 | 视觉硬需求 | 母材质 | 成本级 | 静态参数数 | 关键限制 |
 |---|---|---|---|---|
 | 完整实体，写深度 | Unlit_Opaque | 1 | 4 | 不提供透明裁切 |
 | 二值边缘或硬溶解，写深度 | Unlit_Masked | 1 | 4 | 最终覆盖率接硬裁切，不能表示柔和半透 |
 | 仅增亮背景 | Unlit_Additive | 1 | 5 | 无法压暗背景，仍要评估大面积叠画 |
-| 暗边遮挡、颜色混合或柔和半透明 | Unlit_Translucent | 2 | 6 | 注意排序与带宽，唯一支持样条加宽 |
+| 暗边遮挡、颜色混合或柔和半透明 | Unlit_Translucent | 2 | 6 | 注意排序与带宽，支持样条加宽 |
 | 实时扭曲背后画面 | Unlit_Refraction | 4 | 5 | 标准半透加折射，检查额外 Pass、低覆盖率和屏幕边缘 |
+| 受光硬裁切实体，写深度 | Lit_Masked | 3 | 5 | 阴影还取决于组件与光源，可开启法线贴图 |
+| 受光烟尘、薄雾面片 | Lit_Translucent_Volumetric | 3 | 6 | Volumetric NonDirectional，仍为 Surface 域，F0 为零、粗糙度为 1，无贴图法线 |
+| 近景高光、半透明薄片 | Lit_Translucent_Forward | 4 | 7 | Surface ForwardShading，逐像素受光，控制叠画和覆盖面积，无屏幕折射或 6-Way |
 
 先区分本图 UV 扰动与背景扭曲。前者可继续用现有混合方式，后者才需要折射。WPO 是上述母材质的可选功能，开启按至少 3 级评估，折射仍为 4 级。M01–M06 只用于查旧记录，M05 已合入 Unlit_Translucent。不要创建带历史前缀的副本。
 
@@ -25,15 +28,16 @@
 | UseSubUVFrameBlend | 全部 | 保留单帧选帧，取当前帧输出 |
 | UseWPO | 全部 | 默认关闭，WorldPositionOffset 为常量零，裁剪形变链 |
 | UseSoftParticleDepthFade | Additive、Translucent、Refraction | 裁剪场景深度淡化，近相机淡化独立 |
-| UseSplineWPO | 仅 Translucent，嵌在 UseWPO 内 | WPO 开启时走贴图位移，距离缩放独立相加 |
+| UseSplineWPO | 名称含 Translucent 的三张，嵌在 UseWPO 内 | WPO 开启时走贴图位移，距离缩放独立相加 |
+| UseNormalMap | Lit_Masked、Lit_Translucent_Forward | 裁剪切线空间法线贴图，单帧省一次、双帧省两次采样 |
 
 少量算术用动态权重。只有确实裁剪采样或昂贵算法才考虑新增静态开关。检查同名参数是否共享语义、默认值、组和排序，查看关闭路径有无其他消费者仍在采样。嵌套开关的无效组合、逻辑路径数、实际编译数分别记录，不能用开关节点数推断编译量。
 
 ## 派生与扩展
 
-- 实例只改当前硬管线内的预设。禁止通过实例属性覆写混合、着色模型或折射来跨管线。更换父级时记录原父链、每级继承值与本地覆写，保留业务实例路径，按[迁移流程](maintenance.md)核对。
+- Two Sided 和 Usage 按实例需要覆写，计入静态变体和顶点工厂预算，无需为每种排列复制母图。通用半透明默认 After DOF。Lighting Mode 与 Translucency Pass 由母材质固定，确有特殊时序或受光需求时单独评估。禁止通过实例属性覆写混合、着色模型或折射来跨管线。更换父级时记录原父链、每级继承值与本地覆写，保留业务实例路径，按[迁移流程](maintenance.md)核对。
 - 整理母图时按数据流从左到右放动态参数、UV 与扰动、颜色与遮罩、溶解与菲涅尔、淡化与曝光、WPO 或折射、Substrate 输出。用 Named Reroute 和 Comment 标记共享信号与阶段。
-- 规划中有三条 Surface Lit 路径，分别为受光硬裁切实体（3 级）、简易非方向体积受光半透烟尘（3 级）、高阶方向受光烟火（4 级）。Deferred Decal 分自发光投射（2 级）与写入 DBuffer 的物理贴花（3 级）。镜头 Post Process 为 4 级。Volume 仅预留。先查分支落地状态，不能拿规划编号当资产路径。
+- 以下为规划项。Deferred Decal 分自发光投射（2 级）与写入 DBuffer 的物理贴花（3 级）。镜头 Post Process 为 4 级。Volume 仅预留。先查分支落地状态，不能拿规划编号当资产路径。
 - 设计新管线时给出已有管线无法满足的约束、域与输出模型、复用模块、默认关闭的高成本路径、降级损失和迁移范围。不要把 Unlit 的 BSDF、曝光、软粒子或 WPO 无条件移植到其他域。
 
 例如带暗边、可起伏、背景不扭曲的护盾选 Unlit_Translucent。网格确实要动才开 UseWPO；只想在表面看到波纹时先看 UV。需要看见背景随热浪扭曲再升级到 Unlit_Refraction；若同时要求现成样条路径，指出当前没有两者兼备的母材质。

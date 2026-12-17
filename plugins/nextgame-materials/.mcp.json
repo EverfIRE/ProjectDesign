@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "nextgame_materials": {
+      "command": "python",
+      "args": ["-I", "-S", "-B", "-X", "utf8", "server.py"],
+      "cwd": "."
+    }
+  }
+}

@@ -37,3 +37,6 @@ Material/Effect/Unlit_Masked	二值裁切与硬边溶解
 Material/Effect/Unlit_Additive	纯叠加发光
 Material/Effect/Unlit_Translucent	标准半透明、暗部遮挡、可选样条形变
 Material/Effect/Unlit_Refraction	扭曲背景画面的屏幕折射
+Material/Effect/Lit_Masked	受光硬裁切实体，写深度，可选法线贴图
+Material/Effect/Lit_Translucent_Volumetric	无方向体积受光的半透明烟尘面片
+Material/Effect/Lit_Translucent_Forward	逐像素前向受光半透明表面，可选法线与高光

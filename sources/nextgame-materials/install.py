@@ -9,8 +9,10 @@ import sys
 import tempfile
 import zipfile
 
+from build import RUNTIME_FILES
+
 BASE = Path(__file__).resolve().parent
-PLUGIN = BASE / "plugins" / "nextgame-materials"
+PLUGIN = BASE / "src"
 PY = sys.executable
 HOME = Path(os.environ.get("NEXTGAME_MATERIALS_HOME", Path.home() / ".nextgame-materials"))
 RUNTIME = HOME / "runtime" / f"{sys.version_info.major}.{sys.version_info.minor}"
@@ -23,16 +25,13 @@ def run(*args):
 def package_gamebuddy():
     """Install an immutable local server and package its GameBuddy command."""
     manifest = json.loads((BASE / "gamebuddy/manifest.json").read_text(encoding="utf-8"))
-    version = json.loads((PLUGIN / "plugin.json").read_text(encoding="utf-8"))["version"]
+    version = json.loads((BASE / ".codex-plugin/plugin.json").read_text(encoding="utf-8"))["version"]
     if manifest["version"] != version:
         raise ValueError("Update both GameBuddy and Codex manifest versions before packaging")
 
     # A command runtime starts in the host's private data directory. Pin the
     # server outside the checkout so pulling changes cannot alter a live plugin.
-    files = ["server.py", "library.py", "ue_export.py", "guides/catalog.tsv",
-             "guides/workflow.md", "guides/functions.md", "guides/pipelines.md",
-             "guides/contracts.md", "guides/maintenance.md"]
-    data = {name: (PLUGIN / name).read_bytes().replace(b"\r\n", b"\n") for name in files}
+    data = {name: (PLUGIN / name).read_bytes().replace(b"\r\n", b"\n") for name in RUNTIME_FILES}
     digest = hashlib.sha256()
     for name, content in data.items():
         digest.update(name.encode() + b"\0" + hashlib.sha256(content).digest())
@@ -68,7 +67,7 @@ def main():
     target = parser.add_mutually_exclusive_group()
     target.add_argument("--codex", help="Path to Codex executable with plugin support")
     target.add_argument("--gamebuddy", action="store_true", help="Build a local GameBuddy plugin ZIP")
-    parser.add_argument("--disk-only", action="store_true", help="Skip editor export on first sync")
+    parser.add_argument("--disk-only", action="store_true", help="Inventory only (now the default)")
     args = parser.parse_args()
     if sys.version_info < (3, 11):
         parser.error("Use Python 3.11 or newer")
@@ -79,23 +78,24 @@ def main():
     check = ("import site,sys; site.addsitedir(sys.argv[1]); from mcp.server.fastmcp import FastMCP; "
              "from importlib.metadata import version; print('mcp=='+version('mcp'))")
     probe = [PY, "-I", "-B", "-S", "-c", check, str(RUNTIME)]
-    required = (PLUGIN / "requirements.txt").read_text(encoding="utf-8").strip()
+    required = (BASE / "requirements.txt").read_text(encoding="utf-8").strip()
     found = subprocess.run(probe, capture_output=True, text=True)
     if found.returncode or found.stdout.strip() != required:
         run(PY, "-m", "pip", "install", "--upgrade", "--only-binary=:all:", "--target", str(RUNTIME),
-            "-r", str(PLUGIN / "requirements.txt"))
+            "-r", str(BASE / "requirements.txt"))
         run(*probe)
     run(PY, "-B", str(PLUGIN / "library.py"), "--bind", str(args.project.resolve()),
-        "--project", args.alias, *(["--disk-only"] if args.disk_only else []))
+        "--project", args.alias, "--disk-only")
     if args.gamebuddy:
         package_gamebuddy()
         return
     if args.codex:
-        run(args.codex, "plugin", "marketplace", "add", str(BASE), "--json")
-        run(args.codex, "plugin", "add", "nextgame-materials@nextgame-ta", "--json")
+        run(args.codex, "plugin", "marketplace", "add", str(BASE.parents[1]), "--json")
+        run(args.codex, "plugin", "add", "nextgame-materials@aitoolset", "--json")
     print("Generic stdio MCP configuration:")
     print(json.dumps({"mcpServers": {"nextgame_materials": {
-        "command": PY, "args": ["-I", "-S", "-B", str(PLUGIN / "server.py")]
+        "command": PY, "args": ["-I", "-S", "-B", "-X", "utf8", str(PLUGIN / "server.py")],
+        "env": {"NEXTGAME_MATERIALS_HOME": str(HOME)}
     }}}, indent=2, ensure_ascii=False))
 
 

@@ -24,8 +24,18 @@ with (HERE / "guides/catalog.tsv").open(encoding="utf-8-sig") as f:
     PURPOSE = {PREFIX + row["path"]: row["purpose"] for row in csv.DictReader(f, delimiter="\t")}
 
 
-def projects():
+def saved_projects():
     return json.loads(CONFIG.read_text(encoding="utf-8")) if CONFIG.is_file() else {}
+
+
+def projects():
+    roots = saved_projects()
+    default = os.environ.get("NEXTGAME_MATERIALS_PROJECT")
+    if default and "default" not in roots:
+        if not Path(default).is_absolute():
+            raise ValueError("NEXTGAME_MATERIALS_PROJECT must be an absolute path")
+        roots["default"] = default
+    return roots
 
 
 def check_root(root):
@@ -40,7 +50,7 @@ def bind(name, directory):
     check_root(root)
     if not name.strip():
         raise ValueError("Invalid project name")
-    saved = projects()
+    saved = saved_projects()
     saved[name] = str(root)
     HOME.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=HOME, delete=False, mode="w", encoding="utf-8") as f:
@@ -82,25 +92,82 @@ def scan(root):
     return files
 
 
+class ExportInterrupted(RuntimeError):
+    def __init__(self, message, package=None):
+        super().__init__(message)
+        self.package = package
+
+
+def normalize_graph(raw, item):
+    """Decode only in the external interpreter. Reject broken edges before indexing."""
+    graph = json.loads(raw)
+    key = {"Material": "material", "MaterialFunction": "function"}[item["class"]]
+    if not isinstance(graph.get("expressions"), list) or not isinstance(graph.get(key), dict) or not graph[key]:
+        raise ValueError("Incomplete graph export")
+    graph[key].update(item.pop("properties", {}))
+    nodes = graph["expressions"]
+    ids = {node["id"]: i for i, node in enumerate(nodes)}
+    if len(ids) != len(nodes):
+        raise ValueError("Duplicate expression ID")
+    for node in nodes:
+        node["id"] = ids[node["id"]]
+        node.pop("class_full", None)
+    for edge in graph.get("connections", []):
+        for k in ("source_id", "target_id"):
+            edge[k] = ids[edge[k]]
+    for edge in graph.get("output_connections", []):
+        edge["expression_id"] = ids[edge["expression_id"]]
+    return graph
+
+
 def export(root, paths):
     cli = root / "Tools/nxue/nxue.py"
     if not cli.is_file():
-        raise ValueError("NxUE bridge unavailable in this checkout")
+        raise ExportInterrupted("NxUE bridge unavailable in this checkout")
     with tempfile.TemporaryDirectory(prefix="ngm-") as tmp:
         result = Path(tmp) / "result.json"
         args_file = Path(tmp) / "args.json"
-        args_file.write_text(json.dumps({"packages": sorted(paths), "project": str(root),
+        args_file.write_text(json.dumps({"packages": paths, "project": str(root),
                                          "result": str(result)}), encoding="utf-8")
-        proc = subprocess.run([sys.executable, "-B", str(cli), "--timeout", "65", "exec-python",
-                               "--file", str(HERE / "ue_export.py"), "--allow-outside-project",
-                               "--args-file", str(args_file)], cwd=root, stdin=subprocess.DEVNULL, capture_output=True,
-                              encoding="utf-8", errors="replace", timeout=75,
-                              env={**os.environ, "PYTHONUTF8": "1"})
-        if proc.returncode or not result.is_file():
-            msg = "Editor is running another checkout" if "another checkout" in proc.stderr else (
-                "Editor export unavailable. Check NxUE status, UE Python and VibeUE.")
-            raise ValueError(msg)
-        return json.loads(result.read_text(encoding="utf-8"))
+        try:
+            proc = subprocess.run([sys.executable, "-B", str(cli), "--timeout", "65", "exec-python",
+                                   "--file", str(HERE / "ue_export.py"), "--allow-outside-project",
+                                   "--args-file", str(args_file)], cwd=root, stdin=subprocess.DEVNULL,
+                                  capture_output=True, encoding="utf-8", errors="replace", timeout=75,
+                                  env={**os.environ, "PYTHONUTF8": "1"})
+        except (OSError, subprocess.SubprocessError):
+            proc = None
+        if not proc or proc.returncode or not result.is_file():
+            marker = result.with_name("current")
+            current = marker.read_text(encoding="utf-8") if marker.is_file() else None
+            if current in paths:
+                raise ExportInterrupted("Editor export interrupted at " + current, current)
+            if proc and "another checkout" in proc.stderr:
+                raise ExportInterrupted("Editor is running another checkout")
+            raise ExportInterrupted("Editor unavailable. Check NxUE, UE Python and VibeUE.")
+        batch = json.loads(result.read_text(encoding="utf-8"))
+        assets, errors = batch["assets"], batch["errors"]
+        if set(assets) | set(errors) != set(paths) or set(assets) & set(errors):
+            raise ExportInterrupted("Mismatched editor response")
+        for i, path in enumerate(paths):
+            if path in assets:
+                try:
+                    raw = result.with_name(f"{i}.graph").read_text(encoding="utf-8")
+                    assets[path]["graph"] = normalize_graph(raw, assets[path])
+                except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError) as exc:
+                    errors[path] = f"Invalid graph: {exc}"[:300]
+                    del assets[path]
+        return batch
+
+
+def chunks(paths):
+    # A material may block on shader compilation. Isolate it and limit the
+    # cheaper function batches so editor work is released between requests.
+    funcs = sorted(p for p in paths if p.startswith(PREFIX + "MaterialFunction/"))
+    for i in range(0, len(funcs), 6):
+        yield funcs[i:i + 6]
+    for path in sorted(set(paths) - set(funcs)):
+        yield [path]
 
 
 def summary(path, data, stamp):
@@ -153,7 +220,9 @@ def related(changed, records, incoming=True):
     return seen - set(changed)
 
 
-def sync(project="default", full=False, disk_only=False):
+def sync(project="default", full=False, disk_only=False, retry_failed=False):
+    if disk_only and (full or retry_failed):
+        raise ValueError("Disk inventory cannot refresh or retry editor exports")
     roots = projects()
     if project not in roots:
         raise ValueError(f"Unknown project alias. Bind locally first. Available: {list(roots)}")
@@ -176,45 +245,80 @@ def sync(project="default", full=False, disk_only=False):
         removed = previous.keys() - files.keys()
         modified = {p for p in files.keys() & previous.keys() if files[p] != previous[p]}
         records = old.get("records", {})
+        initial_paths = set(records)
         affected = related(modified | removed | created, records) & files.keys()
         pending = (created | modified | affected | (files.keys() - records.keys()))
         if old.get("format") != FORMAT:
             pending = set(files)
         # A failed manual refresh must not erase valid unchanged saved snapshots.
-        unchanged = {p: rec for p, rec in records.items() if p in files and p not in pending} if full else {}
+        unchanged = (records.keys() & files.keys()) - pending if full else set()
         if full:
             pending = set(files)
         stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
-        for p in (removed | pending) - unchanged.keys():
+        for p in (removed | pending) - unchanged:
             records.pop(p, None)
             db.execute("DELETE FROM graphs WHERE path=?", (p,))
         errors, problem, updated = {}, None, []
+        paused = {p: h for p, h in old.get("paused", {}).items() if files.get(p) == h}
+        if retry_failed and not disk_only:
+            pending.update(paused)
+        for p in paused if not retry_failed else ():
+            errors[p] = "Export paused after interruption. Check editor, then use retry_failed=true."
+        # Catalog changes should reach existing snapshots without opening UE.
+        for p, record in records.items():
+            if record.get("purpose_source") != "editor":
+                record["purpose"] = PURPOSE.get(p, "")
+                record["purpose_source"] = "reference" if record["purpose"] else "unknown"
+        dirty = set()
         if pending and not disk_only:
-            try:
-                batch = export(root, pending)
-                if files != scan(root) or ref != branch(root):
-                    raise RuntimeError("Checkout changed during export. Retry synchronization.")
-                errors = batch["errors"]
-                dirty = set(batch["dirty"])
-                for p, item in batch["assets"].items():
-                    if p not in pending:
-                        raise RuntimeError("Unexpected package in export")
-                    item["engine"] = batch["engine"]
-                    item["quality"] = batch["quality"]
-                    info, graph = summary(p, item, stamp)
-                    db.execute("INSERT OR REPLACE INTO graphs VALUES(?,?)",
-                               (p, json.dumps(graph, ensure_ascii=False)))
-                    records[p] = info
-                    updated.append(p)
-                blocked = dirty | set(errors)
-                for p in (blocked | related(blocked, records)) & files.keys():
-                    records.pop(p, None)
-                    db.execute("DELETE FROM graphs WHERE path=?", (p,))
-                    errors.setdefault(p, "Unsaved or unavailable dependency")
-            except (OSError, subprocess.SubprocessError, ValueError) as exc:
-                problem = str(exc)[:320]
-                if full and unchanged:
-                    problem += " Full refresh failed. Unchanged records are previous snapshots."
+            context = None
+            for group in chunks(pending if retry_failed else pending - paused.keys()):
+                try:
+                    batch = export(root, group)
+                    env = batch["engine"], batch["quality"]
+                    if context and context != env:
+                        raise RuntimeError("Engine or quality changed during export. Retry synchronization.")
+                    context = env
+                    dirty.update(batch["dirty"])
+                    errors.update(batch["errors"])
+                    for p, item in batch["assets"].items():
+                        item["engine"], item["quality"] = env
+                        try:
+                            info, graph = summary(p, item, stamp)
+                        except (KeyError, TypeError, ValueError, AttributeError) as exc:
+                            errors[p] = f"Invalid metadata: {exc}"[:300]
+                            continue
+                        db.execute("INSERT OR REPLACE INTO graphs VALUES(?,?)",
+                                   (p, json.dumps(graph, ensure_ascii=False)))
+                        paused.pop(p, None)
+                        records[p] = info
+                        updated.append(p)
+                except ExportInterrupted as exc:
+                    problem = str(exc)
+                    if exc.package:
+                        paused[exc.package] = files[exc.package]
+                        errors[exc.package] = "Interrupted. Check editor before retry_failed=true."
+                    break
+                except (OSError, ValueError, KeyError, TypeError) as exc:
+                    problem = f"Export stopped: {exc}"[:320]
+                    break
+            if files != scan(root):
+                raise RuntimeError("Checkout changed during export. Retry synchronization.")
+            # A newly exported caller may reference an earlier failed batch.
+            blocked = dirty | (files.keys() - records.keys())
+            invalid = (dirty | related(blocked, records)) & files.keys()
+            # An older caller can have been refreshed against a failed dependency.
+            invalid.update(related(set(errors), records) & set(updated))
+            for p in invalid:
+                records.pop(p, None)
+                db.execute("DELETE FROM graphs WHERE path=?", (p,))
+                errors.setdefault(p, "Unsaved or unavailable dependency")
+            if full and (problem or errors) and unchanged:
+                problem = (problem or "Incomplete refresh.") + " Some unchanged records are previous snapshots."
+        if paused:
+            problem = (problem or "") + " Interrupted assets paused. Inspect paused before retry_failed=true."
+        if disk_only and files.keys() - records.keys():
+            problem = (problem or "") + " Saved packages pending. Use materials_sync to read from the editor."
         change = {"added": sorted(created), "modified": sorted(modified),
                   "removed": sorted(removed), "affected": sorted(affected)}
         if created or modified or removed or (full and not problem) or updated:
@@ -223,13 +327,14 @@ def sync(project="default", full=False, disk_only=False):
             db.execute("DELETE FROM history WHERE id <= (SELECT max(id)-100 FROM history)")
         if ref != branch(root):
             raise RuntimeError("Branch changed during sync")
-        if pending or removed:
-            state = {"format": FORMAT, "files": files, "records": records}
+        if (updated or created or modified or removed or records.keys() != initial_paths
+                or old.get("catalog") != PURPOSE or old.get("paused") != paused or old.get("format") != FORMAT):
+            state = {"format": FORMAT, "files": files, "records": records, "paused": paused, "catalog": PURPOSE}
             db.execute("INSERT OR REPLACE INTO state VALUES(1,?)", (json.dumps(state, ensure_ascii=False),))
         db.commit()
         report = {"project": project, "root": str(root), "branch": ref, "cache": str(db_path),
                   "packages": len(files), "indexed": len(records), "read_back": len(set(updated) & records.keys()),
-                  "pending": sorted(files.keys() - records.keys()), "errors": errors, "warning": problem,
+                  "pending": sorted(files.keys() - records.keys()), "paused": sorted(paused), "errors": errors, "warning": problem,
                   "scope": "Saved MaterialFunction/ and Material/ packages. UE facts are last read-back snapshots.",
                   **change}
         return report, files, records
@@ -243,9 +348,10 @@ if __name__ == "__main__":
     parser.add_argument("--project", default="default")
     parser.add_argument("--full", action="store_true")
     parser.add_argument("--disk-only", action="store_true")
+    parser.add_argument("--retry-failed", action="store_true")
     args = parser.parse_args()
-    if args.full and args.disk_only:
-        parser.error("--full and --disk-only are mutually exclusive")
+    if args.disk_only and (args.full or args.retry_failed):
+        parser.error("--disk-only cannot be combined with --full or --retry-failed")
     if args.bind:
         bind(args.project, args.bind)
-    print(json.dumps(sync(args.project, args.full, args.disk_only)[0], ensure_ascii=False, indent=2))
+    print(json.dumps(sync(args.project, args.full, args.disk_only, args.retry_failed)[0], ensure_ascii=False, indent=2))
