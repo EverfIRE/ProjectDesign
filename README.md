@@ -9,7 +9,9 @@ AiToolSet 是面向团队的 GitLab 插件市场，可在支持 Git 市场的 Ch
 
 ## 安装
 
-使用已配置公司 GitLab 凭据的终端执行：
+连接公司内网并确认有仓库读取权限。在桌面端打开 **插件 → 添加 → 添加插件市场**，填写 `https://gitlab-cd.seasungame.com/qiupeng/aitoolset.git`。如需指定分支，选择 `main`。添加一次后即可在 **AiToolSet** 中按需安装插件。
+
+也可以在已配置公司 GitLab 凭据的终端执行以下命令。
 
 ```powershell
 codex plugin marketplace add https://gitlab-cd.seasungame.com/qiupeng/aitoolset.git --ref main
