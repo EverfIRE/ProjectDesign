@@ -1,0 +1,6 @@
+interface:
+  display_name: "编辑络简服务器工程"
+  short_description: "按当前授权读取、预演、保存并核对络简服务器工程的内容与附件"
+  default_prompt: "$edit-luojian-project 按我的要求修改络简工程并核对结果。"
+policy:
+  allow_implicit_invocation: true
