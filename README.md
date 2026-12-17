@@ -12,7 +12,7 @@ AiToolSet 是面向团队的 GitLab 插件市场，可在支持 Git 市场的 Ch
 使用已配置公司 GitLab 凭据的终端执行：
 
 ```powershell
-codex plugin marketplace add https://gitlab-cd.seasungame.com/tgame/aitoolset.git --ref main
+codex plugin marketplace add https://gitlab-cd.seasungame.com/qiupeng/aitoolset.git --ref main
 ```
 
 重新打开 ChatGPT 桌面端或 Codex，在插件目录（Plugins Directory）选择 **AiToolSet**，然后安装所需插件。也可以通过 Codex CLI 安装：
@@ -52,12 +52,12 @@ ProjectDesignKeeper 从 GitHub 上的 [EverfIRE/ProjectDesign](https://github.co
 
 开发者在 `sources/` 修改源码，构建后更新对应的 `plugins/` 发布目录。使用各插件的 `package.json` 中定义的命令验证构建和测试。
 
-如 GitLab 市场暂未完成初始化，有本仓库本地副本的用户也可先注册该副本：
+离线使用时，也可以注册本仓库的本地副本。请在终端中执行以下命令，并将路径替换为本机实际目录。
 
 ```powershell
 codex plugin marketplace add D:/Projects/AiToolSet
 ```
 
-替换为所在电脑上的仓库实际路径。
+同名市场只需注册一个来源。通过本地目录安装时，请保留该目录。
 
 市场文件布局依据 [OpenAI 插件打包文档](https://developers.openai.com/plugins/build/plugins)。
