@@ -12,7 +12,11 @@ import tempfile
 from datetime import datetime, timezone
 
 HERE = Path(__file__).resolve().parent
-HOME = Path.home() / ".nextgame-materials"
+# GameBuddy gives managed commands a private USERPROFILE. Its local installer
+# supplies the same explicit data directory that Codex and stdio use by default.
+HOME = Path(os.environ.get("NEXTGAME_MATERIALS_HOME", Path.home() / ".nextgame-materials"))
+if not HOME.is_absolute():
+    raise ValueError("NEXTGAME_MATERIALS_HOME must be an absolute path")
 CONFIG = HOME / "projects.json"
 PREFIX = "/GameMaterials/SDCMaterials/"
 FORMAT = 2

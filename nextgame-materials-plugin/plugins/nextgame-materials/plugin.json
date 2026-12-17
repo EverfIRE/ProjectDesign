@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "nextgame-materials",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "NextGame UE5 公共材质函数与母材质维护。查询变更、端口、参数、依赖、图结构、渲染成本和生产规范。",
   "extensions": {
     "com.openai": {
