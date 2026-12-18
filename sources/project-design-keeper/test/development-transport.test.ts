@@ -1,7 +1,7 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { once } from "node:events";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { request } from "node:https";
 import { tmpdir } from "node:os";
@@ -11,7 +11,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { developmentHook } from "../src/development/hooks.js";
 import { developmentStore } from "../src/development/state.js";
 import { createDevelopment, inputs } from "../src/development/service.js";
-import { withLuojian } from "../src/development/transport.js";
+import { installedEntry, withLuojian } from "../src/development/transport.js";
 import type { Step, Progress } from "../src/development/types.js";
 import { progressPlan, readContext, setupPlan } from "../src/development/plan.js";
 
@@ -191,6 +191,22 @@ mcpTest.each([
     f.close();
   }
 });
+it("finds the pinned AiToolSet sibling in a relocated versioned cache and rejects changed bytes", async () => {
+  vi.stubEnv("KEEPER_LUOJIAN_MCP", undefined);
+  const market = join(home, "custom cache", "aitoolset");
+  const here = join(market, "project-design-keeper", "1.3.0", "dist");
+  const root = join(market, "luojian-mcp", "1.0.4");
+  const server = join(root, "dist", "server.cjs");
+  await mkdir(here, { recursive: true });
+  await mkdir(join(root, "dist"), { recursive: true });
+  await mkdir(join(root, ".codex-plugin"), { recursive: true });
+  await copyFile(plugin, server);
+  await copyFile(resolve("../../plugins/luojian-mcp/.codex-plugin/plugin.json"), join(root, ".codex-plugin/plugin.json"));
+  await expect(installedEntry(here)).resolves.toBe(await realpath(server));
+  await writeFile(server, "changed");
+  await expect(installedEntry(here)).rejects.toThrow("可信");
+});
+
 it("does not accept a tool-supplied project path or fall back from an invalid explicit executable", async () => {
   await expect(withLuojian("../app", undefined, vi.fn())).rejects.toThrow("编号");
   vi.stubEnv("KEEPER_LUOJIAN_MCP", "dist/server.cjs");

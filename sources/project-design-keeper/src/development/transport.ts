@@ -27,16 +27,21 @@ const releases = new Map([
   ["1.0.4", "41a2e891bb9ed601905378c799f75c4a9504c5128fdb56d5640c3c3addb3e22d"],
   ["1.0.3", "3e5f340ac12dca80bfd9f0e664079941d1b52cbd4b1ea02260e1274ae5e151db"]
 ]);
-async function installedEntry(): Promise<string> {
+export async function installedEntry(here = dirname(fileURLToPath(import.meta.url))): Promise<string> {
   const selected = process.env.KEEPER_LUOJIAN_MCP;
-  const here = dirname(fileURLToPath(import.meta.url));
   const plugin = resolve(here, basename(here) === "dist" ? ".." : "../..");
-  const cache = join(homedir(), ".codex", "plugins", "cache", "project-design", "luojian-mcp");
+  const caches = [join(homedir(), ".codex", "plugins", "cache", "project-design", "luojian-mcp")];
+  // A desktop client may keep its versioned plugins outside ~/.codex.
+  // Resolve the AiToolSet sibling from Keeper's own location, never from the workspace.
+  const market = dirname(dirname(plugin));
+  if (basename(market) === "aitoolset" && basename(dirname(plugin)) === "project-design-keeper") {
+    caches.unshift(join(market, "luojian-mcp"));
+  }
   const candidates =
     selected !== undefined
       ? [selected]
       : [
-          ...Array.from(releases.keys(), (version) => join(cache, version, "dist", "server.cjs")),
+          ...caches.flatMap((cache) => Array.from(releases.keys(), (version) => join(cache, version, "dist", "server.cjs"))),
           resolve(plugin, "../luojian-mcp/dist/server.cjs"),
           resolve(plugin, "../../plugins/luojian-mcp/dist/server.cjs")
         ];

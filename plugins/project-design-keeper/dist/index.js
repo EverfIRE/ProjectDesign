@@ -32490,13 +32490,16 @@ var releases = /* @__PURE__ */ new Map([
   ["1.0.4", "41a2e891bb9ed601905378c799f75c4a9504c5128fdb56d5640c3c3addb3e22d"],
   ["1.0.3", "3e5f340ac12dca80bfd9f0e664079941d1b52cbd4b1ea02260e1274ae5e151db"]
 ]);
-async function installedEntry() {
+async function installedEntry(here = dirname6(fileURLToPath(import.meta.url))) {
   const selected2 = process.env.KEEPER_LUOJIAN_MCP;
-  const here = dirname6(fileURLToPath(import.meta.url));
   const plugin = resolve6(here, basename5(here) === "dist" ? ".." : "../..");
-  const cache = join8(homedir4(), ".codex", "plugins", "cache", "project-design", "luojian-mcp");
+  const caches = [join8(homedir4(), ".codex", "plugins", "cache", "project-design", "luojian-mcp")];
+  const market = dirname6(dirname6(plugin));
+  if (basename5(market) === "aitoolset" && basename5(dirname6(plugin)) === "project-design-keeper") {
+    caches.unshift(join8(market, "luojian-mcp"));
+  }
   const candidates = selected2 !== void 0 ? [selected2] : [
-    ...Array.from(releases.keys(), (version2) => join8(cache, version2, "dist", "server.cjs")),
+    ...caches.flatMap((cache) => Array.from(releases.keys(), (version2) => join8(cache, version2, "dist", "server.cjs"))),
     resolve6(plugin, "../luojian-mcp/dist/server.cjs"),
     resolve6(plugin, "../../plugins/luojian-mcp/dist/server.cjs")
   ];

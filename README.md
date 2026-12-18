@@ -4,8 +4,8 @@ AiToolSet 是面向团队的 GitLab 插件市场，可在支持 Git 市场的 Ch
 
 | 插件 | 版本 | 功能 |
 | --- | --- | --- |
-| ProjectDesignKeeper (`project-design-keeper`) | 1.1.1 | 维护项目设计知识库、工程约束及历史决策。 |
-| 络简 MCP (`luojian-mcp`) | 1.0.3 | 在当前用户权限内读取和编辑络简服务器项目。 |
+| ProjectDesignKeeper (`project-design-keeper`) | 1.3.0 | 维护项目设计知识库，可关联络简工程并同步研发记录。 |
+| 络简 MCP (`luojian-mcp`) | 1.0.4 | 在当前用户权限内读取和编辑络简工程，支持浏览器授权。 |
 | NextGame 材质助手 (`nextgame-materials`) | 1.2.0 | 查询材质规范、图和依赖，显式同步已保存的项目材质。 |
 
 ## 安装
@@ -34,15 +34,17 @@ codex plugin add nextgame-materials@aitoolset
 codex plugin marketplace upgrade aitoolset
 ```
 
-ProjectDesignKeeper 与络简 MCP 通过本机 Node.js 运行，建议使用 Node.js 24。络简 MCP 需要个人服务器配置，见 [络简 MCP 配置文档](plugins/luojian-mcp/README.md#只配置服务器地址)。服务器地址、密码和会话等凭据应保存在个人本机配置中。
+Keeper 独立运行需要 Node.js 20 或更高版本。使用络简 MCP 或 Keeper 研发记录联动需要 Node.js 22.13 或更高版本，建议使用 Node.js 24。请从 AiToolSet 同时更新两个插件，在新任务中核对 Keeper 的三个 Hooks。按[络简配置说明](plugins/luojian-mcp/README.md#只配置服务器地址)设置本机服务器，受保护工程由本人完成[浏览器授权](docs/releases/luojian-mcp-1.0.4.md)。请勿提交个人凭据。
+
+**已开启 Easy 的用户请注意**，以编辑身份成功加入络简工程后，Keeper 可自动绑定当前未绑定的目录，并同步本人已明确的决定、验收和更正。已有绑定优先。敏感内容和他人记录仍需复核。普通模式首次绑定需要本人确认。详见 [Keeper 1.3.0 使用指南](docs/releases/project-design-keeper-1.3.0.md)。
 
 NextGame 材质助手需要 Python 3.11+、独立运行目录中的 `mcp==1.30.0` 和本机可信工程绑定。已有绑定可复用，首次使用见[运行环境与绑定](plugins/nextgame-materials/README.md)。查询可离线使用，显式读图需要同工程 UE、NxUEAgent、UE Python 和 VibeUE。
 
 ## 来源及维护
 
-ProjectDesignKeeper 从 GitHub 上的 [EverfIRE/ProjectDesign](https://github.com/EverfIRE/ProjectDesign) 迁移到本 GitLab 仓库，原作者和发布版本为 EverfIRE / 1.1.1。原始发布提交为 [2117c4c](https://github.com/EverfIRE/ProjectDesign/commit/2117c4cbc4f94cb8e6c93721c4ea8a616bbf3f02)。
+ProjectDesignKeeper 和络简 MCP 由 EverfIRE 在 GitHub 的 [ProjectDesign](https://github.com/EverfIRE/ProjectDesign) 发布。首次迁入 GitLab 的版本为 Keeper [1.1.1](https://github.com/EverfIRE/ProjectDesign/commit/2117c4cbc4f94cb8e6c93721c4ea8a616bbf3f02) 和络简 MCP [1.0.3](https://github.com/EverfIRE/ProjectDesign/commit/10e9f40df45df088712f3ad1d914f13316fc8d95)。
 
-络简 MCP 1.0.3 的发布来源为同一 GitHub 项目的 [10e9f40](https://github.com/EverfIRE/ProjectDesign/commit/10e9f40df45df088712f3ad1d914f13316fc8d95)。
+本次同步使用 Keeper [1.3.0](https://github.com/EverfIRE/ProjectDesign/commit/4364894688b464a61a5d4aa827216f1ac514a597) 和络简 MCP [1.0.4](https://github.com/EverfIRE/ProjectDesign/commit/6dbcd0b34eef3c465b68d238919591e4400a354f)。GitLab 版额外适配了 AiToolSet 的安装路径和安装说明。未手动指定络简程序时，Keeper 优先查找同一市场中通过版本和文件哈希校验的络简 MCP。
 
 本仓库承担 GitLab 内的独立开发维护与分发。首次迁移包含两个插件的完整开发源码和上游已发布的安装文件，保留原始作者和来源元数据。后续来自 GitLab 的独立开发应在提交记录和版本变更中注明。
 

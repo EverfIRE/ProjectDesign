@@ -20,7 +20,7 @@
 - `<id>` 使用小写英文字母、数字和连字符。插件清单的 `name`、源码目录名、发布目录名和市场条目名必须一致，例如 `project-design-keeper`。界面名称单独使用 `interface.displayName`，例如 `ProjectDesignKeeper`。版本写入清单，目录名和显示名不得追加版本、时间戳或提交哈希。
 - 新插件不得在仓库根目录另建 `<id>-plugin/`、独立市场或嵌套一套仓库目录。其他宿主的适配器和打包脚本放入对应的 `sources/<id>/`。
 - 发布目录必须能独立运行。插件清单引用的本地资源和 MCP 启动文件必须随包提供，不得依赖仓库内的 `sources/` 或开发机路径。禁止提交个人配置、凭据、缓存、`node_modules/` 和个人安装包。
-- 现有 `nextgame-materials-plugin/` 使用独立入口 `nextgame-ta`，尚未登记到 AiToolSet。不得照搬该布局。迁入根市场时使用 `sources/nextgame-materials/` 和 `plugins/nextgame-materials/`，保留 GameBuddy、Codex 和 stdio 入口的兼容性。
+- NextGame 材质助手已迁入根市场。维护 `sources/nextgame-materials/` 和 `plugins/nextgame-materials/` 时，保留 GameBuddy、Codex 和 stdio 入口的兼容性。同步 GitHub 插件时必须保留 GitLab 独立开发的插件及其市场条目。
 
 ## 变更与发布验收
 

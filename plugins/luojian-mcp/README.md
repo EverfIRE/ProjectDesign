@@ -4,22 +4,24 @@
 
 ## 安装
 
-已添加 ProjectDesign 市场时，更新一次目录。
+连接公司内网，用有权限的 GitLab 账号打开桌面端「插件 → 添加 → 添加插件市场」，填写 `https://gitlab-cd.seasungame.com/qiupeng/aitoolset.git`，分支选择 `main`。从 **AiToolSet** 安装 **络简 MCP**。
+
+也可以使用 CLI。已添加 AiToolSet 市场时，更新一次目录。
 
 ```powershell
-codex plugin marketplace upgrade project-design
+codex plugin marketplace upgrade aitoolset
 ```
 
 首次使用该市场时运行以下命令。
 
 ```powershell
-codex plugin marketplace add EverfIRE/ProjectDesign --ref main
+codex plugin marketplace add https://gitlab-cd.seasungame.com/qiupeng/aitoolset.git --ref main
 ```
 
-重启 Codex，在插件目录选择 **ProjectDesign** 并安装 **络简 MCP**。也可以用 CLI 安装。
+从 AiToolSet 安装插件。
 
 ```powershell
-codex plugin add luojian-mcp@project-design
+codex plugin add luojian-mcp@aitoolset
 ```
 
 完成下面的配置后，新建任务并使用 `@luojian-mcp` 或 `$edit-luojian-project`。可先请 AI “列出我有权限的服务器工程首页内容和当前修订，先不修改”。
@@ -31,7 +33,7 @@ codex plugin add luojian-mcp@project-design
   "mcpServers": {
     "luojian": {
       "command": "node",
-      "args": ["D:/UeProject/ProjectDesign/plugins/luojian-mcp/dist/server.cjs"]
+      "args": ["D:/Projects/AiToolSet/plugins/luojian-mcp/dist/server.cjs"]
     }
   }
 }
