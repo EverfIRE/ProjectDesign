@@ -1,4 +1,8 @@
 import { randomBytes } from "node:crypto";
+import type { BigIntStats } from "node:fs";
+import { lstat } from "node:fs/promises";
+import { basename } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 
 export const PUBLICATION_CLAIM_LEASE_MS = 30_000;
 
@@ -29,6 +33,26 @@ const exactOwnerKeys = [
 const canonicalUuidV4 = "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
 const initializationNamePattern = new RegExp(`^\\.claim-${canonicalUuidV4}\\.tmp$`, "u");
 const publicationNamePattern = new RegExp(`^\\.${canonicalUuidV4}\\.tmp$`, "u");
+
+// A Windows reader can briefly get EPERM while a peer removes the other
+// hard link. Only retry metadata reads of our two temporary names. The caller
+// must still verify the observed identity, link count and publication claim.
+export async function lstatPublicationEntry(
+  path: string,
+  platform: NodeJS.Platform = process.platform,
+  inspect: (name: string, options: { bigint: true }) => Promise<BigIntStats> = lstat
+): Promise<BigIntStats> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await inspect(path, { bigint: true });
+    } catch (error) {
+      if (platform !== "win32" || (error as NodeJS.ErrnoException).code !== "EPERM" || attempt >= 3) throw error;
+      const name = basename(path);
+      if (!initializationNamePattern.test(name) && !publicationNamePattern.test(name)) throw error;
+      await delay(5 * 2 ** attempt);
+    }
+  }
+}
 
 function invalidOwner(): never {
   throw new Error("Publication claim owner metadata is invalid");

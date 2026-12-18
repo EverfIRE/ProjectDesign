@@ -9,7 +9,7 @@ import { settingsHtml } from "./ui.js";
 export interface SettingsPanel { url: string; expiresAt: string; close(): Promise<void> }
 export interface SettingsPanelOptions { launch?: (privateBrowserUrl: string) => Promise<void> }
 const execute = promisify(execFile);
-async function launchBrowser(url: string): Promise<void> {
+export async function launchBrowser(url: string): Promise<void> {
   const options = { windowsHide: true, timeout: 15_000 };
   try {
     if (process.platform === "win32") await execute("rundll32.exe", ["url.dll,FileProtocolHandler", url], options);

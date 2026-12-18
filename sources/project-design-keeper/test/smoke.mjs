@@ -18,7 +18,7 @@ const cacheRoot = join(temporaryRoot, "plugin cache");
 try {
   await mkdir(relocatedRoot, { recursive: true });
   const tracked = await execFile("git", [
-    "-C", sourceRoot, "ls-files", "-z", "--", ".codex-plugin", ".mcp.json", "dist", "skills"
+    "-C", sourceRoot, "ls-files", "-z", "--", ".codex-plugin", ".mcp.json", "dist", "skills", "hooks"
   ], { encoding: "buffer" });
   const payload = Buffer.from(tracked.stdout).toString("utf8").split("\0").filter(Boolean);
   assert.ok(payload.includes("dist/index.js"), "publishable bundle must be tracked by Git");
@@ -58,6 +58,12 @@ try {
       "analyze_redundancy",
       "apply_update",
       "detect_drift",
+      "development_bind",
+      "development_context",
+      "development_record",
+      "development_report",
+      "development_retry",
+      "development_review",
   "get_settings",
   "open_settings",
       "preview_update",

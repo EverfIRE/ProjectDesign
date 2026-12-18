@@ -7,7 +7,7 @@ export async function connect(t, env) {
   const client = new Client({ name: "luojian-test", version: "1" });
   const transport = new StdioClientTransport({
     command: process.execPath, args: ["dist/server.cjs"],
-    cwd: path.resolve(import.meta.dirname, "../../../plugins/luojian-mcp"), env
+    cwd: path.resolve(import.meta.dirname, "../../../plugins/luojian-mcp"), env: { ...env, LUOJIAN_MCP_BROWSER: "manual" }
   });
   t.after(() => client.close());
   await client.connect(transport);

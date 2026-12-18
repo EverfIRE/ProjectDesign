@@ -1649,13 +1649,13 @@ function sameProjectVersionAcrossRename(left: ProjectPathIdentity, right: Projec
 function sameDirectoryAcrossOwnedMutation(
   left: ProjectPathIdentity,
   right: ProjectPathIdentity,
-  expectedChildDirectoryLinkDelta = 0n
+  expectedLinkDelta = 0n
 ): boolean {
   return left.kind === "directory" && right.kind === "directory" &&
     left.dev === right.dev && left.ino === right.ino &&
     left.parentDev === right.parentDev && left.parentIno === right.parentIno &&
     left.uid === right.uid && left.gid === right.gid && left.mode === right.mode &&
-    right.nlink === left.nlink + expectedChildDirectoryLinkDelta &&
+    right.nlink === left.nlink + expectedLinkDelta &&
     left.reparsePoint === right.reparsePoint &&
     sameFilesystemPath(left.path, right.path) &&
     sameFilesystemPath(left.canonicalPath, right.canonicalPath) &&
@@ -1902,10 +1902,17 @@ async function atomicApply(
   };
   const refreshParentAfterOwnedMutation = async (
     previous: ProjectPathIdentity,
-    relativeLabel: string
+    relativeLabel: string,
+    fileDelta: -1n | 0n | 1n = 0n
   ): Promise<ProjectPathIdentity> => {
     const current = await captureProjectPathIdentity(changeset.root, previous.path, "directory", relativeLabel);
-    if (!sameDirectoryAcrossOwnedMutation(previous, current)) {
+    // APFS counts all directory entries, including ordinary files, in nlink.
+    // Select its 32-byte-per-entry layout from the validated BEFORE snapshot.
+    // Never infer the expected delta from the result of the mutation itself.
+    const countsFiles = process.platform === "darwin" &&
+      previous.nlink >= 2n && previous.size === previous.nlink * 32n;
+    if (!sameDirectoryAcrossOwnedMutation(previous, current, countsFiles ? fileDelta : 0n) ||
+        (countsFiles && current.size !== previous.size + fileDelta * 32n)) {
       throw new Error(`Output parent stable identity changed during owned mutation: ${relativeLabel}`);
     }
     for (const item of staged) {
@@ -2009,7 +2016,7 @@ async function atomicApply(
       } finally {
         await handle.close();
       }
-      await refreshParentAfterOwnedMutation(parentBeforeCreate, item.change.path);
+      await refreshParentAfterOwnedMutation(parentBeforeCreate, item.change.path, 1n);
       const capturedTemporary = await captureProjectPathIdentity(changeset.root, item.temporary, "file", item.change.path);
       if (!item.temporaryIdentity || !sameProjectIdentity(item.temporaryIdentity, capturedTemporary)) {
         throw new Error(`Exclusive staging identity changed: ${item.change.path}`);
@@ -2160,7 +2167,7 @@ async function atomicApply(
             basename(item.rollbackDiscard),
             "quarantine"
           );
-          await refreshParentAfterOwnedMutation(parentBeforeRollbackCleanup, item.change.path);
+          await refreshParentAfterOwnedMutation(parentBeforeRollbackCleanup, item.change.path, -1n);
           item.rollbackDiscardRenamed = false;
           item.rollbackDiscardIdentity = undefined;
         }
@@ -2185,7 +2192,7 @@ async function atomicApply(
           basename(item.temporary),
           "temporary"
         );
-        await refreshParentAfterOwnedMutation(parentBeforeTemporaryCleanup, item.change.path);
+        await refreshParentAfterOwnedMutation(parentBeforeTemporaryCleanup, item.change.path, -1n);
       }
     } catch (error) {
       stagingCleanupErrors.push(error);
@@ -2262,7 +2269,7 @@ async function atomicApply(
         basename(item.quarantine),
         "quarantine"
       );
-      await refreshParentAfterOwnedMutation(parentBeforeQuarantineCleanup, item.change.path);
+      await refreshParentAfterOwnedMutation(parentBeforeQuarantineCleanup, item.change.path, -1n);
       item.quarantineIdentity = undefined;
       item.quarantineRenamed = false;
     } catch (error) {

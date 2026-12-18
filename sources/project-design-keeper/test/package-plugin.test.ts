@@ -12,6 +12,7 @@ const exactPackageFiles = [
   ".codex-plugin/plugin.json",
   ".mcp.json",
   "dist/index.js",
+  "hooks/hooks.json",
   "package.json",
   "skills/distill-project-design/agents/openai.yaml",
   "skills/distill-project-design/assets/knowledge-pack/architecture.md.template",
@@ -31,6 +32,7 @@ const exactPackageFiles = [
   "skills/distill-project-design/assets/project-design-context/SKILL.md",
   "skills/distill-project-design/references/document-contract.md",
   "skills/distill-project-design/references/knowledge-model.md",
+  "skills/distill-project-design/references/luojian-development.md",
   "skills/distill-project-design/references/mcp-tools.md",
   "skills/distill-project-design/references/workflow.md",
   "skills/distill-project-design/SKILL.md"
@@ -54,6 +56,7 @@ async function createVerifierFixture(): Promise<{ root: string; target: string }
     copyFile(resolve(pluginRoot, "scripts/package-plugin.mjs"), join(root, "scripts/package-plugin.mjs")),
     copyFile(resolve(pluginRoot, "scripts/verify-package.mjs"), join(root, "scripts/verify-package.mjs"))
   ]);
+  await writeFile(join(root, "skills", ".DS_Store"), "Finder metadata");
   await execFile(process.execPath, [join(root, "scripts/package-plugin.mjs")], { cwd: root });
   return { root, target: join(root, ".package", "project-design-keeper") };
 }
@@ -100,6 +103,7 @@ async function createCleanupRaceFixture(prefix: string): Promise<{
   await Promise.all([
     mkdir(join(root, ".codex-plugin"), { recursive: true }),
     mkdir(join(root, "dist"), { recursive: true }),
+    mkdir(join(root, "hooks"), { recursive: true }),
     mkdir(join(root, "scripts"), { recursive: true }),
     mkdir(join(root, "skills"), { recursive: true }),
     mkdir(target, { recursive: true }),
@@ -109,6 +113,7 @@ async function createCleanupRaceFixture(prefix: string): Promise<{
     copyFile(resolve(pluginRoot, "scripts/package-plugin.mjs"), join(root, "scripts/package-plugin.mjs")),
     writeFile(join(root, ".codex-plugin/plugin.json"), "{}\n", "utf8"),
     writeFile(join(root, ".mcp.json"), "{}\n", "utf8"),
+    writeFile(join(root, "hooks/hooks.json"), "{}\n", "utf8"),
     writeFile(join(root, "dist/index.js"), "export {};\n", "utf8"),
     writeFile(join(root, "package.json"), "{}\n", "utf8"),
     writeFile(join(root, "skills/SKILL.md"), "# Fixture\n", "utf8"),
@@ -148,6 +153,7 @@ test("normalizes CRLF text when building the release package", async () => {
   await Promise.all([
     mkdir(join(root, ".codex-plugin"), { recursive: true }),
     mkdir(join(root, "dist"), { recursive: true }),
+    mkdir(join(root, "hooks"), { recursive: true }),
     mkdir(join(root, "scripts"), { recursive: true }),
     mkdir(join(root, "skills"), { recursive: true })
   ]);
@@ -155,6 +161,7 @@ test("normalizes CRLF text when building the release package", async () => {
     copyFile(resolve(pluginRoot, "scripts/package-plugin.mjs"), join(root, "scripts/package-plugin.mjs")),
     writeFile(join(root, ".codex-plugin/plugin.json"), "{\r\n  \"name\": \"fixture\"\r\n}\r\n", "utf8"),
     writeFile(join(root, ".mcp.json"), "{}\n", "utf8"),
+    writeFile(join(root, "hooks/hooks.json"), "{}\n", "utf8"),
     writeFile(join(root, "dist/index.js"), "export {};\n", "utf8"),
     writeFile(join(root, "package.json"), "{}\n", "utf8"),
     writeFile(join(root, "skills/SKILL.md"), "# Fixture\n", "utf8"),
@@ -231,6 +238,7 @@ test.each([
   await Promise.all([
     mkdir(join(root, ".codex-plugin"), { recursive: true }),
     mkdir(join(root, "dist"), { recursive: true }),
+    mkdir(join(root, "hooks"), { recursive: true }),
     mkdir(join(root, "scripts"), { recursive: true }),
     mkdir(join(root, "skills"), { recursive: true })
   ]);
@@ -238,6 +246,7 @@ test.each([
     copyFile(resolve(pluginRoot, "scripts/package-plugin.mjs"), join(root, "scripts/package-plugin.mjs")),
     writeFile(join(root, ".codex-plugin/plugin.json"), "{}\n", "utf8"),
     writeFile(join(root, ".mcp.json"), "{}\n", "utf8"),
+    writeFile(join(root, "hooks/hooks.json"), "{}\n", "utf8"),
     writeFile(join(root, "dist/index.js"), "export {};\n", "utf8"),
     writeFile(join(root, "package.json"), "{}\n", "utf8"),
     writeFile(join(root, "skills/SKILL.md"), "# Fixture\n", "utf8")
@@ -284,6 +293,7 @@ test.runIf(process.platform === "win32")("refuses a junction package parent befo
   await Promise.all([
     mkdir(join(root, ".codex-plugin"), { recursive: true }),
     mkdir(join(root, "dist"), { recursive: true }),
+    mkdir(join(root, "hooks"), { recursive: true }),
     mkdir(join(root, "scripts"), { recursive: true }),
     mkdir(join(root, "skills"), { recursive: true }),
     mkdir(join(external, "project-design-keeper"), { recursive: true })
@@ -293,6 +303,7 @@ test.runIf(process.platform === "win32")("refuses a junction package parent befo
     copyFile(resolve(pluginRoot, "scripts/package-plugin.mjs"), join(root, "scripts/package-plugin.mjs")),
     writeFile(join(root, ".codex-plugin/plugin.json"), "{}\n", "utf8"),
     writeFile(join(root, ".mcp.json"), "{}\n", "utf8"),
+    writeFile(join(root, "hooks/hooks.json"), "{}\n", "utf8"),
     writeFile(join(root, "dist/index.js"), "export {};\n", "utf8"),
     writeFile(join(root, "package.json"), "{}\n", "utf8"),
     writeFile(join(root, "skills/SKILL.md"), "# Fixture\n", "utf8"),
@@ -314,6 +325,7 @@ test.runIf(process.platform === "win32")("rechecks package identities immediatel
   await Promise.all([
     mkdir(join(root, ".codex-plugin"), { recursive: true }),
     mkdir(join(root, "dist"), { recursive: true }),
+    mkdir(join(root, "hooks"), { recursive: true }),
     mkdir(join(root, "scripts"), { recursive: true }),
     mkdir(join(root, "skills"), { recursive: true }),
     mkdir(join(root, ".package", "project-design-keeper"), { recursive: true }),
@@ -325,6 +337,7 @@ test.runIf(process.platform === "win32")("rechecks package identities immediatel
     copyFile(resolve(pluginRoot, "scripts/package-plugin.mjs"), join(root, "scripts/package-plugin.mjs")),
     writeFile(join(root, ".codex-plugin/plugin.json"), "{}\n", "utf8"),
     writeFile(join(root, ".mcp.json"), "{}\n", "utf8"),
+    writeFile(join(root, "hooks/hooks.json"), "{}\n", "utf8"),
     writeFile(join(root, "dist/index.js"), "export {};\n", "utf8"),
     writeFile(join(root, "package.json"), "{}\n", "utf8"),
     writeFile(join(root, "skills/SKILL.md"), "# Fixture\n", "utf8"),
@@ -451,6 +464,18 @@ test("verifies a valid package whose independent source and package trees each e
 
   expect(result.exitCode).toBe(0);
   expect(result.output).toMatch(new RegExp(`Verified ${exactPackageFiles.length} exact package files`, "u"));
+});
+
+test("rejects changed hook commands even when the package matches the altered source", async () => {
+  const { root, target } = await createVerifierFixture();
+  for (const directory of [root, target]) {
+    const config = join(directory, "hooks", "hooks.json");
+    const contents = await readFile(config, "utf8");
+    await writeFile(config, contents.replace("--development-hook", "--wrong-entrypoint"));
+  }
+  const result = await verifyFixture(root);
+  expect(result.exitCode).not.toBe(0);
+  expect(result.output).toMatch(/lifecycle hook configuration/iu);
 });
 
 test("rejects an extra package file even inside an allowed top-level directory", async () => {

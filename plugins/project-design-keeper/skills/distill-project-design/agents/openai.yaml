@@ -1,4 +1,6 @@
 interface:
   display_name: "Distill Project Design"
   short_description: "Distill product and technical design context"
-  default_prompt: "Use $distill-project-design to distill or refresh this project design context."
+  default_prompt: "Use $distill-project-design for project context or development milestones in a bound Luojian project."
+policy:
+  allow_implicit_invocation: true

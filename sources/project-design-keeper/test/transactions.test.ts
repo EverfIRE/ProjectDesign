@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { appendFile, lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, truncate, writeFile } from "node:fs/promises";
+import { appendFile, lstat, mkdir, mkdtemp, open, readFile, readdir, rename, rm, symlink, truncate, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -989,6 +989,51 @@ describe("atomic apply and recovery snapshots", () => {
     await expect(readFile(join(directory, "one.md"), "utf8")).rejects.toThrow();
     await expect(readFile(join(directory, "two.md"), "utf8")).rejects.toThrow();
     await expect(readdir(directory)).rejects.toThrow();
+  });
+
+  test("accepts only the owned file delta when staging and replacing in the same parent", async () => {
+    const api = await keeper();
+    const root = project().repository;
+    const directory = ".agents/skills/project-design-context";
+    const path = directory + "/owned.json";
+    for (const value of ["created", "replaced"]) {
+      const content = ownedJson(value);
+      const preview = await api.previewUpdate({ root, changes: [{ path, content }] });
+      await expect(api.applyUpdate({ root, changesetId: preview.changesetId })).resolves.toMatchObject({ applied: true });
+      await expect(readFile(join(root, path), "utf8")).resolves.toBe(content);
+      await expect(readdir(join(root, directory))).resolves.toEqual(["owned.json"]);
+    }
+  });
+
+  test.runIf(process.platform === "darwin")("rejects an additional APFS file created during a staging write", async (context) => {
+    const root = project().repository;
+    const directory = join(root, ".agents/skills/project-design-context");
+    await mkdir(directory, { recursive: true });
+    const before = await lstat(directory);
+    const probe = await open(join(directory, "probe"), "wx");
+    const prototype = Object.getPrototypeOf(probe) as typeof probe;
+    await probe.close();
+    if ((await lstat(directory)).nlink !== before.nlink + 1) return context.skip();
+    const api = await keeper();
+    const path = ".agents/skills/project-design-context/owned.json";
+    const content = ownedJson("staging");
+    const preview = await api.previewUpdate({ root, changes: [{ path, content }] });
+    const write = prototype.writeFile;
+    const foreign = join(directory, "foreign");
+    const spy = vi.spyOn(prototype, "writeFile").mockImplementation(async function(this: typeof probe, data, options) {
+      if (data === content && (await readdir(directory)).some(name => name.endsWith(".stage"))) {
+        await writeFile(foreign, "unrelated", { flag: "wx" });
+      }
+      return write.call(this, data, options);
+    });
+    try {
+      await expect(api.applyUpdate({ root, changesetId: preview.changesetId }))
+        .rejects.toThrow(/parent stable identity changed during owned mutation/);
+      await expect(readFile(foreign, "utf8")).resolves.toBe("unrelated");
+      await expect(lstat(join(root, path))).rejects.toMatchObject({ code: "ENOENT" });
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   test("creates nested output directories with the platform-exact parent link-count transition", async () => {

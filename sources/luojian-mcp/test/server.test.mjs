@@ -52,8 +52,8 @@ test("installable stdio server negotiates tools, omits secrets and limits creden
   });
   const { client, raw, call } = await connect(t, { ...env, LUOJIAN_PROJECT_ID: projectId, LUOJIAN_PASSWORD: password });
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 30);
-  for (const name of ["preview_changes", "apply_changes", "read_project", "set_access", "save_file", "publish_form"]) {
+  assert.equal(tools.length, 31);
+  for (const name of ["preview_changes", "apply_changes", "read_project", "set_access", "save_file", "publish_form", "logout_project"]) {
     const entry = tools.find(t => t.name === name);
     assert.ok(entry.inputSchema.properties.projectId);
     assert.equal(entry.annotations.readOnlyHint, ["preview_changes", "read_project"].includes(name));

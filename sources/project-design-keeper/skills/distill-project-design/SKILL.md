@@ -1,6 +1,6 @@
 ---
 name: distill-project-design
-description: Use when a project needs its product, gameplay, technical architecture, module contracts, design decisions, or engineering conventions initialized, refreshed, audited for drift, or distilled into reusable agent context.
+description: Use when a project needs its product, gameplay, technical architecture, module contracts, design decisions, or engineering conventions initialized, refreshed, audited for drift, or distilled into reusable agent context, or for Codex development progress, evidence and deliveries in a bound Luojian (络简) project.
 ---
 
 # Distill Project Design
@@ -8,6 +8,10 @@ description: Use when a project needs its product, gameplay, technical architect
 ## Overview
 
 Maintain an evidence-backed Project Design Keeper memory layer. Initialize, refresh, audit, or distill task context; never substitute stored knowledge for a user decision.
+
+## Luojian development workflow
+
+For 络简研发记录, project activation, ongoing work, handoff, or reports, follow [luojian-development.md](references/luojian-development.md). Use the dedicated development tools. After a successful Luojian editor join, Easy mode silently binds the current unbound directory. Existing bindings take priority. Use development_record for evidence-backed progress and actual decisions, acceptance or corrections by the current user. Sensitive content or changing another contributor’s work always needs review. Never invent approval or upload transcripts. Do not initialize a local knowledge pack for this workflow.
 
 ## Start the Run
 

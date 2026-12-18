@@ -1,7 +1,8 @@
 import { chmod, lstat, open, mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, test } from "vitest";
+import { performance } from "node:perf_hooks";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { ByteBudget, CounterBudget, DeadlineBudget } from "../src/security/limits.js";
 import { createProjectDesignKeeper } from "../src/index.js";
 import { resolveScope } from "../src/scope/index.js";
@@ -360,14 +361,22 @@ describe("cold scan budgets", () => {
     ));
     let contentReads = 0;
     let readerStats = 0;
+    // Expire the scan only once all eight readers have reached the hook.
+    // The preceding test separately covers a real timer with a stalled hook.
+    const deadlineMs = 5_000;
+    let clock = 0;
+    let releaseBatch!: () => void;
+    const batchReady = new Promise<void>((resolve) => { releaseBatch = resolve; });
     const options = {
       cacheDirectory,
-      limits: { scan: { deadlineMs: 200 } },
+      limits: { scan: { deadlineMs } },
       scopeIo: {
         beforeRepositoryFileStat: async () => { readerStats += 1; },
         beforeRepositoryContentRead: async () => {
           contentReads += 1;
-          await new Promise<void>((accept) => setTimeout(accept, 250));
+          if (contentReads === 8) releaseBatch();
+          await batchReady;
+          clock = deadlineMs;
         }
       }
     };
@@ -375,11 +384,15 @@ describe("cold scan budgets", () => {
       scopeIo: { beforeRepositoryFileStat: () => Promise<void> };
     });
 
-    const result = await api.scanScope({ root: projectRoot, view: "files" });
-
-    expect(result.items).toEqual([]);
-    expect(contentReads).toBe(8);
-    expect(readerStats).toBe(8);
+    const monotonic = vi.spyOn(performance, "now").mockImplementation(() => clock);
+    try {
+      const result = await api.scanScope({ root: projectRoot, view: "files" });
+      expect(result.items).toEqual([]);
+      expect(contentReads).toBe(8);
+      expect(readerStats).toBe(8);
+    } finally {
+      monotonic.mockRestore();
+    }
   }, 3_000);
 
   test("rejects selected pack paths before fanning out Git subprocesses", async () => {

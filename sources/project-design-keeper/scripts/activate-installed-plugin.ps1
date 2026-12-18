@@ -1214,6 +1214,7 @@ $ExactPackageFiles = @(
     ".codex-plugin/plugin.json",
     ".mcp.json",
     "dist/index.js",
+    "hooks/hooks.json",
     "package.json",
     "skills/distill-project-design/agents/openai.yaml",
     "skills/distill-project-design/assets/knowledge-pack/architecture.md.template",
@@ -1233,6 +1234,7 @@ $ExactPackageFiles = @(
     "skills/distill-project-design/assets/project-design-context/SKILL.md",
     "skills/distill-project-design/references/document-contract.md",
     "skills/distill-project-design/references/knowledge-model.md",
+    "skills/distill-project-design/references/luojian-development.md",
     "skills/distill-project-design/references/mcp-tools.md",
     "skills/distill-project-design/references/workflow.md",
     "skills/distill-project-design/SKILL.md"
@@ -1595,9 +1597,11 @@ function Assert-PackageIdentity {
         $plugin = Convert-BoundedPackageJson $Evidence.Files['.codex-plugin/plugin.json'] "$Label plugin manifest"
         $package = Convert-BoundedPackageJson $Evidence.Files['package.json'] "$Label package manifest"
         $configuration = Convert-BoundedPackageJson $Evidence.Files['.mcp.json'] "$Label MCP manifest"
-        if ($plugin.name -ne 'project-design-keeper' -or $plugin.version -ne '1.1.1' -or
+        if ($plugin.name -ne 'project-design-keeper' -or $plugin.version -ne '1.3.0' -or
             $plugin.skills -ne './skills/' -or $plugin.mcpServers -ne './.mcp.json' -or
-            $package.name -ne 'project-design-keeper' -or $package.version -ne '1.1.1') {
+            $plugin.hooks -cne './hooks/hooks.json' -or
+            $Evidence.Files['hooks/hooks.json'].Sha256 -cne 'cecc8b011b447fb1cbe78b12bda9f0c524ebd0a7e7a6c1aae1b2ea3612365db2' -or
+            $package.name -ne 'project-design-keeper' -or $package.version -ne '1.3.0') {
             throw ([KeeperActivationPackageShapeException]::new(
                 "$Label has the wrong project-design-keeper package identity"))
         }
