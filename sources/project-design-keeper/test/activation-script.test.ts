@@ -2463,7 +2463,10 @@ describe("recoverable installed plugin activation", () => {
       `${basename(layout.installRoot)}.backup-20000101T000000000Z-legacy`
     );
     await mkdir(legacyBackup);
-    for (let index = 0; index < 7; index += 1) {
+    // Assert-ExactPackageTree lets the native enumerator collect one extra
+    // child. Exceed that bound even when the release gains a top-level folder.
+    const rootEntries = new Set(exactPackageFiles.map(name => name.split("/")[0])).size;
+    for (let index = 0; index < rootEntries + 2; index += 1) {
       await writeFile(join(legacyBackup, `development-artifact-${index}.txt`), `legacy-${index}\n`, "utf8");
     }
     const legacyContents = await hashTree(legacyBackup);
