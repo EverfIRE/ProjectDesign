@@ -1,3 +1,4 @@
+import { createDevelopment, inputs } from "./development/service.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
@@ -12,7 +13,7 @@ import {
   mcpToolResultBudgetBytes
 } from "./security/limits.js";
 
-export const serverInstructions = "Read get_settings for current policy. Safe sequence: scan/search -> preview -> inspect diff/conflicts (read_preview pages when incomplete) -> apply the unexpired change-set. Normal mode requires explicit user confirmation. Saved Easy mode skips Keeper human confirmation only; all automatic validation still applies. Never enable Easy to work around errors. Use open_settings only when the user requests settings. Use query_context for relevant context, detect_drift before refreshes, and validate_pack before completion.";
+export const serverInstructions = "Read get_settings for current policy. Safe sequence: scan/search -> preview -> inspect diff/conflicts (read_preview pages when incomplete) -> apply the unexpired change-set. Normal mode requires explicit user confirmation. Saved Easy mode skips Keeper human confirmation only; all automatic validation still applies. Never enable Easy to work around errors. Use open_settings only when the user requests settings. Use query_context for relevant context, detect_drift before refreshes, and validate_pack before completion. For bound Luojian work use development_context and development_record. Only the local browser can authorize binding and protected milestones, including in Easy mode.";
 
 export interface McpKeeperService {
   scanScope(input: Record<string, unknown>): Promise<object>;
@@ -415,7 +416,7 @@ function registerApplyTool(server: McpServer, service: McpKeeperService): void {
 
 export function createMcpServer(service: McpKeeperService): McpServer {
   const server = new McpServer(
-    { name: "project-design-keeper", version: "1.1.1" },
+    { name: "project-design-keeper", version: "1.2.0" },
     { instructions: serverInstructions }
   );
 
@@ -443,8 +444,40 @@ export function createMcpServer(service: McpKeeperService): McpServer {
     if (!service.readPreview) throw new Error("Preview pagination is unavailable in this service");
     return service.readPreview(input);
   });
+  const development = createDevelopment();
+  const descriptions: Record<keyof typeof inputs, string> = {
+    development_bind: "Open local confirmation to bind or detach a development directory and feature page in an authorized Luojian project. Only at user request.",
+    development_context: "Find the bound feature and read current implementation, tasks, evidence, pending events and receipts. Use localOnly to skip network.",
+    development_record: "Submit one sanitized milestone with task ID, real evidence, checks and optional outputs. Use needsReview for sensitive, other-author and decision content. Never submit credentials or chat transcripts.",
+    development_report: "Read task-based summaries from the bound table for a member, task or date interval (inclusive Shanghai time). Follow nextOffset.",
+    development_retry: "Retry up to five queued ordinary milestones without bypassing any review requirement.",
+    development_review: "Open the human-only review page for one pending event. Never approve on the user's behalf."
+  };
+  for (const name of Object.keys(inputs) as (keyof typeof inputs)[]) {
+    const readOnlyHint = name === "development_context" || name === "development_report";
+    const destructiveHint = name === "development_bind" || name === "development_review";
+    server.registerTool(name, {
+      description: descriptions[name],
+      inputSchema: inputs[name],
+      annotations: { readOnlyHint, destructiveHint, openWorldHint: true }
+    },
+      async (raw: unknown) => {
+        try {
+          const input = inputs[name].parse(raw);
+          const value = await development[name](input as never);
+          return toolResult(value as Record<string, unknown>);
+        } catch (error) {
+          return toolError(error);
+        }
+      }
+    );
+  }
   const originalClose = server.close.bind(server);
-  server.close = async () => { await service.closeSettings?.(); await originalClose(); };
+  server.close = async () => {
+    development.close();
+    await service.closeSettings?.();
+    await originalClose();
+  };
   return server;
 }
 

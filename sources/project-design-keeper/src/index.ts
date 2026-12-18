@@ -7,6 +7,9 @@ import {
   searchEvidence,
   snapshot
 } from "./scope/index.js";
+import { runDevelopmentHook } from "./development/hooks.js";
+export { runDevelopmentHook };
+import { realpathSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 import { connectStdioServer, createMcpServer } from "./mcp.js";
@@ -123,11 +126,19 @@ export const projectDesignKeeper = createProjectDesignKeeper();
 
 export function isDirectExecution(metaUrl: string, argv: string[] = process.argv): boolean {
   if (!argv[1]) return false;
-  return metaUrl === pathToFileURL(resolve(argv[1])).href;
+  const entry = resolve(argv[1]);
+  if (metaUrl === pathToFileURL(entry).href) return true;
+  // Node resolves the entry module, but argv can keep a symlinked plugin root.
+  try {
+    return metaUrl === pathToFileURL(realpathSync(entry)).href;
+  } catch {
+    return false;
+  }
 }
 
 if (isDirectExecution(import.meta.url)) {
-  void projectDesignKeeper.connectStdioServer().catch((error: unknown) => {
+  const main = process.argv[2] === "--development-hook" ? runDevelopmentHook() : projectDesignKeeper.connectStdioServer();
+  void main.catch((error: unknown) => {
     const message = error instanceof Error ? error.message : "Failed to start Project Design Keeper MCP server";
     process.stderr.write(`${message}\n`);
     process.exitCode = 1;

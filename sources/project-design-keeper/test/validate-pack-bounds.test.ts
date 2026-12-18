@@ -517,13 +517,21 @@ describe("bounded public pack validation", () => {
     "rejects Windows-equivalent aliases discovered in the managed tree",
     async () => {
       const pack = await v3Pack();
-      await writeFile(
-        join(project().repository, "docs", "project-design", "Intent.md"),
-        "# portable alias collision\n",
-        "utf8"
-      );
+      const alias = "docs/project-design/Intent.md";
+      const contents = Buffer.from("# portable alias collision\n");
+      let overlay: Map<string, Buffer> | undefined;
+      try {
+        await writeFile(join(project().repository, alias), contents, { flag: "wx" });
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+        // A case-insensitive volume cannot hold both names. Use the real
+        // on-disk spelling and a candidate overlay to exercise enumeration.
+        const existing = "docs/project-design/Unmapped.md";
+        await writeFile(join(project().repository, existing), contents, { flag: "wx" });
+        overlay = new Map([[existing.toLowerCase(), contents]]);
+      }
 
-      const result = await validatePack({ root: project().repository, pack }) as {
+      const result = await validatePack({ root: project().repository, pack }, { overlay }) as {
         errors: Array<{ code: string; message: string }>;
       };
       expect(result.errors).toEqual(expect.arrayContaining([

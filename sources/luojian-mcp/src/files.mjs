@@ -3,6 +3,7 @@ import { lstat, mkdir, open, realpath, unlink } from "node:fs/promises";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import { Transform } from "node:stream";
+import { grantRoot } from "./grants.mjs";
 import { Problem } from "./config.mjs";
 
 // Only plain filenames inside an explicitly configured exchange directory.
@@ -14,6 +15,10 @@ async function location(config, name) {
     throw new Problem("INVALID_FILE", "Use a plain filename inside fileRoot.");
   }
   const root = await realpath(config.fileRoot);
+  const authorizationDir = await realpath(grantRoot).catch(() => grantRoot);
+  if (path.relative(root, authorizationDir) === "") {
+    throw new Problem("INVALID_FILE_ROOT", "Keep grants outside fileRoot.");
+  }
   for (const privateFile of [config.configFile, config.caFile].filter(Boolean)) {
     const resolved = await realpath(privateFile).catch(() => path.resolve(privateFile));
     if (path.relative(root, path.dirname(resolved)) === "") {

@@ -1,3 +1,4 @@
+import { X509Certificate } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -82,6 +83,7 @@ export async function loadConfig(env = process.env) {
     catch (error) { throw new Problem("CONFIG", error.message); }
   }
   const config = configuration(raw);
+  config.issuer = "system";
   const auto = address && !config.caFile && config.url.startsWith("https://") &&
     new URL(config.url).origin === config.url;
   if (config.caFingerprint || auto) {
@@ -94,13 +96,15 @@ export async function loadConfig(env = process.env) {
       // sole issuer in memory before allowing any project request.
       if (ca) {
         if (typeof tls.setDefaultCACertificates !== "function") throw Error("MCP 证书配对需要支持动态 CA 的 Node.js 版本，建议使用 Node.js 24。");
+        config.issuer = ca.fingerprint256;
         tls.setDefaultCACertificates([ca.toString()]);
       }
     } catch (error) { throw new Problem("CONFIG", error.message); }
   } else if (config.caFile) {
     try {
       const cert = await readFile(config.caFile, "utf8");
-      tls.setDefaultCACertificates([...tls.getCACertificates(), cert]);
+      config.issuer = new X509Certificate(cert).fingerprint256;
+      tls.setDefaultCACertificates([cert]);
     } catch {
       throw new Problem("CONFIG", "Cannot load caFile. Check the PEM certificate and Node version, or use NODE_EXTRA_CA_CERTS.");
     }

@@ -32,11 +32,17 @@ For Luojian, see the [CLI install and local configuration guide](plugins/luojian
 
 You can then invoke a plugin skill directly, for example `$distill-project-design`, `$unreal-chaos-physics`, `$surveying-real-time-physics-research`, or `$reproducing-simulation-papers`.
 
+## Keeper 1.2.0 and Luojian MCP 1.0.4
+
+See [Luojian browser authorization](docs/releases/luojian-mcp-1.0.4.md) to sign in to an HTTPS server that supports project grants. The browser authorization belongs to the local user and project. Use `logout_project` before switching accounts.
+
+See the [中文使用指南](docs/releases/project-design-keeper-1.2.0.md) for feature documents, linked tasks, development history, deliverables and daily or weekly summaries. Review the two Codex hooks and confirm the local folder and Luojian target in your browser before syncing. Easy mode still requires human confirmation for binding, sensitive work, decisions, final acceptance and edits to other contributors’ work. Luojian integration requires Node.js 22.13 or newer, preferably Node.js 24. Set `KEEPER_TEST_LUOJIAN_ROOT` to a local Luojian source checkout to include temporary HTTPS server and WPS fixture tests with Node.js 24.
+
 ## Keeper settings (1.1.0)
 
 Ask Keeper “打开 Keeper 设置” to open its clickable local browser panel. The panel contains an **Easy 模式** switch and a **单次更新合计上限** input (1–64 MiB; default 8). Settings persist for the current user's Keeper installation across projects and upgrades. Save applies to the next operation without restarting.
 
-Easy skips Keeper's human confirmation prompts while preserving automatic validation, evidence, path, signature, expiry, concurrency and recovery checks. It has no independent single-file write cap; final file contents must fit the configured aggregate limit. Normal mode remains the default and retains its 2 MiB single-file cap. Large preview diffs are available in complete authenticated pages through `read_preview`. Changing settings requires a fresh preview. Host tool permissions are unaffected.
+For local knowledge packs, Easy skips Keeper's human confirmation prompts while preserving automatic validation, evidence, path, signature, expiry, concurrency and recovery checks. It has no independent single-file write cap; final file contents must fit the configured aggregate limit. Normal mode remains the default and retains its 2 MiB single-file cap. Large preview diffs are available in complete authenticated pages through `read_preview`. Changing settings requires a fresh preview. Host tool permissions are unaffected.
 
 The panel runs on loopback only and expires after 15 minutes. Use the browser page opened by Keeper to edit; the returned tokenless URL is read-only in a different browser session. No tool saves settings on the model's behalf.
 

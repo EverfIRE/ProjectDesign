@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import sys
@@ -53,7 +54,10 @@ def validate_plugin(root: Path) -> None:
     require(manifest_path.is_file(), "plugin manifest is missing")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     require(isinstance(manifest, dict), "manifest must be an object")
-    unknown = set(manifest) - MANIFEST_FIELDS - {"mcpServers"}
+    optional = {"mcpServers", "keywords"}
+    if manifest.get("name") == "project-design-keeper":
+        optional.add("hooks")
+    unknown = set(manifest) - MANIFEST_FIELDS - optional
     if unknown:
         raise ValidationError(f"unknown manifest field: {sorted(unknown)[0]}")
     required = MANIFEST_FIELDS - {"assets"}
@@ -70,6 +74,17 @@ def validate_plugin(root: Path) -> None:
     https_url(manifest["repository"], "repository")
     skills = inside(root, manifest["skills"], "skills")
     require(skills.is_dir(), "skills path must exist inside plugin root")
+    if "keywords" in manifest:
+        require(isinstance(manifest["keywords"], list) and manifest["keywords"], "keywords must be a nonempty list")
+        for keyword in manifest["keywords"]:
+            text(keyword, "keyword")
+    if manifest["name"] == "project-design-keeper":
+        require(manifest.get("hooks") == "./hooks/hooks.json", "Keeper must use its bundled hooks")
+        hooks_file = inside(root, manifest["hooks"], "hooks")
+        # Check both platforms' commands against the reviewed file from verify-package.mjs.
+        digest = hashlib.sha256(hooks_file.read_text(encoding="utf-8").encode("utf-8")).hexdigest()
+        require(digest == "4d1d02d09a8c21b13f63628398dcb1e01b55869b5309960922de61d28f9e1bdf",
+                "unexpected Keeper hook command or configuration")
     if "mcpServers" in manifest:
         config = inside(root, manifest["mcpServers"], "mcpServers")
         require(config.is_file(), "MCP configuration file is missing")

@@ -22,6 +22,24 @@ class ValidateCodexPluginCliTests(unittest.TestCase):
             check=False,
         )
 
+    def test_keeper_plugin_and_skill_match_the_bundle(self):
+        for tree in ("sources", "plugins"):
+            keeper = REPO / tree / "project-design-keeper"
+            for kind, root in (("plugin", keeper), ("skill", keeper / "skills" / "distill-project-design")):
+                with self.subTest(tree=tree, kind=kind):
+                    check = self.run_validator(kind, root)
+                    self.assertEqual(check.returncode, 0, check.stderr)
+
+    def test_rejects_unexpected_keeper_command(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            keeper = Path(temporary) / "keeper"
+            shutil.copytree(REPO / "plugins" / "project-design-keeper", keeper)
+            file = keeper / "hooks" / "hooks.json"
+            file.write_text(file.read_text(encoding="utf-8").replace("--development-hook", "--other"), encoding="utf-8")
+            check = self.run_validator("plugin", keeper)
+            self.assertNotEqual(check.returncode, 0)
+            self.assertIn("unexpected Keeper hook command", check.stderr)
+
     def test_rejects_unknown_manifest_field(self):
         with tempfile.TemporaryDirectory() as temporary:
             plugin = Path(temporary) / "plugin"

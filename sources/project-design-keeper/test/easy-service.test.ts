@@ -7,7 +7,6 @@ import { createSettingsStore } from "../src/settings/store.js";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { pathToFileURL } from "node:url";
-import { build } from "esbuild";
 
 let directory: string;
 beforeEach(async () => { directory = await mkdtemp(join(tmpdir(), "keeper-easy-service-")); });
@@ -49,7 +48,7 @@ test("a fresh bundled Node process reads the same durable settings outside its i
   const { store, cacheDirectory } = await setup(true);
   const expected = await store.read();
   const bundle = join(directory, "relocated-install", "index.mjs");
-  await build({ entryPoints: ["src/index.ts"], bundle: true, platform: "node", format: "esm", target: "node20", outfile: bundle, logLevel: "silent" });
+  await promisify(execFile)(process.execPath, ["scripts/build.mjs", bundle]);
   const script = `import {createProjectDesignKeeper} from ${JSON.stringify(pathToFileURL(bundle).href)}; console.log(JSON.stringify(await createProjectDesignKeeper({cacheDirectory:process.argv[1]}).getSettings()));`;
   const result = await promisify(execFile)(process.execPath, ["--input-type=module", "-e", script, cacheDirectory]);
   expect(JSON.parse(result.stdout)).toEqual(expected);

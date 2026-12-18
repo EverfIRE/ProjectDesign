@@ -1,10 +1,10 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { execFile as execFileCallback } from "node:child_process";
+import { execFile as execFileCallback, spawnSync } from "node:child_process";
 import { promisify } from "node:util";
 import { describe, expect, test } from "vitest";
-import { build } from "esbuild";
 import vitestConfig from "../vitest.config.js";
 
 const pluginRoot = resolve(import.meta.dirname, "..");
@@ -19,10 +19,11 @@ describe("release metadata and read-only acceptance contract", () => {
     const manifest = await json(resolve(pluginRoot, ".codex-plugin/plugin.json"));
     expect(manifest).toMatchObject({
       name: "project-design-keeper",
-      version: "1.1.1",
+      version: "1.2.0",
       author: { name: "EverfIRE" },
       skills: "./skills/",
       mcpServers: "./.mcp.json",
+      hooks: "./hooks/hooks.json",
       interface: {
         displayName: "ProjectDesignKeeper",
         developerName: "EverfIRE",
@@ -42,10 +43,56 @@ describe("release metadata and read-only acceptance contract", () => {
     expect(manifest).not.toHaveProperty("termsOfServiceURL");
   });
 
+  test("all package identity checks pin the reviewed Codex hook commands", async () => {
+    const hooks = await readFile(resolve(pluginRoot, "hooks/hooks.json"), "utf8");
+    const digest = createHash("sha256").update(hooks.replace(/\r\n?/gu, "\n")).digest("hex");
+    for (const script of ["verify-package.mjs", "smoke-installed-plugin.mjs", "activate-installed-plugin.ps1"]) {
+      expect(await readFile(resolve(pluginRoot, "scripts", script), "utf8"), script).toContain(digest);
+    }
+  });
+
+  test("runs both hook entrypoints from a relocated bundle and ignores unbound workspaces", async () => {
+    const temporary = await mkdtemp(join(tmpdir(), "keeper 研发 hook-"));
+    const project = join(temporary, "工作目录");
+    const runtime = join(temporary, "dist/index.js");
+    try {
+      await mkdir(project);
+      await writeFile(join(temporary, "package.json"), JSON.stringify({ type: "module" }));
+      await execFile(process.execPath, [resolve(pluginRoot, "scripts/build.mjs"), runtime]);
+      const { hooks } = JSON.parse(await readFile(resolve(pluginRoot, "hooks/hooks.json"), "utf8"));
+      const entries = [[runtime, "--development-hook"]];
+      if (process.platform !== "win32") {
+        const alias = join(temporary, "relocated");
+        await symlink(join(temporary, "dist"), alias);
+        entries.push([join(alias, "index.js"), "--development-hook"]);
+      }
+      for (const event of ["UserPromptSubmit", "Stop"]) {
+        const [{command, commandWindows}] = hooks[event][0].hooks;
+        expect(command).toBe('node "$PLUGIN_ROOT/dist/index.js" --development-hook');
+        const body = /^node -e "([^"]+)"$/u.exec(commandWindows);
+        expect(body).toBeTruthy();
+        for (const args of [...entries, ["-e", body![1]]]) {
+          const run = spawnSync(process.execPath, args, {
+            cwd: project,
+            env: { ...process.env, HOME: temporary, USERPROFILE: temporary, PLUGIN_ROOT: temporary, PLUGIN_DATA: join(temporary, "data") },
+            input: JSON.stringify({ hook_event_name: event, cwd: project, turn_id: "turn", session_id: "session", last_assistant_message: "测试通过" }),
+            encoding: "utf8",
+            timeout: 5000
+          });
+          expect(run.status, run.error?.message ?? run.stderr).toBe(0);
+          expect(run.stderr).toBe("");
+          expect(JSON.parse(run.stdout)).toEqual({});
+        }
+      }
+    } finally {
+      await rm(temporary, { recursive: true, force: true });
+    }
+  });
+
   test("publishes matching package metadata and executable quality gates", async () => {
     const packageManifest = await json(resolve(pluginRoot, "package.json"));
     expect(packageManifest).toMatchObject({
-      version: "1.1.1",
+      version: "1.2.0",
       scripts: {
         "test:coverage": expect.any(String),
         "test:perf": expect.any(String),
@@ -164,15 +211,7 @@ describe("release metadata and read-only acceptance contract", () => {
     const temporary = await mkdtemp(join(tmpdir(), "keeper-release-perf-runtime-"));
     try {
       const runtime = join(temporary, "index.js");
-      await build({
-        entryPoints: [resolve(pluginRoot, "src/index.ts")],
-        bundle: true,
-        platform: "node",
-        format: "esm",
-        target: "node20",
-        outfile: runtime,
-        logLevel: "silent"
-      });
+      await execFile(process.execPath, [resolve(pluginRoot, "scripts/build.mjs"), runtime]);
       const result = await execFile(process.execPath, [
         resolve(pluginRoot, "test/performance.mjs"), "--scenario", "scope-cache-smoke"
       ], {

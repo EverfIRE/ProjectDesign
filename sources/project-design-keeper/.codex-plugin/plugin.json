@@ -1,19 +1,21 @@
 {
   "name": "project-design-keeper",
-  "version": "1.1.1",
-  "description": "Distill local project evidence into validated design documentation and reusable project context.",
+  "version": "1.2.0",
+  "description": "Distill local evidence into reusable project context and sync progress to linked Luojian documents and smart tables.",
   "author": {
     "name": "EverfIRE",
     "url": "https://github.com/EverfIRE"
   },
+  "license": "UNLICENSED",
   "homepage": "https://github.com/EverfIRE/ProjectDesign",
   "repository": "https://github.com/EverfIRE/ProjectDesign",
   "keywords": ["project-design", "documentation", "knowledge-management", "developer-tools"],
   "skills": "./skills/",
+  "hooks": "./hooks/hooks.json",
   "interface": {
     "displayName": "ProjectDesignKeeper",
     "shortDescription": "Distill project design from local evidence.",
-    "longDescription": "Use $distill-project-design to maintain accurate active and archived knowledge from local evidence, generate reusable project context, run task design preflights, and preview confirmed safe updates before applying.",
+    "longDescription": "Use $distill-project-design to maintain accurate active and archived knowledge from local evidence, generate reusable project context, run task design preflights, and preview confirmed safe updates before applying. Link a Luojian feature to keep its summary, task history and deliverables current. Review sensitive changes, decisions and acceptance before they sync.",
     "developerName": "EverfIRE",
     "category": "Developer Tools",
     "capabilities": ["Read", "Write"],

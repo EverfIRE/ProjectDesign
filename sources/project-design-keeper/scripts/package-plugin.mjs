@@ -5,7 +5,7 @@ import { dirname, relative, resolve, sep } from "node:path";
 const root = resolve(import.meta.dirname, "..");
 const packageParent = resolve(root, ".package");
 const target = resolve(packageParent, "project-design-keeper");
-const allowlist = [".codex-plugin", ".mcp.json", "dist", "skills", "package.json"];
+const allowlist = [".codex-plugin", ".mcp.json", "dist", "hooks", "skills", "package.json"];
 const textSuffixes = [".js", ".json", ".md", ".md.template", ".yaml", ".yml"];
 const maximumEntries = 256;
 const maximumDepth = 16;
@@ -146,6 +146,8 @@ async function captureTree(directory, label, selectedTopLevel) {
       return;
     }
     if (!metadata.isFile()) throw new Error(`${label} contains an unknown non-regular entry: ${name}`);
+    // Finder metadata in source folders is never part of the release.
+    if (selectedTopLevel && name.endsWith("/.DS_Store")) return;
     const evidence = await readBoundedFile(path, `${label.replace(/ inventory$/u, "")} file ${name}`, byteBudget);
     entries.push({ path: name, kind: "file", ...evidence });
   };

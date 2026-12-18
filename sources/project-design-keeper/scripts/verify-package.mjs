@@ -9,6 +9,7 @@ const exactFiles = [
   ".codex-plugin/plugin.json",
   ".mcp.json",
   "dist/index.js",
+  "hooks/hooks.json",
   "package.json",
   "skills/distill-project-design/agents/openai.yaml",
   "skills/distill-project-design/assets/knowledge-pack/architecture.md.template",
@@ -28,6 +29,7 @@ const exactFiles = [
   "skills/distill-project-design/assets/project-design-context/SKILL.md",
   "skills/distill-project-design/references/document-contract.md",
   "skills/distill-project-design/references/knowledge-model.md",
+  "skills/distill-project-design/references/luojian-development.md",
   "skills/distill-project-design/references/mcp-tools.md",
   "skills/distill-project-design/references/workflow.md",
   "skills/distill-project-design/SKILL.md"
@@ -218,11 +220,17 @@ if (pluginManifest.name !== "project-design-keeper" || packageManifest.name !== 
 if (Object.hasOwn(packageManifest, "scripts") || Object.hasOwn(packageManifest, "devDependencies")) {
   throw new Error("Runtime package metadata must not expose unavailable development scripts or dependencies");
 }
-if (pluginManifest.version !== "1.1.1" || packageManifest.version !== "1.1.1") {
-  throw new Error("Package metadata versions must both equal 1.1.1");
+if (pluginManifest.version !== "1.2.0" || packageManifest.version !== "1.2.0") {
+  throw new Error("Package metadata versions must both equal 1.2.0");
 }
-if (pluginManifest.skills !== "./skills/" || pluginManifest.mcpServers !== "./.mcp.json") {
+if (pluginManifest.skills !== "./skills/" || pluginManifest.mcpServers !== "./.mcp.json" || pluginManifest.hooks !== "./hooks/hooks.json") {
   throw new Error("Plugin manifest package roots are invalid");
+}
+// Hook commands execute outside the MCP server. Pin both platform commands
+// independently of source-to-package parity and before any activation.
+if (createHash("sha256").update(installedBytes.get("hooks/hooks.json")).digest("hex") !==
+    "4d1d02d09a8c21b13f63628398dcb1e01b55869b5309960922de61d28f9e1bdf") {
+  throw new Error("Unexpected Keeper lifecycle hook configuration");
 }
 const mcp = mcpManifest.mcpServers?.["project-design-keeper"];
 if (JSON.stringify(mcp) !== JSON.stringify({ command: "node", args: ["dist/index.js"], cwd: "." })) {

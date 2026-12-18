@@ -1,4 +1,5 @@
 import { Problem, id } from "./config.mjs";
+import { BrowserLogin } from "./browser-login.mjs";
 import { personalNickname } from "./nickname.mjs";
 
 export function overview(project) {
@@ -13,23 +14,24 @@ export class Luojian {
 
   constructor(config) {
     this.config = config;
+    this.browser = new BrowserLogin(this);
   }
 
   status() {
     const { url, projectId, nickname, role, fileRoot, sessionToken, password, wpsIdentity } = this.config;
     return { url, projectId, nickname: nickname ?? null, requestedRole: role ?? "server default",
-      authentication: sessionToken ? "session" : password ? "password" : wpsIdentity ? "wps" : "passwordless",
+      authentication: sessionToken ? "session" : password ? "password" : wpsIdentity ? "wps" : this.browser.available ? "browser-or-open" : "passwordless",
       fileRoot, downloadRoot:this.config.downloadRoot, joined: [...this.sessions.keys()] };
   }
 
-  sanitize(value) {
+  sanitize(value, extraSecrets = []) {
     const config = this.config;
-    const secrets = [config.sessionToken, config.password, config.wpsIdentity, config.newPassword, config.newReaderPassword,
+    const secrets = [...extraSecrets, config.sessionToken, config.password, config.wpsIdentity, config.newPassword, config.newReaderPassword,
       config.demoKey, ...this.imports.values(), ...[...this.sessions.values()].map(s => s.token)].filter(Boolean);
     // Redact string values, never JSON syntax or schema property definitions.
     return JSON.stringify(value, (k, v) => {
       if (typeof v !== "string") return v;
-      if (/^(?:token|password|readerPassword|authorization|accessToken|refreshToken|cookie|ticket|fillTicket)$/i.test(k)) return undefined;
+      if (/^(?:token|password|readerPassword|authorization|accessToken|refreshToken|cookie|ticket|fillTicket|grant|verifier)$/i.test(k)) return undefined;
       for (const secret of secrets) if (v.includes(secret)) v = v.replaceAll(secret, "[redacted]");
       return v;
     });
@@ -38,7 +40,7 @@ export class Luojian {
   async request(route, { method = "GET", token, query, body, binary, raw, headers = {}, identity = false, signal } = {}) {
     const url = new URL(this.config.url + "/api/" + route);
     for (const [k, v] of Object.entries(query ?? {})) url.searchParams.set(k, String(v));
-    const h = { "x-wenshu-project-encoding": "compact", ...headers };
+    const h = { "x-wenshu-project-encoding": "compact", ...headers, "X-Luojian-Client": "mcp" };
     if (token) h.authorization = "Bearer " + token;
     if (identity && this.config.wpsIdentity) h.cookie = [h.cookie, "lw_wps_identity=" + this.config.wpsIdentity].filter(Boolean).join("; ");
     if (body !== undefined) h["content-type"] = "application/json";
@@ -96,6 +98,14 @@ export class Luojian {
 
   async join(projectId, signal) {
     this.checkTarget(projectId);
+    const { sessionToken, password, wpsIdentity, projectId:bound } = this.config;
+    if (!wpsIdentity && !(projectId === bound && (sessionToken || password)) && this.browser.available) {
+      return this.browser.join(projectId, signal);
+    }
+    return this.directJoin(projectId, signal);
+  }
+
+  async directJoin(projectId, signal) {
     const { sessionToken, password, nickname, role, projectId: bound } = this.config;
     if (sessionToken && projectId === bound) {
       const { project, access } = await this.request("projects/" + projectId, { token: sessionToken, signal });
@@ -128,14 +138,26 @@ export class Luojian {
       return await this.request((legacy ? "" : "v1/") + "projects/" + projectId + suffix,
         { ...options, token: session.token, identity: true });
     } catch (error) {
-      if (error.details?.status === 401 && ["AUTH_REQUIRED", "SESSION_EXPIRED", "WPS_LOGIN_REQUIRED"].includes(error.details.code)
-          && this.sessions.get(projectId) === session) this.sessions.delete(projectId);
+      if (error.details?.status === 401 && ["AUTH_REQUIRED", "SESSION_EXPIRED", "WPS_LOGIN_REQUIRED", "MCP_LOGIN_REQUIRED"].includes(error.details.code)) {
+        const current = this.sessions.get(projectId);
+        if (current === session) this.sessions.delete(projectId);
+        if (session.browser) {
+          // A write may have committed before the authorization failure.
+          // Only retry a read once and never launch a browser from a read.
+          if (write || (options.method && options.method !== "GET")) {
+            throw new Problem("JOIN_REQUIRED", "会话已失效。请重新调用 join_project 并核查最新修订及操作结果，勿自动重试写入。");
+          }
+          if (current === session) await this.browser.join(projectId, options.signal, true);
+          const renewed = this.session(projectId, false);
+          return this.request((legacy ? "" : "v1/") + "projects/" + projectId + suffix,
+            { ...options, token:renewed.token });
+        }
+      }
       throw error;
     }
   }
 
-  policy({ accessMode, setEditorPassword, readerPasswordMode, wpsMembers }) {
-    if (wpsMembers && accessMode !== "wps") throw new Problem("INVALID_POLICY", "Members require wps accessMode.");
+  policy({ accessMode, setEditorPassword, readerPasswordMode }) {
     if (setEditorPassword && (!this.config.newPassword || !["public-read", "protected"].includes(accessMode))) {
       throw new Problem("INVALID_POLICY", "Configure newPassword for protected or public-read access.");
     }
@@ -143,7 +165,7 @@ export class Luojian {
         (readerPasswordMode === "set" && !this.config.newReaderPassword))) {
       throw new Problem("INVALID_POLICY", "Reader passwords require protected mode and newReaderPassword when setting.");
     }
-    return { accessMode, wpsMembers, password: setEditorPassword ? this.config.newPassword : undefined,
+    return { accessMode, password: setEditorPassword ? this.config.newPassword : undefined,
       readerPassword: readerPasswordMode === "set" ? this.config.newReaderPassword :
         readerPasswordMode === "clear" ? "" : undefined };
   }

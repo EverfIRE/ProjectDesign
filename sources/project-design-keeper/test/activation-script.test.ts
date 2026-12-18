@@ -22,7 +22,6 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
-import { build } from "esbuild";
 
 const execFile = promisify(execFileCallback);
 const pluginRoot = resolve(import.meta.dirname, "..");
@@ -33,6 +32,7 @@ const exactPackageFiles = [
   ".codex-plugin/plugin.json",
   ".mcp.json",
   "dist/index.js",
+  "hooks/hooks.json",
   "package.json",
   "skills/distill-project-design/agents/openai.yaml",
   "skills/distill-project-design/assets/knowledge-pack/architecture.md.template",
@@ -52,6 +52,7 @@ const exactPackageFiles = [
   "skills/distill-project-design/assets/project-design-context/SKILL.md",
   "skills/distill-project-design/references/document-contract.md",
   "skills/distill-project-design/references/knowledge-model.md",
+  "skills/distill-project-design/references/luojian-development.md",
   "skills/distill-project-design/references/mcp-tools.md",
   "skills/distill-project-design/references/workflow.md",
   "skills/distill-project-design/SKILL.md"
@@ -121,7 +122,7 @@ async function makeLayout(): Promise<ActivationLayout> {
     verifiedTemporaryParent("keeper-activation-project-parent-")
   ]);
   const packageRoot = join(packageParent, `package-${randomUUID()}`);
-  const installRoot = join(installParent, "1.1.1");
+  const installRoot = join(installParent, "1.2.0");
   const projectRoot = join(projectParent, `project-${randomUUID()}`);
   await Promise.all([
     mkdir(packageRoot, { recursive: false }),
@@ -547,15 +548,7 @@ beforeAll(async () => {
   runtimeParent = await verifiedTemporaryParent("keeper-activation-runtime-");
   temporaryParents.splice(temporaryParents.indexOf(runtimeParent), 1);
   bundledRuntime = join(runtimeParent, "index.js");
-  await build({
-    entryPoints: [join(pluginRoot, "src", "index.ts")],
-    bundle: true,
-    platform: "node",
-    format: "esm",
-    target: "node20",
-    outfile: bundledRuntime,
-    logLevel: "silent"
-  });
+  await execFile(process.execPath, [resolve(pluginRoot, "scripts/build.mjs"), bundledRuntime]);
 });
 
 afterEach(async () => {
@@ -845,7 +838,7 @@ describe("installed plugin smoke contract", () => {
     expect(linked.output).toMatch(/installed root.*(?:reparse|link)/i);
   }, 90_000);
 
-  windowsTest("rejects any tool catalog other than the exact nine sorted tools", async () => {
+  windowsTest("rejects a tool catalog that differs from the released Keeper tools", async () => {
     const layout = await makeLayout();
     await writePackage(layout.packageRoot, { runtime: "wrong-tools" });
 
@@ -1558,7 +1551,7 @@ describe("recoverable installed plugin activation", () => {
     const base = await makeLayout();
     await writePackage(base.packageRoot);
     const nestedParent = join(base.installParent, `nested-${randomUUID()}`);
-    const nestedInstall = join(nestedParent, "1.1.1");
+    const nestedInstall = join(nestedParent, "1.2.0");
     await mkdir(nestedParent);
     await mkdir(nestedInstall);
     await writePackage(nestedInstall, { previous: true });
@@ -1740,7 +1733,7 @@ describe("recoverable installed plugin activation", () => {
     const beforeInstall = await hashTree(layout.installRoot);
     const external = join(layout.packageParent, `external-${randomUUID()}`);
     await mkdir(external);
-    for (const name of ["document-contract.md", "knowledge-model.md", "mcp-tools.md", "workflow.md"]) {
+    for (const name of ["document-contract.md", "knowledge-model.md", "luojian-development.md", "mcp-tools.md", "workflow.md"]) {
       await cp(join(layout.packageRoot, "skills", "distill-project-design", "references", name), join(external, name));
     }
     await rm(join(layout.packageRoot, "skills", "distill-project-design", "references"), { recursive: true });

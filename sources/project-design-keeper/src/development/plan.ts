@@ -1,0 +1,510 @@
+import { createHash } from "node:crypto";
+import type { Actor, Plan, Progress, Snapshot, Step, Target } from "./types.js";
+
+export type Row = { id: string; values: Record<string, any> };
+type Block = { id: string; type: string; content?: string; resourceId?: string };
+type Field = {
+  id: string;
+  title: string;
+  type: string;
+  options?: string[];
+  recordLinkSettings?: { tableId: string; multiple: boolean };
+};
+type Table = { id: string; title: string; fields: Field[]; records: Row[] };
+
+const field = (id: string, title: string, type = "text"): Field => ({ id, title, type });
+const link = (id: string, title: string, tableId: string): Field => ({
+  id,
+  title,
+  type: "recordLink",
+  recordLinkSettings: { tableId, multiple: false }
+});
+const scope = [field("module", "功能模块"), field("pageId", "功能页 ID")];
+const contributor = [field("actor", "贡献人"), field("actorId", "账号 ID"), field("provider", "身份来源")];
+const time = [field("day", "日期", "date"), field("at", "发生时间（ISO）")];
+const taskCode = field("taskId", "任务号");
+const taskTitle = field("task", "任务");
+const taskLink = link("taskLink", "关联任务", "tasks");
+const summary = field("summary", "进展摘要", "longText");
+const next = field("next", "下一步", "longText");
+const blocker = field("blocker", "阻塞原因", "longText");
+const eventId = field("eventId", "记录编号");
+const kindLabels: Record<Progress["kind"], string> = {
+  development: "开发",
+  research: "调研",
+  fix: "修复",
+  test: "测试",
+  delivery: "交付",
+  blocker: "阻塞",
+  decision: "决策",
+  acceptance: "验收",
+  correction: "更正"
+};
+
+function table(id: string, title: string, fields: Field[], hiddenFieldIds: string[]) {
+  return { id, title, fields, views: [{ id: "grid", title: "表格", type: "grid", options: { hiddenFieldIds } }] };
+}
+
+const definitions = [
+  table(
+    "tasks",
+    "任务",
+    [
+      taskTitle,
+      taskCode,
+      ...scope,
+      field("owner", "负责人"),
+      field("ownerId", "负责人 ID"),
+      { ...field("status", "状态", "select"), options: ["进行中", "阻塞中", "待验收", "已验收"] },
+      summary,
+      blocker,
+      next,
+      ...time
+    ],
+    ["ownerId", "pageId", "at"]
+  ),
+  table(
+    "events",
+    "开发记录",
+    [
+      summary,
+      ...time,
+      ...contributor,
+      taskLink,
+      taskCode,
+      taskTitle,
+      ...scope,
+      field("category", "类型"),
+      field("kind", "类型代码"),
+      field("details", "变更详情", "longText"),
+      field("verification", "验证结果", "longText"),
+      field("evidence", "依据", "longText"),
+      blocker,
+      next,
+      field("current", "功能摘要快照", "longText"),
+      field("confirmed", "已确认", "checkbox"),
+      eventId,
+      field("corrects", "更正的记录编号"),
+      field("digest", "内容指纹"),
+      field("status", "任务状态快照"),
+      field("historyId", "历程块 ID"),
+      field("historyHash", "历程块指纹")
+    ],
+    ["at", "actorId", "provider", "pageId", "task", "kind", "current", "digest", "historyId", "historyHash"]
+  ),
+  table(
+    "artifacts",
+    "交付成果",
+    [
+      field("name", "成果"),
+      field("version", "版本"),
+      field("reference", "交付位置", "longText"),
+      ...time,
+      ...contributor,
+      taskLink,
+      link("eventLink", "关联开发记录", "events"),
+      taskCode,
+      ...scope,
+      eventId
+    ],
+    ["actorId", "provider", "pageId", "at", "eventId"]
+  )
+];
+
+function hash(...parts: unknown[]): string {
+  return createHash("sha256").update(JSON.stringify(parts)).digest("hex");
+}
+
+const stable = (prefix: string, ...parts: unknown[]) => "pdk_" + prefix + "_" + hash(...parts).slice(0, 24);
+const currentId = "pdk_current";
+const historyHeading = "pdk_history_heading";
+
+function locate(snapshot: Snapshot, target: Target) {
+  const { project } = snapshot;
+  if (project.id !== target.projectId) throw new Error("当前工程与绑定的工程不符。");
+  const page = project.pages.find((item) => item.id === target.pageId);
+  if (page && (page.archived || (page.kind && page.kind !== "document") || !Array.isArray(page.blocks))) {
+    throw new Error("功能页已归档或不是普通文档，无法写入。");
+  }
+  const resource = project.resources.find((item) => item.id === target.resourceId);
+  if (resource && (resource.type !== "smartTable" || !Array.isArray(resource.smartTable?.tables))) {
+    throw new Error("绑定的资料不是智能表格。");
+  }
+  const tables: Table[] = resource?.smartTable.tables ?? [];
+  for (const spec of definitions) {
+    const existing = tables.find((item) => item.id === spec.id);
+    if (!existing) continue;
+    for (const wanted of spec.fields) {
+      const found = existing.fields.find((f) => f.id === wanted.id);
+      if (
+        !found ||
+        found.type !== wanted.type ||
+        (wanted.recordLinkSettings &&
+          (found.recordLinkSettings?.tableId !== wanted.recordLinkSettings.tableId ||
+            Object.hasOwn(found.recordLinkSettings, "sourceResourceId"))) ||
+        wanted.options?.some((option) => !found.options?.includes(option))
+      ) {
+        throw new Error("追踪表字段不兼容，请检查 " + spec.title + " / " + wanted.title);
+      }
+    }
+  }
+  const blocks: Block[] = page?.blocks ?? [];
+  return { page, blocks, resource, tables };
+}
+
+function template(target: Target): Block[] {
+  return [
+    { id: "pdk_manual_heading", type: "heading", content: "功能说明" },
+    { id: "pdk_manual", type: "markdown", content: "" },
+    { id: "pdk_current_heading", type: "heading", content: "当前实现（AI 摘要）" },
+    { id: currentId, type: "markdown", content: "" },
+    { id: "pdk_tracking", type: "smartTable", resourceId: target.resourceId },
+    { id: historyHeading, type: "heading", content: "开发历程" }
+  ];
+}
+
+export function setupPlan(snapshot: Snapshot, target: Target): Plan {
+  const { page, blocks, resource, tables } = locate(snapshot, target);
+  const steps: Step[] = [];
+  const missing = structuredClone(definitions.filter((spec) => !tables.some((item) => item.id === spec.id)));
+  if (!resource) {
+    const first = missing.shift()!;
+    steps.push({
+      action: "smartTable.create",
+      args: {
+        id: target.resourceId,
+        name: "开发跟踪",
+        tableId: first.id,
+        tableTitle: first.title,
+        fields: first.fields,
+        views: first.views
+      }
+    });
+  }
+  if (missing.length) {
+    const operations: object[] = missing.map((table) => ({ type: "table:add", table }));
+    operations.push({ type: "table:activate", tableId: resource?.smartTable.activeTableId ?? "tasks" });
+    steps.push({ action: "smartTable.edit", args: { resourceId: target.resourceId, operations } });
+  }
+  if (!page) {
+    if (
+      target.parentPageId &&
+      !snapshot.project.pages.some((item) => item.id === target.parentPageId && !item.archived)
+    ) {
+      throw new Error("找不到可用的上级页面。");
+    }
+    steps.push({
+      action: "page.create",
+      args: {
+        id: target.pageId,
+        title: target.module,
+        parentId: target.parentPageId ?? null,
+        blocks: template(target)
+      }
+    });
+  } else {
+    for (const block of template(target)) {
+      const existing = blocks.find((item) => item.id === block.id);
+      if (!existing) steps.push({ action: "block.add", args: { pageId: page.id, ...block } });
+      else if (existing.type !== block.type || (existing.resourceId || "") !== (block.resourceId || "")) {
+        throw new Error("已有功能页的内容块与绑定不符，请核对目标。");
+      }
+    }
+  }
+  return { steps, reasons: [] };
+}
+
+export function trackingData(snapshot: Snapshot, target: Target) {
+  const { page, blocks, tables } = locate(snapshot, target);
+  const current = blocks.find((block) => block.id === currentId && block.type === "markdown");
+  if (
+    !page ||
+    !current ||
+    typeof current.content !== "string" ||
+    !blocks.some(
+      (block) => block.id === "pdk_tracking" && block.type === "smartTable" && block.resourceId === target.resourceId
+    ) ||
+    !blocks.some((block) => block.id === historyHeading && block.type === "heading") ||
+    !definitions.every((spec) => tables.some((item) => item.id === spec.id))
+  ) {
+    throw new Error("绑定的功能页或开发跟踪表不完整，请重新检查绑定。");
+  }
+  const rows = (id: string) => tables.find((table) => table.id === id)!.records;
+  return {
+    page,
+    blocks,
+    current: current.content,
+    tasks: rows("tasks"),
+    events: rows("events"),
+    artifacts: rows("artifacts")
+  };
+}
+
+function sameActor(actor: Actor, name: string, id?: string): boolean {
+  // A changed visible owner with a stale account column must also be reviewed.
+  return actor.nickname === name && (actor.userId || "") === (id || "");
+}
+
+export const newest = (a: Row, b: Row) => (Date.parse(b.values.at) || 0) - (Date.parse(a.values.at) || 0);
+
+function sameTask(a: Row, b: Row) {
+  return (
+    a.values.pageId === b.values.pageId &&
+    a.values.taskId === b.values.taskId &&
+    a.values.taskLink?.length === 1 &&
+    b.values.taskLink?.length === 1 &&
+    a.values.taskLink[0] === b.values.taskLink[0]
+  );
+}
+
+// Follow stable relation IDs as well as the visible task code. A copied, deleted
+// or manually reassigned row must not lend evidence to a different module.
+export function eventLinks(events: Row[], artifacts: Row[]) {
+  const byId = new Map(events.map((row) => [row.id, row]));
+  const outputs = new Map<string, Row[]>();
+  const corrections = new Map<string, Row>();
+  for (const row of artifacts) {
+    const link = row.values.eventLink;
+    const event = link?.length === 1 && byId.get(link[0]);
+    if (!event || event.values.eventId !== row.values.eventId || !sameTask(event, row)) continue;
+    if (!outputs.has(event.id)) outputs.set(event.id, []);
+    outputs.get(event.id)!.push(row);
+  }
+  for (const row of events.filter((r) => r.values.corrects).sort(newest)) {
+    const source = byId.get(stable("event", row.values.corrects));
+    if (
+      !source ||
+      source.values.eventId !== row.values.corrects ||
+      !sameTask(row, source) ||
+      source.id === row.id ||
+      corrections.has(source.id)
+    )
+      continue;
+    corrections.set(source.id, row);
+  }
+  return { outputs, corrections };
+}
+const clip = (text: string, limit: number) => (text.length <= limit ? text : text.slice(0, limit - 1) + "…");
+const dayOf = (at: string) => new Date(Date.parse(at) + 8 * 3600000).toISOString().slice(0, 10);
+
+// Preserve every old character. If a person has edited a history chunk, start a new one.
+// The event table remains the complete record even after reaching the page's block budget.
+function appendHistory(steps: Step[], blocks: Block[], events: Row[], target: Target, event: Progress, actor: Actor) {
+  const lines = [dayOf(event.at), actor.nickname, kindLabels[event.kind], event.taskId, event.summary];
+  const line =
+    "- " +
+    clip(lines.map((text) => text.replace(/\s+/g, " ").trim()).join(" · "), 500).replace(/[\\[\]*_~`<>]/g, "\\$&");
+  const last = events.find((row) => row.values.historyId)?.values;
+  const tail = blocks.find((block) => block.id === last?.historyId && block.id.startsWith("pdk_log_"));
+  if (
+    tail?.type === "markdown" &&
+    typeof tail.content === "string" &&
+    tail.content.length + line.length < 8000 &&
+    hash(tail.content) === last?.historyHash
+  ) {
+    const content = tail.content + "\n" + line;
+    steps.push({ action: "block.update", args: { pageId: target.pageId, blockId: tail.id, patch: { content } } });
+    return { historyId: tail.id, historyHash: hash(content) };
+  }
+  if (blocks.length >= 249) return {};
+  const id = stable("log", target.pageId, event.id);
+  if (blocks.some((block) => block.id === id)) throw new Error("开发历程已有同编号内容，请核对记录。");
+  steps.push({ action: "block.add", args: { pageId: target.pageId, id, type: "markdown", content: line } });
+  return { historyId: id, historyHash: hash(line) };
+}
+
+function taskStatus(event: Progress, prior?: string): string {
+  if (prior === "已验收") return prior;
+  if (event.blocker || event.kind === "blocker") return "阻塞中";
+  if (event.kind === "acceptance") return "已验收";
+  if (event.kind === "delivery" || prior === "待验收") return "待验收";
+  return "进行中";
+}
+
+export function progressPlan(snapshot: Snapshot, target: Target, event: Progress, confirmed: boolean): Plan {
+  const { page, blocks, current, tasks, events, artifacts } = trackingData(snapshot, target);
+  const { actor } = snapshot;
+  const { module, pageId, resourceId } = target;
+  const steps: Step[] = [],
+    reasons: string[] = [];
+  const { id, at, kind, task, taskId, summary, details, verification, evidence, next, blocker, corrects } = event;
+  const eventRowId = stable("event", id);
+  // The same milestone may be retried on another machine with a fresh local timestamp.
+  const digest = hash(
+    pageId,
+    actor.authProvider,
+    actor.userId || actor.nickname,
+    id,
+    kind,
+    task,
+    taskId,
+    summary,
+    details,
+    verification,
+    evidence,
+    next,
+    blocker,
+    event.current,
+    corrects ?? "",
+    event.artifacts.map((item) => [item.name, item.version, item.reference])
+  );
+  const existing = events.filter((row) => row.id === eventRowId || row.values.eventId === id);
+  if (existing.length) {
+    if (existing.length !== 1 || existing[0].id !== eventRowId || existing[0].values.digest !== digest) {
+      throw new Error("记录编号已用于其他内容，请核对后使用新的编号。");
+    }
+    return { steps, reasons, duplicate: true };
+  }
+  const local = events
+    .filter((row) => row.values.pageId === pageId)
+    .reverse()
+    .sort(newest);
+  if (local.some((row) => row.values.module && row.values.module !== module))
+    reasons.push("绑定的功能页已有其他模块的开发记录");
+  if (kind === "correction" && !corrects) throw new Error("更正时请提供原记录编号。");
+  const matches = tasks.filter(
+    (row) =>
+      row.values.taskId === taskId &&
+      (row.values.pageId === pageId || (!row.values.pageId && row.values.module === module))
+  );
+  if (matches.length > 1) throw new Error("功能模块内存在重复任务号，请先核对任务。");
+  const prior = matches[0];
+  const taskRowId = prior?.id ?? stable("task", pageId, taskId);
+  if (!prior && tasks.some((row) => row.id === taskRowId)) throw new Error("任务号已被手动修改，请核对现有任务。");
+  if (corrects) {
+    const source = local.find(
+      (row) => row.id === stable("event", corrects) && row.values.eventId === corrects && row.values.taskId === taskId
+    );
+    if (!source || !prior || source.values.taskLink?.length !== 1 || source.values.taskLink[0] !== prior.id) {
+      throw new Error("找不到此任务下要更正的原记录。");
+    }
+    if (local.some((row) => row.values.corrects === corrects)) throw new Error("该记录已有更正，请引用最新更正记录。");
+    if (!sameActor(actor, source.values.actor, source.values.actorId)) reasons.push("更正涉及其他成员的开发记录");
+  }
+  const operations: object[] = [];
+  const common = { at, day: dayOf(at), taskId, module, pageId };
+  const author = { actor: actor.nickname, actorId: actor.userId ?? "", provider: actor.authProvider };
+  // A correction annotates a specific older event. It must not replace the
+  // live task or module state, even when submitted after the latest milestone.
+  const stale = Boolean(corrects) || (prior && Date.parse(prior.values.at) > Date.parse(at));
+  const status = stale ? prior.values.status : taskStatus(event, prior?.values.status);
+  const changes = { ...common, status, summary, next, blocker: status === "阻塞中" ? blocker || summary : "" };
+  if (!prior) {
+    operations.push({
+      type: "record:add",
+      tableId: "tasks",
+      record: { id: taskRowId, values: { ...changes, task, owner: actor.nickname, ownerId: actor.userId ?? "" } }
+    });
+  } else if (prior.values.status !== "已验收" && !stale) {
+    if (!sameActor(actor, prior.values.owner, prior.values.ownerId)) reasons.push("更新其他成员负责的任务");
+    const previous = local.find((row) => row.values.taskId === taskId && !row.values.corrects)?.values;
+    if (previous && !sameActor(actor, previous.actor, previous.actorId)) reasons.push("更新其他成员最近维护的任务进展");
+    if (
+      !previous ||
+      ["at", "day", "module", "pageId", "summary", "next", "blocker", "status"].some(
+        (key) => (prior.values[key] || "") !== (previous[key] || "")
+      )
+    ) {
+      reasons.push("任务进展已由人工维护或与最近记录不一致");
+    }
+    // Never rename, reassign or replace a task. Only update the managed columns.
+    operations.push({ type: "record:update", tableId: "tasks", recordId: taskRowId, values: changes });
+  }
+
+  const lastSummary = local.find((row) => !row.values.corrects && row.values.current)?.values;
+  const isLatest = !stale && (!lastSummary || !(Date.parse(lastSummary.at) > Date.parse(at)));
+  const updateCurrent = isLatest && !!event.current && event.current !== current;
+  if (updateCurrent) {
+    if (current !== (lastSummary?.current ?? "")) reasons.push("AI 摘要已被手动修改");
+    if (lastSummary && !sameActor(actor, lastSummary.actor, lastSummary.actorId))
+      reasons.push("更新其他成员的 AI 摘要");
+    if (page.updatedBy && page.updatedBy !== actor.nickname) reasons.push("更新其他成员最近维护的功能页");
+    steps.push({ action: "block.update", args: { pageId, blockId: currentId, patch: { content: event.current } } });
+  }
+  const history = appendHistory(steps, blocks, local, target, event, actor);
+  const eventValues = {
+    ...common,
+    ...author,
+    ...history,
+    task,
+    taskLink: [taskRowId],
+    eventId: id,
+    digest,
+    kind,
+    category: kindLabels[kind],
+    status,
+    summary,
+    details,
+    verification,
+    evidence: evidence.join("\n"),
+    next,
+    blocker: blocker || (kind === "blocker" ? summary : ""),
+    current: updateCurrent || corrects ? event.current : "",
+    corrects: corrects ?? "",
+    confirmed
+  };
+  operations.push({ type: "record:add", tableId: "events", record: { id: eventRowId, values: eventValues } });
+  const outputs = new Map<string, Row>();
+  for (const { name, version, reference } of event.artifacts) {
+    const artifactId = stable("artifact", id, name, version, reference);
+    if (artifacts.some((row) => row.id === artifactId)) throw new Error("交付成果编号已使用，请核对原记录。");
+    outputs.set(artifactId, {
+      id: artifactId,
+      values: {
+        ...common,
+        ...author,
+        name,
+        version,
+        reference,
+        eventId: id,
+        taskLink: [taskRowId],
+        eventLink: [eventRowId]
+      }
+    });
+  }
+  if (outputs.size) operations.push({ type: "record:addMany", tableId: "artifacts", records: [...outputs.values()] });
+  steps.push({ action: "smartTable.edit", args: { resourceId, operations } });
+  return { steps, reasons };
+}
+
+export function readContext(snapshot: Snapshot, target: Target, taskId?: string): object {
+  const { blocks, current, tasks, events, artifacts } = trackingData(snapshot, target);
+  const local = (row: Row) => row.values.pageId === target.pageId && (!taskId || row.values.taskId === taskId);
+  const { outputs, corrections } = eventLinks(events, artifacts);
+  const values = (row: Row, keys: string[]) =>
+    Object.fromEntries(keys.map((key) => [key, clip(String(row.values[key] ?? ""), 400)]));
+  const recent = (rows: Row[]) => rows.filter(local).reverse().sort(newest);
+  const records = recent(events);
+  const manual = blocks.find((block) => block.id === "pdk_manual" && block.type === "markdown");
+  return {
+    module: target.module,
+    pageId: target.pageId,
+    resourceId: target.resourceId,
+    revision: snapshot.project.revision,
+    current: clip(current, 3000),
+    manual: clip(manual?.content ?? "", 2000),
+    tasks: recent(tasks)
+      .slice(0, 12)
+      .map((row) => values(row, ["taskId", "task", "owner", "ownerId", "status", "summary", "blocker", "next", "at"])),
+    events: records.slice(0, 8).map((row) => ({
+      ...values(row, [
+        "eventId",
+        "at",
+        "taskId",
+        "actor",
+        "actorId",
+        "provider",
+        "kind",
+        "summary",
+        "verification",
+        "evidence",
+        "corrects"
+      ]),
+      correctedBy: corrections.get(row.id)?.values.eventId
+    })),
+    artifacts: records
+      .flatMap((row) => outputs.get(row.id) ?? [])
+      .slice(0, 5)
+      .map((row) => values(row, ["eventId", "at", "taskId", "name", "version", "reference"]))
+  };
+}

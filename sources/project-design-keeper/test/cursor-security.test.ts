@@ -376,7 +376,12 @@ async function waitForFile(path: string, timeoutMs = 10_000): Promise<void> {
   }
 }
 
-async function waitForExactFile(path: string, expected: string, timeoutMs: number): Promise<void> {
+async function waitForExactFile(
+  path: string,
+  expected: string,
+  timeoutMs: number,
+  label = "cursor descendant stop acknowledgement"
+): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   let lastObserved: string | undefined;
   for (;;) {
@@ -389,8 +394,8 @@ async function waitForExactFile(path: string, expected: string, timeoutMs: numbe
     if (Date.now() >= deadline) {
       throw new Error(
         lastObserved === undefined
-          ? `cursor descendant stop acknowledgement timed out after ${timeoutMs} ms`
-          : "cursor descendant stop acknowledgement did not match its nonce"
+          ? `${label} timed out after ${timeoutMs} ms`
+          : `${label} did not match the expected content`
       );
     }
     await new Promise<void>((accept) => setTimeout(accept, 10));
@@ -545,8 +550,11 @@ describe("authenticated cursor codec", () => {
       )
     ];
     await withCursorChildren(children, async () => {
-      await Promise.all([waitForFile(readyA), waitForFile(readyB)]);
-      expect(await readFile(readyA, "utf8")).not.toBe(await readFile(readyB, "utf8"));
+      expect(children[0]!.pid).not.toBe(children[1]!.pid);
+      await Promise.all([
+        waitForExactFile(readyA, `${children[0]!.pid}\n`, 10_000, "cursor child A ready PID"),
+        waitForExactFile(readyB, `${children[1]!.pid}\n`, 10_000, "cursor child B ready PID")
+      ]);
       await writeFile(barrier, "start\n", { encoding: "utf8", flag: "wx" });
       const [tokenA, tokenB] = await Promise.all(children.map(({ completion }) => completion));
 

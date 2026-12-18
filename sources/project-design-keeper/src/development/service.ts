@@ -1,0 +1,376 @@
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+import { setupPlan, progressPlan, readContext } from "./plan.js";
+import { withLuojian } from "./transport.js";
+import { report } from "./report.js";
+import { createReview } from "./review.js";
+import {
+  checkText,
+  developmentStore,
+  hash,
+  identifier,
+  recordSchema,
+  reviewReasons,
+  rootInput,
+  short,
+  type Binding,
+  type Pending,
+  type State
+} from "./state.js";
+import type { Snapshot, Target } from "./types.js";
+
+const scope = { root: rootInput, module: short.optional() };
+const id = z.string().regex(/^[A-Za-z_][A-Za-z0-9_-]{0,63}$/);
+const day = z.string().date();
+export const inputs = {
+  development_bind: z
+    .object({
+      root: rootInput,
+      projectId: id,
+      module: short,
+      pageId: id.optional(),
+      resourceId: id.optional(),
+      parentPageId: id.optional(),
+      detach: z.boolean().optional()
+    })
+    .strict(),
+  development_context: z.object({ ...scope, taskId: short.optional(), localOnly: z.boolean().optional() }).strict(),
+  development_record: z
+    .object({
+      ...scope,
+      turn: identifier.optional(),
+      milestone: identifier.optional(),
+      needsReview: z.boolean().optional(),
+      progress: recordSchema
+    })
+    .strict(),
+  development_report: z
+    .object({
+      ...scope,
+      taskId: short.optional(),
+      member: short.optional(),
+      from: day.optional(),
+      to: day.optional(),
+      offset: z.number().int().min(0).optional(),
+      featureOnly: z.boolean().optional()
+    })
+    .strict(),
+  development_retry: z.object({ root: rootInput, eventId: identifier.optional() }).strict(),
+  development_review: z.object({ root: rootInput, eventId: identifier }).strict()
+};
+const choose = (state: State, module?: string) => {
+  const found = module
+    ? state.bindings.find((b) => b.module === module)
+    : state.bindings.length === 1
+      ? state.bindings[0]
+      : undefined;
+  if (!found) throw Error("请用 development_context 核对目录绑定并指定唯一模块。");
+  return found;
+};
+const byKey = (state: State, key: string) => {
+  const binding = state.bindings.find((b) => b.key === key);
+  if (!binding) throw Error("模块已解绑。");
+  return binding;
+};
+const fields = (root: string, b: Binding) => ({
+  本地工程: root,
+  服务器: b.origin,
+  项目编号: b.projectId,
+  功能模块: b.module,
+  功能页面: b.pageId,
+  智能表格: b.resourceId,
+  写入身份: b.actor.nickname + " · " + b.actor.authProvider + (b.actor.userId ? " · " + b.actor.userId : "（仅署名）")
+});
+const receipt = (state: State, p: Pending, revision: number, result: "saved" | "discarded") => {
+  const { at, id, ...content } = p.event;
+  state.pending = state.pending.filter((i) => i.event.id !== id);
+  state.receipts.push({ id, contentHash: hash(content), turn: p.turn, key: p.key, revision, result });
+  return { eventId: id, status: result, revision };
+};
+const revisionOf = (s: Snapshot) => s.project.revision;
+function checkPreview(snapshot: Snapshot, steps: unknown, expected: string) {
+  if (hash([revisionOf(snapshot), steps]) !== expected) throw Error("工程已变化，请重新预览。");
+}
+
+export function createDevelopment(store = developmentStore(), online = withLuojian, review = createReview()) {
+  async function boundRoot(input: string) {
+    const root = await store.find(input);
+    if (!root) throw Error("请先绑定工程和功能模块。");
+    return root;
+  }
+  async function bind(input: z.infer<typeof inputs.development_bind>) {
+    const root = input.detach ? await boundRoot(input.root) : await store.canonical(input.root);
+    const { projectId, module, parentPageId } = input;
+    const before = await store.read(root);
+    const old = before.bindings.find((b) => b.module === module);
+    if (input.detach) {
+      if (!old || old.projectId !== projectId) throw Error("未找到对应的工程绑定。");
+      return review.open({
+        title: "解除研发记录绑定",
+        fields: {
+          ...fields(root, old),
+          将移除的待发记录: String(before.pending.filter((p) => p.key === old.key).length) + " 条"
+        },
+        description: "停止本机此模块的同步并移除本地待发记录。络简中已提交的数据会保留。",
+        accept: "解除绑定",
+        cancel: "保留绑定",
+        decide: async (ok) => {
+          if (!ok) return "已保留绑定。";
+          return store.access(
+            root,
+            async (state) => {
+              if (hash(state) !== hash(before)) throw Error("状态已变化。");
+              state.bindings = state.bindings.filter((b) => b.key !== old.key);
+              state.pending = state.pending.filter((p) => p.key !== old.key);
+              return "已解除绑定。";
+            },
+            true
+          );
+        }
+      });
+    }
+    checkText(input.module);
+    const target: Target = {
+      projectId,
+      module,
+      parentPageId,
+      pageId: input.pageId ?? old?.pageId ?? "pdk_feature_" + hash([projectId, module]).slice(0, 20),
+      resourceId: input.resourceId ?? old?.resourceId ?? "pdk_development"
+    };
+    if (old && (old.projectId !== projectId || old.resourceId !== target.resourceId || old.pageId !== target.pageId))
+      throw Error("该模块已有绑定。请先解除原绑定。");
+    return online(projectId, old, async ({ snapshot }) => {
+      const { actor, origin, workspaceId, project } = snapshot;
+      const binding: Binding = {
+        ...target,
+        actor,
+        origin,
+        workspaceId,
+        generation: randomUUID(),
+        key: hash([workspaceId, projectId, target.pageId])
+      };
+      const plan = setupPlan(snapshot, target);
+      const digest = hash([revisionOf(snapshot), plan.steps]);
+      return review.open({
+        title: "绑定络简研发记录",
+        fields: {
+          项目: project.name,
+          ...fields(root, binding),
+          页面名称: project.pages.find((p) => p.id === target.pageId)?.title ?? "将新建",
+          表格名称: project.resources.find((r) => r.id === target.resourceId)?.name ?? "将新建开发跟踪表"
+        },
+        description:
+          "此目录及其子目录启用研发记录。日常进展自动维护功能摘要、开发历程、任务和成果。决策、验收、敏感内容与修改他人维护的内容需另行确认。同一资料的所有可见引用都能查看表中记录。",
+        changes: plan.steps,
+        accept: "确认绑定并启用",
+        cancel: "取消",
+        decide: async (ok) => {
+          if (!ok) return "已取消，未启用同步。";
+          return store.access(
+            root,
+            async (state) => {
+              if (hash(state.bindings) !== hash(before.bindings)) throw Error("绑定已变化。");
+              if (state.bindings.some((b) => b.key === binding.key && b.module !== module))
+                throw Error("页面已绑定至其他模块。");
+              await online(projectId, binding, async (client) => {
+                const next = setupPlan(client.snapshot, target);
+                checkPreview(client.snapshot, next.steps, digest);
+                if (next.steps.length) await client.commit(next.steps, "bind_" + digest.slice(0, 30));
+              });
+              state.bindings = state.bindings.filter((b) => b.module !== module).concat(binding);
+              return "已绑定，可在 Codex 中继续开发。";
+            },
+            true
+          );
+        }
+      });
+    });
+  }
+  async function context(input: z.infer<typeof inputs.development_context>) {
+    const root = await store.find(input.root);
+    if (!root) return { bound: false };
+    const state = await store.read(root);
+    const local = {
+      bound: !!state.bindings.length,
+      root,
+      modules: state.bindings.map((b) => ({
+        projectId: b.projectId,
+        module: b.module,
+        pageId: b.pageId,
+        resourceId: b.resourceId
+      })),
+      pending: state.pending.map((p) => ({
+        eventId: p.event.id,
+        taskId: p.event.taskId,
+        module: byKey(state, p.key).module,
+        reasons: p.reasons
+      })),
+      recent: state.receipts.slice(-8).map(({ id, revision, result }) => ({ id, revision, result }))
+    };
+    if (input.localOnly || !state.bindings.length || (!input.module && state.bindings.length > 1)) return local;
+    const b = choose(state, input.module);
+    return online(b.projectId, b, async ({ snapshot }) => ({ ...local, ...readContext(snapshot, b, input.taskId) }));
+  }
+  async function submit(root: string, eventId: string) {
+    return store.access(
+      root,
+      async (state) => {
+        const p = state.pending.find((x) => x.event.id === eventId);
+        if (!p) {
+          const prior = state.receipts.find((r) => r.id === eventId);
+          return prior ? { eventId, status: prior.result, revision: prior.revision } : { eventId, status: "not_found" };
+        }
+        const b = byKey(state, p.key);
+        if (!p.reasons.length) {
+          try {
+            return await online(b.projectId, b, async (client) => {
+              const plan = progressPlan(client.snapshot, b, p.event, false);
+              if (plan.reasons.length && !plan.duplicate) {
+                p.reasons = plan.reasons;
+                return { eventId, status: "review_required", reasons: p.reasons };
+              }
+              const rev = plan.duplicate ? revisionOf(client.snapshot) : await client.commit(plan.steps, eventId);
+              return receipt(state, p, rev, "saved");
+            });
+          } catch (error) {
+            return { eventId, status: "queued", message: error instanceof Error ? error.message : "同步失败。" };
+          }
+        }
+        return { eventId, status: "review_required", reasons: p.reasons };
+      },
+      true
+    );
+  }
+  async function record(input: z.infer<typeof inputs.development_record>) {
+    const root = await boundRoot(input.root);
+    const { progress, turn = "", milestone, needsReview = false } = input;
+    checkText(progress);
+    if (progress.kind === "correction" && !progress.corrects) throw Error("更正记录必须引用原记录。");
+    if (progress.corrects && progress.kind !== "correction") throw Error("引用原记录更正时请使用 correction 类型。");
+    if (progress.kind === "delivery" && !progress.artifacts.length) throw Error("交付需要成果引用。");
+    const pending = await store.access(
+      root,
+      async (state) => {
+        const b = choose(state, input.module);
+        const id =
+          "dev_" +
+          hash([b.key, b.actor.userId || b.actor.nickname, progress.taskId, milestone || turn || hash(progress)]).slice(
+            0,
+            36
+          );
+        const prior = state.receipts.find((r) => r.id === id);
+        if (prior) {
+          if (prior.contentHash !== hash(progress)) throw Error("同一阶段已提交其他内容，请明确新阶段或追加更正。");
+          return { id, status: prior.result, revision: prior.revision };
+        }
+        const existing = state.pending.find((p) => p.event.id === id);
+        if (existing) {
+          const { id: _id, at, ...rest } = existing.event;
+          if (hash(rest) !== hash(progress)) throw Error("同一阶段已有待发内容，请先处理。");
+          if (needsReview && !existing.review) {
+            existing.review = true;
+            existing.reasons = [...new Set([...existing.reasons, ...reviewReasons(existing.event, true)])];
+          }
+        } else {
+          if (state.pending.length >= 100) throw Error("待处理记录已达 100 条，请处理后重试。");
+          const event = { ...progress, id, at: new Date().toISOString() };
+          state.pending.push({
+            event,
+            key: b.key,
+            turn,
+            review: needsReview,
+            reasons: reviewReasons(event, needsReview)
+          });
+        }
+        return { id };
+      },
+      true
+    );
+    if (pending.status) return { eventId: pending.id, status: pending.status, revision: pending.revision };
+    return submit(root, pending.id);
+  }
+  async function openReview(input: z.infer<typeof inputs.development_review>) {
+    const root = await boundRoot(input.root);
+    const state = await store.read(root);
+    const pending = state.pending.find((p) => p.event.id === input.eventId);
+    if (!pending) throw Error("找不到未处理记录。");
+    const b = byKey(state, pending.key);
+    const event = pending.event;
+    const preview = await online(b.projectId, b, async ({ snapshot }) => {
+      const plan = progressPlan(snapshot, b, event, true);
+      return { plan, revision: revisionOf(snapshot), digest: hash([revisionOf(snapshot), plan.steps]) };
+    });
+    if (preview.plan.duplicate)
+      return store.access(
+        root,
+        async (state) => {
+          const p = state.pending.find((p) => p.event.id === event.id);
+          if (!p || hash(p) !== hash(pending)) throw Error("记录已变化。");
+          return receipt(state, p, preview.revision, "saved");
+        },
+        true
+      );
+    return review.open({
+      title: "核对开发记录",
+      description: [...new Set([...pending.reasons, ...preview.plan.reasons])].join("、") || "请核对待发记录。",
+      fields: {
+        ...fields(root, b),
+        任务: event.taskId + " · " + event.task,
+        工作摘要: event.summary,
+        具体工作: event.details,
+        验证: event.verification,
+        依据: event.evidence.join("\n"),
+        当前实现: event.current,
+        阻塞: event.blocker,
+        下一步: event.next,
+        成果: event.artifacts.map((a) => a.name + " " + a.version + " " + a.reference).join("\n")
+      },
+      changes: preview.plan.steps,
+      accept: "确认写入",
+      cancel: "丢弃此记录",
+      decide: async (ok) =>
+        store.access(
+          root,
+          async (current) => {
+            const p = current.pending.find((p) => p.event.id === event.id);
+            if (!p || hash(p) !== hash(pending) || byKey(current, p.key).generation !== b.generation)
+              throw Error("待发内容已变化。");
+            if (!ok) {
+              receipt(current, p, 0, "discarded");
+              return "已丢弃本条记录，未写入络简。";
+            }
+            return online(b.projectId, b, async (client) => {
+              const plan = progressPlan(client.snapshot, b, event, true);
+              checkPreview(client.snapshot, plan.steps, preview.digest);
+              const rev = await client.commit(plan.steps, event.id);
+              receipt(current, p, rev, "saved");
+              return "已保存至络简。工程修订号 " + rev + "。";
+            });
+          },
+          true
+        )
+    });
+  }
+  return {
+    development_bind: bind,
+    development_context: context,
+    development_record: record,
+    development_review: openReview,
+    async development_retry(input: z.infer<typeof inputs.development_retry>) {
+      const root = await boundRoot(input.root);
+      const waiting = (await store.read(root)).pending
+        .filter((p) => (input.eventId ? p.event.id === input.eventId : !p.reasons.length))
+        .slice(0, 5);
+      const results = [];
+      for (const p of waiting) results.push(await submit(root, p.event.id));
+      return { results };
+    },
+    async development_report(input: z.infer<typeof inputs.development_report>) {
+      const root = await boundRoot(input.root);
+      const b = choose(await store.read(root), input.module);
+      if (input.from && input.to && input.from > input.to) throw Error("开始日期晚于结束日期。");
+      return online(b.projectId, b, async ({ snapshot }) => report(snapshot, b, input));
+    },
+    close: review.close
+  };
+}

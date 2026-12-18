@@ -7,7 +7,6 @@ const policy = {
   accessMode: z.enum(["protected", "public-read", "open", "wps"]),
   setEditorPassword: z.boolean().optional().describe("Use locally configured newPassword. Required for new password-protected projects."),
   readerPasswordMode: z.enum(["set", "clear"]).optional().describe("For protected mode only. Set uses newReaderPassword. Omit to preserve."),
-  wpsMembers: z.array(z.object({ companyId: z.string(), userId: z.string(), role: z.enum(["reader", "editor"]) }).strict()).optional()
 };
 const create = { name: z.string().min(1), ...policy };
 const ticket = { importId: z.string().regex(/^i_[a-f0-9]{32}$/) };
@@ -21,8 +20,10 @@ export function registerProjects(tool, client) {
     const value = await client.request("v1/" + view, { signal });
     return part(client, value, range);
   });
-  tool("join_project", "Join a server project with the local credential. Returns current revision and actual session role when issued. Join once per session.", project,
+  tool("join_project", "Join a project using local authorization. For MCP_LOGIN_PENDING show loginUrl to the user and call join_project again after browser approval. Never request passwords or cookies.", project,
     ({ projectId }, signal) => client.join(projectId, signal), "session");
+  tool("logout_project", "Only on explicit request, revoke the saved browser grant for this project and profile role and forget the in-memory session. Does not change explicit profile credentials.", project,
+    ({ projectId }, signal) => client.browser.logout(projectId, signal), "write");
   tool("open_example", "Open or initialize the server example for the private local demoKey.", {}, async (_, signal) => {
     client.writable();
     if (!config.demoKey) throw new Problem("DEMO_KEY", "Configure a private 64-character hexadecimal demoKey.");
@@ -41,7 +42,7 @@ export function registerProjects(tool, client) {
     return client.accept(await client.request("v1/projects", { method: "POST", signal, identity: true,
       body: { name, home, pages, resources, documents, nickname: config.nickname, ...client.policy(input) } }));
   }, "write");
-  tool("set_access", "Change access or WPS members. Invalidates existing sessions. Use only for an explicit access change.", {
+  tool("set_access", "Change non-WPS access. Manage WPS members only from the local server administration page. Invalidates existing sessions. Use only for an explicit access change.", {
     ...project, expectedRevision: revision, ...policy
   }, async (input, signal) => {
     const { projectId, expectedRevision } = input;

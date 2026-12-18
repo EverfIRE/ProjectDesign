@@ -17,6 +17,12 @@ const expectedTools = [
   "analyze_redundancy",
   "apply_update",
   "detect_drift",
+  "development_bind",
+  "development_context",
+  "development_record",
+  "development_report",
+  "development_retry",
+  "development_review",
   "get_settings",
   "open_settings",
   "preview_update",
@@ -146,7 +152,7 @@ function expectProtocolResult(result: Awaited<ReturnType<Client["callTool"]>>): 
 }
 
 describe("Project Design Keeper MCP protocol", () => {
-  test("lists exactly twelve tools with safe instructions and accurate annotations", async () => {
+  test("lists exactly eighteen tools with safe instructions and accurate annotations", async () => {
     await withClient(async (client) => {
       const listed = await client.listTools();
       expect(listed.tools.map((tool) => tool.name).sort()).toEqual(expectedTools);
@@ -162,6 +168,13 @@ describe("Project Design Keeper MCP protocol", () => {
           readOnlyHint: true,
           destructiveHint: false,
           openWorldHint: false
+        });
+      }
+      for (const name of expectedTools.filter(name => name.startsWith("development_"))) {
+        expect(byName[name].annotations).toMatchObject({
+          readOnlyHint: name === "development_context" || name === "development_report",
+          destructiveHint: name === "development_bind" || name === "development_review",
+          openWorldHint: true
         });
       }
       expect(byName.preview_update.annotations).toMatchObject({
@@ -184,7 +197,13 @@ describe("Project Design Keeper MCP protocol", () => {
       const schemas = Object.fromEntries(listed.tools.map((tool) => [tool.name, tool.inputSchema]));
       expect(Object.keys(schemas).sort()).toEqual(expectedTools);
 
-      const expectedProperties: Record<string, string[]> = {
+      const expectedProperties: Record<typeof expectedTools[number], string[]> = {
+        development_bind: ["root", "projectId", "module", "pageId", "resourceId", "parentPageId", "detach"],
+        development_context: ["root", "module", "taskId", "localOnly"],
+        development_record: ["root", "module", "turn", "milestone", "needsReview", "progress"],
+        development_report: ["root", "module", "taskId", "member", "from", "to", "offset", "featureOnly"],
+        development_retry: ["root", "eventId"],
+        development_review: ["root", "eventId"],
         scan_scope: ["root", "path", "previousSnapshot", "view", "cursor", "limit"],
         search_evidence: ["root", "path", "query", "domain", "domains", "status", "statuses"],
         detect_drift: ["root", "path", "previousSnapshot", "sourceRevision", "pack", "requiredEvidence", "view", "cursor", "limit"],
@@ -196,7 +215,13 @@ describe("Project Design Keeper MCP protocol", () => {
         validate_pack: ["root", "pack"],
         get_settings: [], open_settings: [], read_preview: ["root", "changesetId", "cursor"]
       };
-      const expectedRequired: Record<string, string[]> = {
+      const expectedRequired: Record<typeof expectedTools[number], string[]> = {
+        development_bind: ["root", "projectId", "module"],
+        development_context: ["root"],
+        development_record: ["root", "progress"],
+        development_report: ["root"],
+        development_retry: ["root"],
+        development_review: ["root", "eventId"],
         scan_scope: [],
         search_evidence: ["query"],
         detect_drift: [],
@@ -209,7 +234,8 @@ describe("Project Design Keeper MCP protocol", () => {
         get_settings: [], open_settings: [], read_preview: ["root", "changesetId"]
       };
 
-      for (const [name, propertyNames] of Object.entries(expectedProperties)) {
+      for (const name of expectedTools) {
+        const propertyNames = expectedProperties[name];
         const schema = schemas[name] as {
           properties?: Record<string, unknown>;
           required?: string[];
@@ -220,6 +246,26 @@ describe("Project Design Keeper MCP protocol", () => {
         expect(schema.additionalProperties).toBe(false);
         expect(JSON.stringify(schema)).not.toMatch(/"(?:approved|approval|confirmation|token|nonce|digest|diffDigest)"\s*:/iu);
       }
+    });
+  });
+
+  test("publishes a strict milestone and artifact contract without writable actor or confirmation fields", async () => {
+    await withClient(async (client) => {
+      const record = (await client.listTools()).tools.find(tool => tool.name === "development_record")!;
+      const progress = record.inputSchema.properties!.progress as {
+        properties: { artifacts: { items: { properties: object; required: string[]; additionalProperties: boolean } } };
+        required: string[];
+        additionalProperties: boolean;
+      };
+      expect(Object.keys(progress.properties).sort()).toEqual([
+        "artifacts", "blocker", "corrects", "current", "details", "evidence", "kind", "next", "summary", "task", "taskId", "verification"
+      ]);
+      expect([...progress.required].sort()).toEqual(["evidence", "kind", "summary", "task", "taskId", "verification"]);
+      expect(progress.additionalProperties).toBe(false);
+      const artifact = progress.properties.artifacts.items;
+      expect(Object.keys(artifact.properties).sort()).toEqual(["name", "reference", "version"]);
+      expect([...artifact.required].sort()).toEqual(["name", "reference", "version"]);
+      expect(artifact.additionalProperties).toBe(false);
     });
   });
 
@@ -540,7 +586,7 @@ describe("Project Design Keeper MCP protocol", () => {
     });
   });
 
-  test("calls all nine tools through the SDK with content and structuredContent", async () => {
+  test("calls the core knowledge pack tools through the SDK with content and structuredContent", async () => {
     const project = currentFixture();
     const legacyPack = await writeCanonicalPackFixture(project);
     await mkdir(join(project.repository, "docs", "project-design"), { recursive: true });

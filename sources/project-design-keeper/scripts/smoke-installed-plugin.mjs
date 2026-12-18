@@ -11,6 +11,7 @@ const exactPackageFiles = [
   ".codex-plugin/plugin.json",
   ".mcp.json",
   "dist/index.js",
+  "hooks/hooks.json",
   "package.json",
   "skills/distill-project-design/agents/openai.yaml",
   "skills/distill-project-design/assets/knowledge-pack/architecture.md.template",
@@ -30,6 +31,7 @@ const exactPackageFiles = [
   "skills/distill-project-design/assets/project-design-context/SKILL.md",
   "skills/distill-project-design/references/document-contract.md",
   "skills/distill-project-design/references/knowledge-model.md",
+  "skills/distill-project-design/references/luojian-development.md",
   "skills/distill-project-design/references/mcp-tools.md",
   "skills/distill-project-design/references/workflow.md",
   "skills/distill-project-design/SKILL.md"
@@ -39,6 +41,12 @@ const exactTools = [
   "analyze_redundancy",
   "apply_update",
   "detect_drift",
+  "development_bind",
+  "development_context",
+  "development_record",
+  "development_report",
+  "development_retry",
+  "development_review",
   "get_settings",
   "open_settings",
   "preview_update",
@@ -703,11 +711,14 @@ async function validateInstalledIdentity(root) {
   const pkg = readJson(installedFiles.get("package.json"), "Installed package manifest");
   const configuration = readJson(installedFiles.get(".mcp.json"), "Installed MCP manifest");
   assert.equal(plugin.name, "project-design-keeper", "Wrong installed package identity in plugin manifest");
-  assert.equal(plugin.version, "1.1.1", "Wrong installed package identity in plugin manifest");
+  assert.equal(plugin.version, "1.2.0", "Wrong installed package identity in plugin manifest");
   assert.equal(plugin.skills, "./skills/", "Wrong installed package skill root");
   assert.equal(plugin.mcpServers, "./.mcp.json", "Wrong installed package MCP manifest");
+  assert.equal(plugin.hooks, "./hooks/hooks.json", "Wrong installed package hook path");
+  assert.equal(createHash("sha256").update(installedFiles.get("hooks/hooks.json")).digest("hex"),
+    "4d1d02d09a8c21b13f63628398dcb1e01b55869b5309960922de61d28f9e1bdf", "Unexpected Keeper lifecycle hook configuration");
   assert.equal(pkg.name, "project-design-keeper", "Wrong installed package identity in package manifest");
-  assert.equal(pkg.version, "1.1.1", "Wrong installed package identity in package manifest");
+  assert.equal(pkg.version, "1.2.0", "Wrong installed package identity in package manifest");
   const parameters = configuration.mcpServers?.["project-design-keeper"];
   assert.deepEqual(parameters, { command: "node", args: ["dist/index.js"], cwd: "." }, "Wrong installed package MCP command");
   return { parameters, installedFiles };
@@ -764,7 +775,7 @@ const transport = new StdioClientTransport({
   env: childEnvironment,
   stderr: "pipe"
 });
-const client = new Client({ name: "keeper-installed-smoke", version: "1.1.1" });
+const client = new Client({ name: "keeper-installed-smoke", version: "1.2.0" });
 let operationError;
 let stderr = "";
 let stderrBytes = 0;
@@ -796,7 +807,7 @@ try {
   await assert.rejects(lstat(outputPath), { code: "ENOENT" });
   await client.connect(transport);
   const names = (await client.listTools()).tools.map((tool) => tool.name).sort();
-  assert.deepEqual(names, exactTools, "Installed MCP tool catalog must contain the exact twelve sorted tools");
+  assert.deepEqual(names, exactTools, `Installed MCP tool catalog must contain the exact ${exactTools.length} sorted tools`);
 
   const validation = await client.callTool({
     name: "validate_pack",

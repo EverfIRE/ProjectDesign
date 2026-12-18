@@ -1,5 +1,16 @@
 # Changelog
 
+## luojian-mcp 1.0.4
+
+- 受保护工程支持在浏览器登录并授权本机 MCP。重启客户端后可复用有效授权，切换账号前可通过 `logout_project` 撤销。
+- 读取遇到会话失效时可恢复一次，写入结果不明时须先核对修订。项目概览可返回服务端的编辑指引。详见[版本说明](docs/releases/luojian-mcp-1.0.4.md)。
+
+## project-design-keeper 1.2.0
+
+- 新增按功能维护的络简文档与关联任务、开发记录、交付成果。支持日期、任务和成员筛选，以及实现摘要前后对照。
+- 新增 Codex Skill 和 Hooks 协同记录。首次绑定需本人确认，普通进展支持自动提交和断线重试，重要事项保留浏览器审核。详见[使用指南](docs/releases/project-design-keeper-1.2.0.md)。
+- 修复 macOS APFS 暂存普通文件时触发的目录身份误判，保留目录替换及意外变动检查。
+
 ## luojian-mcp 1.0.3
 
 - `read_project` 和 `save_file` 支持工程、页面、资料和图表的 Markdown。原有按页面 ID 读取的调用方式继续有效。

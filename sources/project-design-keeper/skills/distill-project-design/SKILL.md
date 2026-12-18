@@ -1,6 +1,6 @@
 ---
 name: distill-project-design
-description: Use when a project needs its product, gameplay, technical architecture, module contracts, design decisions, or engineering conventions initialized, refreshed, audited for drift, or distilled into reusable agent context.
+description: Use when a project needs its product, gameplay, technical architecture, module contracts, design decisions, or engineering conventions initialized, refreshed, audited for drift, or distilled into reusable agent context, or for Codex development progress, evidence and deliveries in a bound Luojian (络简) project.
 ---
 
 # Distill Project Design
@@ -8,6 +8,10 @@ description: Use when a project needs its product, gameplay, technical architect
 ## Overview
 
 Maintain an evidence-backed Project Design Keeper memory layer. Initialize, refresh, audit, or distill task context; never substitute stored knowledge for a user decision.
+
+## Luojian development workflow
+
+For 络简研发记录, module binding, ongoing task progress, handoff, daily or weekly summaries, or a Keeper development hook, follow [luojian-development.md](references/luojian-development.md). Use the dedicated development tools. Ordinary evidence-backed milestones sync only after human binding. Require human review for acceptance, decisions, sensitive information and edits to another person's work, even in Easy mode. Never send transcripts. This workflow does not initialize or alter the local knowledge pack. The following pack workflow applies only when maintaining local design knowledge.
 
 ## Start the Run
 

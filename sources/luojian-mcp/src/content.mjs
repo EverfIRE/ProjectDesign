@@ -185,7 +185,7 @@ export function registerContent(tool, client) {
     name: z.string().optional(), ...slice
   }, (input, signal) => catalog(client, input, signal));
 
-  tool("read_project", "Read fresh server data. Use id for page, document or resource, blockId for one block. Query supports q, tag, archived, parentId. Follow compact resourceId references with resource. For Markdown choose scope and continue with nextOffset and atRevision in the same session.", {
+  tool("read_project", "Before edits read overview and layout for editingGuide, hierarchy and shared references. Use id for page, document or resource, blockId for one block. Query supports q, tag, archived, parentId. Follow compact resourceId references with resource. For Markdown choose scope and continue with nextOffset and atRevision in the same session.", {
     ...project, view: z.enum(Object.keys(views)).default("overview"), ...markdownTarget, blockId: id.optional(),
     query, ...slice
   }, async ({ projectId, view, scope, id, blockId, query, ...range }, signal) => {
@@ -196,7 +196,7 @@ export function registerContent(tool, client) {
     if (scope !== undefined) throw new Problem("INPUT", "Use scope only for Markdown.");
     const path = views[view].replace(":id", () => required(id, "id")).replace(":blockId", () => required(blockId, "blockId"));
     const value = await client.project(projectId, path, { query, signal });
-    return part(client, view === "overview" ? overview(value.project) : value, range);
+    return part(client, view === "overview" ? { ...overview(value.project), editingGuide:value.editingGuide } : value, range);
   });
 
   const edit = {

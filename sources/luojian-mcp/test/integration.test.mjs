@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdtemp, mkdir, rm, writeFile, readFile } from "node:fs/promises";
+import { request } from "node:https";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -15,12 +16,13 @@ const source = file => import(pathToFileURL(path.resolve(root, file)).href);
 const gif = Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64");
 const bundledServer = path.resolve(import.meta.dirname, "../../../plugins/luojian-mcp/dist/server.cjs");
 
-async function fixture(t, tls = false, address) {
+async function fixture(t, tls = false, address, options = {}) {
   const { createApp } = await source("server/app.js");
   const dir = await mkdtemp(path.join(tmpdir(), "luojian-mcp-test-"));
   const files = path.join(dir, "exchange");
   await mkdir(files);
   const app = await createApp({
+    ...options,
     host: address || "127.0.0.1", port: 0, dataDir: path.join(dir, "data"), automationTickMs: 0, tls: tls ? {} : undefined,
     ...(address && {httpAddress:address,httpPort:0}),
     wpsOAuthClient: {
@@ -375,30 +377,38 @@ test("live service: form publication, bound ticket, attachment submission and un
 });
 
 test("live service: verified WPS membership, role changes and contact editing using a local fake identity provider", { skip: !root }, async t => {
-  const { login, env } = await fixture(t);
+  const { fixtureGrants } = await source("tests/helpers/wps-access-fixture.js");
+  const grants = fixtureGrants();
+  const { login, env, app } = await fixture(t, false, undefined, grants.options);
   const { createResource } = await source("public/core/resources.js");
   const { smartAutomationContactId } = await source("public/core/smart-document-contact-actor.js");
   const owner = await connect(t, { ...env, LUOJIAN_WPS_IDENTITY: await login("owner") });
   const member = await connect(t, { ...env, LUOJIAN_WPS_IDENTITY: await login("member") });
   const person = { companyId: "local", userId: "member" };
   const table = createResource("smartTable", { id: "contacts", name: "Contacts" });
+  grants.seed({ name: "WPS", accessMode: "wps", wpsMembers: [{ ...person, role: "reader" }] });
   const created = await owner.call("create_project", {
-    name: "WPS", accessMode: "wps", wpsMembers: [{ ...person, role: "reader" }], resources: [table]
+    name: "WPS", accessMode: "wps", resources: [table]
   });
   assert.equal(created.access.canManageAccess, true);
   const target = { projectId: created.projectId };
   assert.equal((await member.call("join_project", target)).role, "reader");
-  const change = { ...target, expectedRevision: 0, accessMode: "wps", wpsMembers: [{ ...person, role: "editor" }] };
+  const change = { ...target, expectedRevision: 0, accessMode: "wps" };
   await member.call("set_access", change, "READ_ONLY");
-  await owner.call("set_access", change);
+  const editors = [{ ...person, role: "editor" }];
+  const legacy = await owner.raw("set_access", { ...change, wpsMembers: editors });
+  assert.equal(legacy.isError, true);
+  assert.match(legacy.content[0].text, /wpsMembers/);
+  assert.equal((await grants.update(app, target.projectId, editors)).status, 200);
   await member.call("read_project", target, "AUTH_REQUIRED");
   const joined = await member.call("join_project", target);
   assert.equal(joined.role, "editor");
   assert.equal(joined.nickname, "Fixture member");
   assert.equal(joined.access.canManageAccess, false);
-  const denied = await member.raw("set_access", { ...change, expectedRevision: 1, wpsMembers: [] });
+  const denied = await member.raw("set_access", { ...change, expectedRevision: 1 });
   assert.equal(denied.isError, true);
   assert.equal(JSON.parse(denied.content[0].text).status, 403);
+  await owner.call("join_project", target);
   const { resource } = await owner.call("read_project", { ...target, view: "resource", id: "contacts" });
   const smartTable = structuredClone(resource.smartTable);
   smartTable.tables[0].title = "Edited";
@@ -411,7 +421,51 @@ test("live service: verified WPS membership, role changes and contact editing us
   });
   assert.equal(result.revision, 2);
   assert.equal(result.contactReminder, undefined);
-  await owner.call("set_access", { ...change, expectedRevision: 2, wpsMembers: [] });
+  assert.equal((await grants.update(app, target.projectId, [])).status, 200);
   await member.call("read_project", target, "AUTH_REQUIRED");
   await member.call("join_project", target, "WPS_NOT_MEMBER");
+});
+
+test("manual browser approval persists across MCP processes until explicit logout", { skip: !root }, async t => {
+  const { url, caFile, env } = await fixture(t, true);
+  const ca = await readFile(caFile);
+  const profile = { ...env, LUOJIAN_CA_FILE: caFile };
+  const post = (route, body, headers = {}) => new Promise((resolve, reject) => {
+    const req = request(url + "/api/" + route, {
+      method: "POST", ca, headers: { "Content-Type": "application/json", ...headers }
+    }, res => {
+      const chunks = [];
+      res.on("data", chunk => chunks.push(chunk)).on("error", reject).on("end", () => {
+        try {
+          assert.ok([200, 201].includes(res.statusCode), "HTTP " + res.statusCode);
+          resolve({ data: JSON.parse(Buffer.concat(chunks).toString()), headers: res.headers });
+        } catch (error) { reject(error); }
+      });
+    });
+    req.on("error", reject).end(JSON.stringify(body));
+  });
+  const nickname = "Browser owner";
+  const created = await post("projects", {
+    name: "Consent", nickname, password: "fixture-editor", readerPassword: "fixture-reader", discoverable: false
+  });
+  const target = { projectId: created.data.project.id };
+  const first = await connect(t, profile);
+  const pending = await first.call("join_project", target, "MCP_LOGIN_PENDING");
+  const link = new URL(pending.loginUrl);
+  assert.equal(link.origin + link.pathname, url + "/mcp-login.html");
+  const decide = body => post("projects/" + target.projectId + "/assets/mcp-login",
+    { requestId: link.hash.slice(1), ...body },
+    { Origin: url, Cookie: created.headers["set-cookie"][0].split(";")[0] });
+  const { data } = await decide({ decision: "check" });
+  assert.equal(data.nickname, nickname);
+  await decide({ decision: "approve", identityKey: data.identityKey });
+  const approved = await first.call("join_project", target);
+  assert.equal(approved.nickname, nickname);
+  assert.equal(approved.token, undefined);
+  assert.equal(approved.grant, undefined);
+  await first.client.close();
+  const second = await connect(t, profile);
+  assert.equal((await second.call("join_project", target)).nickname, nickname);
+  assert.equal((await second.call("logout_project", target)).grantRemoved, true);
+  await second.call("join_project", target, "MCP_LOGIN_PENDING");
 });
