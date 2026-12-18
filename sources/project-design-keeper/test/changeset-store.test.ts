@@ -34,7 +34,8 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await removeProjectFixture(fixture);
-  if (cacheDirectory) await rm(cacheDirectory, { recursive: true, force: true });
+  // Windows can briefly report ENOTEMPTY while the hard-link fixture is being removed.
+  if (cacheDirectory) await rm(cacheDirectory, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
   fixture = undefined;
   cacheDirectory = undefined;
 });
