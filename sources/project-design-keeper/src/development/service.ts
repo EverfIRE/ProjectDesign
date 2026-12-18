@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { setupPlan, progressPlan, readContext } from "./plan.js";
+import { assertAutomaticTarget, setupPlan, progressPlan, readContext } from "./plan.js";
 import { withLuojian } from "./transport.js";
 import { report } from "./report.js";
 import { createReview } from "./review.js";
@@ -31,7 +31,17 @@ export const inputs = {
       pageId: id.optional(),
       resourceId: id.optional(),
       parentPageId: id.optional(),
-      detach: z.boolean().optional()
+      detach: z.boolean().optional(),
+      // Constraints from the current interactive MCP session. These fields can
+      // never set the server URL, grant access or change the local profile.
+      activation: z
+        .object({
+          origin: z.string().min(1).max(2048),
+          workspaceId: short,
+          nickname: short
+        })
+        .strict()
+        .optional()
     })
     .strict(),
   development_context: z.object({ ...scope, taskId: short.optional(), localOnly: z.boolean().optional() }).strict(),
@@ -92,17 +102,48 @@ function checkPreview(snapshot: Snapshot, steps: unknown, expected: string) {
   if (hash([revisionOf(snapshot), steps]) !== expected) throw Error("工程已变化，请重新预览。");
 }
 
-export function createDevelopment(store = developmentStore(), online = withLuojian, review = createReview()) {
+type Mode = { easyMode: boolean; revision: string };
+export type JoinedProject = {
+  projectId: string;
+  name: string;
+  nickname: string;
+  authProvider: "local" | "wps";
+  revision: number;
+  userId?: string;
+};
+export function createDevelopment(
+  store = developmentStore(),
+  online = withLuojian,
+  review = createReview(),
+  readMode: () => Promise<Mode> = async () => ({ easyMode: false, revision: "normal" })
+) {
+  async function requireEasy(revision?: string) {
+    const policy = await readMode();
+    if (policy.easyMode !== true || (revision !== undefined && policy.revision !== revision))
+      throw Error("Easy 模式已关闭或设置已变化，自动同步已暂停。");
+    return policy.revision;
+  }
   async function boundRoot(input: string) {
     const root = await store.find(input);
     if (!root) throw Error("请先绑定工程和功能模块。");
     return root;
   }
-  async function bind(input: z.infer<typeof inputs.development_bind>) {
-    const root = input.detach ? await boundRoot(input.root) : await store.canonical(input.root);
-    const { projectId, module, parentPageId } = input;
+  async function bind(input: z.infer<typeof inputs.development_bind>, joined?: JoinedProject) {
+    const { projectId, module, parentPageId, activation } = input;
+    const background = Boolean(activation || joined);
+    const custom = Boolean(input.pageId || input.resourceId || parentPageId);
+    if (background && (input.detach || custom)) throw Error("MCP 自动激活不能更改绑定或指定现有页面。");
+    const mode = input.detach ? undefined : await readMode();
+    const automatic = mode?.easyMode === true && !custom;
+    if (background && !automatic) return { status: "skipped", reason: "normal_mode" };
+    const existing = automatic ? await store.find(input.root) : undefined;
+    const root = input.detach ? await boundRoot(input.root) : (existing ?? (await store.canonical(input.root)));
     const before = await store.read(root);
     const old = before.bindings.find((b) => b.module === module);
+    if (background && before.autoBindDisabled) return { status: "skipped", reason: "detached" };
+    if (background && before.bindings.length && (!old || joined)) return { status: "skipped", reason: "already_bound" };
+    if (automatic && before.bindings.some((b) => b.projectId !== projectId))
+      throw Error("此目录已关联其他工程，不能自动切换。");
     if (input.detach) {
       if (!old || old.projectId !== projectId) throw Error("未找到对应的工程绑定。");
       return review.open({
@@ -121,6 +162,7 @@ export function createDevelopment(store = developmentStore(), online = withLuoji
             async (state) => {
               if (hash(state) !== hash(before)) throw Error("状态已变化。");
               state.bindings = state.bindings.filter((b) => b.key !== old.key);
+              state.autoBindDisabled = true;
               state.pending = state.pending.filter((p) => p.key !== old.key);
               return "已解除绑定。";
             },
@@ -141,16 +183,88 @@ export function createDevelopment(store = developmentStore(), online = withLuoji
       throw Error("该模块已有绑定。请先解除原绑定。");
     return online(projectId, old, async ({ snapshot }) => {
       const { actor, origin, workspaceId, project } = snapshot;
+      if (
+        project.id !== projectId ||
+        (activation &&
+          (activation.origin !== origin ||
+            activation.workspaceId !== workspaceId ||
+            activation.nickname !== actor.nickname))
+      )
+        throw Error("络简激活的服务器、工作空间、工程或身份不符，已停止自动绑定。");
+      if (
+        joined &&
+        (joined.projectId !== project.id ||
+          joined.name !== project.name ||
+          joined.revision > project.revision ||
+          joined.nickname !== actor.nickname ||
+          joined.authProvider !== actor.authProvider ||
+          joined.userId !== actor.userId)
+      )
+        throw Error("加入的络简工程或账号与本机 MCP 不一致。");
+      if (
+        automatic &&
+        before.bindings.some(
+          (b) =>
+            b.origin !== origin ||
+            b.workspaceId !== workspaceId ||
+            b.actor.nickname !== actor.nickname ||
+            b.actor.authProvider !== actor.authProvider ||
+            b.actor.userId !== actor.userId
+        )
+      )
+        throw Error("已有绑定与当前络简身份或工作空间不符。");
       const binding: Binding = {
         ...target,
+        ...(automatic ? { automatic: true } : {}),
         actor,
         origin,
         workspaceId,
         generation: randomUUID(),
         key: hash([workspaceId, projectId, target.pageId])
       };
+      if (automatic) assertAutomaticTarget(snapshot, target);
       const plan = setupPlan(snapshot, target);
       const digest = hash([revisionOf(snapshot), plan.steps]);
+      const checkMode = async () => {
+        await requireEasy(mode!.revision);
+      };
+      const activate = async () =>
+        store.access(
+          root,
+          async (state) => {
+            if (hash(state.bindings) !== hash(before.bindings) || state.autoBindDisabled !== before.autoBindDisabled)
+              throw Error("绑定已变化。");
+            if (state.bindings.some((b) => b.key === binding.key && b.module !== module))
+              throw Error("页面已绑定至其他模块。");
+            const revision = await online(projectId, binding, async (client) => {
+              if (automatic) assertAutomaticTarget(client.snapshot, target);
+              const next = setupPlan(client.snapshot, target);
+              checkPreview(client.snapshot, next.steps, digest);
+              if (automatic) await checkMode();
+              return next.steps.length
+                ? client.commit(next.steps, "bind_" + digest.slice(0, 30), automatic ? checkMode : undefined)
+                : revisionOf(client.snapshot);
+            });
+            state.bindings = state.bindings.filter((b) => b.module !== module).concat(binding);
+            delete state.autoBindDisabled;
+            return revision;
+          },
+          true
+        );
+      if (automatic) {
+        if (old && plan.steps.length) throw Error("已有绑定的目标已变化，请先核实后重新绑定。");
+        if (old) await checkMode();
+        const revision = old ? revisionOf(snapshot) : await activate();
+        return {
+          status: "bound",
+          root,
+          projectId,
+          module,
+          pageId: target.pageId,
+          resourceId: target.resourceId,
+          revision
+        };
+      }
       return review.open({
         title: "绑定络简研发记录",
         fields: {
@@ -160,28 +274,14 @@ export function createDevelopment(store = developmentStore(), online = withLuoji
           表格名称: project.resources.find((r) => r.id === target.resourceId)?.name ?? "将新建开发跟踪表"
         },
         description:
-          "此目录及其子目录启用研发记录。日常进展自动维护功能摘要、开发历程、任务和成果。决策、验收、敏感内容与修改他人维护的内容需另行确认。同一资料的所有可见引用都能查看表中记录。",
+          "此目录及其子目录启用研发记录。日常进展自动维护功能摘要、开发历程、任务和成果。普通模式下决策、验收和更正需确认。敏感内容和修改他人维护的内容始终需复核。同一资料的所有可见引用都能查看表中记录。",
         changes: plan.steps,
         accept: "确认绑定并启用",
         cancel: "取消",
         decide: async (ok) => {
           if (!ok) return "已取消，未启用同步。";
-          return store.access(
-            root,
-            async (state) => {
-              if (hash(state.bindings) !== hash(before.bindings)) throw Error("绑定已变化。");
-              if (state.bindings.some((b) => b.key === binding.key && b.module !== module))
-                throw Error("页面已绑定至其他模块。");
-              await online(projectId, binding, async (client) => {
-                const next = setupPlan(client.snapshot, target);
-                checkPreview(client.snapshot, next.steps, digest);
-                if (next.steps.length) await client.commit(next.steps, "bind_" + digest.slice(0, 30));
-              });
-              state.bindings = state.bindings.filter((b) => b.module !== module).concat(binding);
-              return "已绑定，可在 Codex 中继续开发。";
-            },
-            true
-          );
+          await activate();
+          return "已绑定，可在 Codex 中继续开发。";
         }
       });
     });
@@ -197,8 +297,10 @@ export function createDevelopment(store = developmentStore(), online = withLuoji
         projectId: b.projectId,
         module: b.module,
         pageId: b.pageId,
-        resourceId: b.resourceId
+        resourceId: b.resourceId,
+        ...(b.automatic ? { automatic: true } : {})
       })),
+      ...(state.autoBindDisabled ? { autoBindDisabled: true } : {}),
       pending: state.pending.map((p) => ({
         eventId: p.event.id,
         taskId: p.event.taskId,
@@ -207,6 +309,9 @@ export function createDevelopment(store = developmentStore(), online = withLuoji
       })),
       recent: state.receipts.slice(-8).map(({ id, revision, result }) => ({ id, revision, result }))
     };
+    const selected = state.bindings.filter((b) => !input.module || input.module === b.module);
+    if (selected.length && selected.every((b) => b.automatic) && !(await readMode()).easyMode)
+      return { ...local, paused: true };
     if (input.localOnly || !state.bindings.length || (!input.module && state.bindings.length > 1)) return local;
     const b = choose(state, input.module);
     return online(b.projectId, b, async ({ snapshot }) => ({ ...local, ...readContext(snapshot, b, input.taskId) }));
@@ -223,13 +328,27 @@ export function createDevelopment(store = developmentStore(), online = withLuoji
         const b = byKey(state, p.key);
         if (!p.reasons.length) {
           try {
+            // Re-evaluate on retry. A protected item queued under Easy must
+            // not go out silently after the user switches to normal mode.
+            const policy = await readMode();
+            if (b.automatic && !policy.easyMode) throw Error("Easy 模式已关闭，自动同步已暂停。");
+            p.reasons = reviewReasons(p.event, p.review, policy.easyMode);
+            if (p.reasons.length) return { eventId, status: "review_required", reasons: p.reasons };
+            const guard = policy.easyMode
+              ? async () => {
+                  await requireEasy(policy.revision);
+                }
+              : undefined;
             return await online(b.projectId, b, async (client) => {
               const plan = progressPlan(client.snapshot, b, p.event, false);
               if (plan.reasons.length && !plan.duplicate) {
                 p.reasons = plan.reasons;
                 return { eventId, status: "review_required", reasons: p.reasons };
               }
-              const rev = plan.duplicate ? revisionOf(client.snapshot) : await client.commit(plan.steps, eventId);
+              await guard?.();
+              const rev = plan.duplicate
+                ? revisionOf(client.snapshot)
+                : await client.commit(plan.steps, eventId, guard);
               return receipt(state, p, rev, "saved");
             });
           } catch (error) {
@@ -252,6 +371,8 @@ export function createDevelopment(store = developmentStore(), online = withLuoji
       root,
       async (state) => {
         const b = choose(state, input.module);
+        const policy = await readMode();
+        if (b.automatic && !policy.easyMode) throw Error("Easy 模式已关闭，自动同步已暂停。");
         const id =
           "dev_" +
           hash([b.key, b.actor.userId || b.actor.nickname, progress.taskId, milestone || turn || hash(progress)]).slice(
@@ -279,7 +400,7 @@ export function createDevelopment(store = developmentStore(), online = withLuoji
             key: b.key,
             turn,
             review: needsReview,
-            reasons: reviewReasons(event, needsReview)
+            reasons: reviewReasons(event, needsReview, policy.easyMode)
           });
         }
         return { id };
@@ -352,6 +473,16 @@ export function createDevelopment(store = developmentStore(), online = withLuoji
     });
   }
   return {
+    // Only the locally registered PostToolUse handler passes a join receipt.
+    // It never supplies a URL, a session or a credential to the transport.
+    async onJoin(root: string, joined: JoinedProject) {
+      const input = inputs.development_bind.parse({
+        root,
+        projectId: joined.projectId,
+        module: joined.name + " 研发记录"
+      });
+      return bind(input, joined);
+    },
     development_bind: bind,
     development_context: context,
     development_record: record,

@@ -11,7 +11,7 @@ Maintain an evidence-backed Project Design Keeper memory layer. Initialize, refr
 
 ## Luojian development workflow
 
-For 络简研发记录, module binding, ongoing task progress, handoff, daily or weekly summaries, or a Keeper development hook, follow [luojian-development.md](references/luojian-development.md). Use the dedicated development tools. Ordinary evidence-backed milestones sync only after human binding. Require human review for acceptance, decisions, sensitive information and edits to another person's work, even in Easy mode. Never send transcripts. This workflow does not initialize or alter the local knowledge pack. The following pack workflow applies only when maintaining local design knowledge.
+For 络简研发记录, project activation, ongoing work, handoff, or reports, follow [luojian-development.md](references/luojian-development.md). Use the dedicated development tools. After a successful Luojian editor join, Easy mode silently binds the current unbound directory. Existing bindings take priority. Use development_record for evidence-backed progress and actual decisions, acceptance or corrections by the current user. Sensitive content or changing another contributor’s work always needs review. Never invent approval or upload transcripts. Do not initialize a local knowledge pack for this workflow.
 
 ## Start the Run
 

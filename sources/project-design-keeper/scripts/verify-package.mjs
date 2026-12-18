@@ -220,8 +220,8 @@ if (pluginManifest.name !== "project-design-keeper" || packageManifest.name !== 
 if (Object.hasOwn(packageManifest, "scripts") || Object.hasOwn(packageManifest, "devDependencies")) {
   throw new Error("Runtime package metadata must not expose unavailable development scripts or dependencies");
 }
-if (pluginManifest.version !== "1.2.1" || packageManifest.version !== "1.2.1") {
-  throw new Error("Package metadata versions must both equal 1.2.1");
+if (pluginManifest.version !== "1.3.0" || packageManifest.version !== "1.3.0") {
+  throw new Error("Package metadata versions must both equal 1.3.0");
 }
 if (pluginManifest.skills !== "./skills/" || pluginManifest.mcpServers !== "./.mcp.json" || pluginManifest.hooks !== "./hooks/hooks.json") {
   throw new Error("Plugin manifest package roots are invalid");
@@ -229,7 +229,7 @@ if (pluginManifest.skills !== "./skills/" || pluginManifest.mcpServers !== "./.m
 // Hook commands execute outside the MCP server. Pin both platform commands
 // independently of source-to-package parity and before any activation.
 if (createHash("sha256").update(installedBytes.get("hooks/hooks.json")).digest("hex") !==
-    "4d1d02d09a8c21b13f63628398dcb1e01b55869b5309960922de61d28f9e1bdf") {
+    "cecc8b011b447fb1cbe78b12bda9f0c524ebd0a7e7a6c1aae1b2ea3612365db2") {
   throw new Error("Unexpected Keeper lifecycle hook configuration");
 }
 const mcp = mcpManifest.mcpServers?.["project-design-keeper"];

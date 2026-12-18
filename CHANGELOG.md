@@ -1,5 +1,10 @@
 # Changelog
 
+## project-design-keeper 1.3.0
+
+- Easy 模式下，以编辑身份加入络简工程后自动绑定当前未绑定目录。已有绑定优先，解绑后不会自动重绑。
+- 本人的决定、验收和更正可以静默记录。敏感内容及修改他人记录仍需复核。关闭 Easy 会暂停自动绑定目录的写入。详见[使用说明](docs/releases/project-design-keeper-1.3.0.md)。
+
 ## project-design-keeper 1.2.1
 
 - Windows 上读取正在清理的缓存临时文件时，对短暂拒绝访问进行有限重试。保留身份和链接校验，不重试写入。详见[版本说明](docs/releases/project-design-keeper-1.2.1.md)。

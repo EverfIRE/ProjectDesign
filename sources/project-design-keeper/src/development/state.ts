@@ -61,21 +61,23 @@ export function checkText(value: unknown) {
   )
     throw Error("发现疑似凭据，未保存也未发送。请脱敏后重新提交。");
 }
-export function reviewReasons(event: Progress, flag: boolean): string[] {
+export function reviewReasons(event: Progress, flag: boolean, easyMode = false): string[] {
   const reasons: string[] = [];
   const text = JSON.stringify(event);
   if (flag) reasons.push("提交者要求核对");
-  if (
-    event.kind === "acceptance" ||
-    /验收(完成|通过|合格)|通过验收|最终完成|正式上线|final acceptance|signed off/iu.test(text)
-  )
-    reasons.push("最终验收或上线");
-  if (
-    event.kind === "decision" ||
-    /重大决策|决定采用|架构决策|调整交付日期|变更负责人|已批准|approved decision/iu.test(text)
-  )
-    reasons.push("设计或管理决策");
-  if (event.kind === "correction" || event.corrects) reasons.push("更正历史记录");
+  if (!easyMode) {
+    if (
+      event.kind === "acceptance" ||
+      /验收(完成|通过|合格)|通过验收|最终完成|正式上线|final acceptance|signed off/iu.test(text)
+    )
+      reasons.push("最终验收或上线");
+    if (
+      event.kind === "decision" ||
+      /重大决策|决定采用|架构决策|调整交付日期|变更负责人|已批准|approved decision/iu.test(text)
+    )
+      reasons.push("设计或管理决策");
+    if (event.kind === "correction" || event.corrects) reasons.push("更正历史记录");
+  }
   if (
     /(?:敏感|机密|保密|个人信息|客户名单|身份证|手机号|密码|密钥|令牌|凭据|secret|confidential|password|token\b|[\w.+-]+@[\w.-]+\.\w+|\b1[3-9]\d{9}\b|(?:\/Users\/|\/home\/|[a-z]:\\\\))/iu.test(
       text
@@ -85,10 +87,19 @@ export function reviewReasons(event: Progress, flag: boolean): string[] {
   return reasons;
 }
 
-export type Binding = Target & { key: string; origin: string; workspaceId: string; actor: Actor; generation: string };
+export type Binding = Target & {
+  key: string;
+  origin: string;
+  workspaceId: string;
+  actor: Actor;
+  generation: string;
+  automatic?: boolean;
+};
 export type Pending = { key: string; event: Progress; review: boolean; turn: string; reasons: string[] };
 export type State = {
   root: string;
+  // Persist an explicit opt-out even after the last module has been detached.
+  autoBindDisabled?: boolean;
   bindings: Binding[];
   pending: Pending[];
   receipts: {
@@ -112,6 +123,16 @@ export function developmentStore(cacheDirectory = join(homedir(), ".config", "pr
       throw Error("请选择具体的工程目录。");
     return root;
   }
+  async function repositoryBoundary(path: string) {
+    try {
+      // A worktree or submodule has a gitfile, not necessarily a directory.
+      await lstat(join(path, ".git"));
+      return true;
+    } catch (error: any) {
+      if (error.code !== "ENOENT") throw error;
+      return false;
+    }
+  }
   async function find(input: string) {
     let root = await canonical(input);
     while (root !== dirname(root)) {
@@ -121,6 +142,7 @@ export function developmentStore(cacheDirectory = join(homedir(), ".config", "pr
       } catch (error: any) {
         if (error.code !== "ENOENT") throw error;
       }
+      if (await repositoryBoundary(root)) return;
       root = dirname(root);
     }
   }

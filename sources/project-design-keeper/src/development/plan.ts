@@ -163,6 +163,91 @@ function template(target: Target): Block[] {
   ];
 }
 
+const trackingName = "开发跟踪";
+
+// Unlike interactive setup, unattended setup must never repair an existing
+// document or attach a tracker to a page with an ambiguous owner.
+export function assertAutomaticTarget(snapshot: Snapshot, target: Target): void {
+  const { page, resource, tables } = locate(snapshot, target);
+  const { pages, resources } = snapshot.project;
+  const name = (text: unknown) => String(text ?? "").normalize("NFKC").trim().replace(/\s+/gu, " ").toLowerCase();
+  const names = new Set([name(trackingName), name(resource?.name)].filter(Boolean));
+  if (
+    pages.some((p) => p !== page && (p.id === target.pageId || name(p.title) === name(target.module))) ||
+    resources.some((r) => r !== resource && (r.id === target.resourceId || names.has(name(r.name))))
+  ) {
+    throw Error("已有同名或重复编号的页面或资料，无法自动绑定。");
+  }
+  if (page && (page.title !== target.module || (target.parentPageId && page.parentId !== target.parentPageId))) {
+    throw Error("已有功能页名称或上级页面不符，无法自动绑定。");
+  }
+  const ancestors = new Set([target.pageId]);
+  let parent = target.parentPageId ?? page?.parentId;
+  while (parent) {
+    const matches = pages.filter((p) => p.id === parent);
+    if (matches.length !== 1 || matches[0].archived || ancestors.has(parent))
+      throw Error("上级页面不存在、已归档或层级异常，无法自动绑定。");
+    ancestors.add(parent);
+    parent = matches[0].parentId;
+  }
+
+  // A shared table is expected across features. Every visible embedding must
+  // be the unique tracking block of a complete Keeper feature template.
+  const expected = template(target);
+  const managed = new Set<string>();
+  for (const item of pages) {
+    const blocks: Block[] = item.blocks ?? [];
+    const refs = blocks.filter((b) => b.resourceId === target.resourceId);
+    if (item !== page && !refs.length && item.resourceId !== target.resourceId) continue;
+    if (
+      !resource ||
+      item.archived ||
+      (item.kind && item.kind !== "document") ||
+      item.resourceId === target.resourceId ||
+      managed.has(item.id) ||
+      refs.length !== 1 ||
+      expected.some((spec) => {
+        const matches = blocks.filter((b) => b.id === spec.id);
+        const block = matches[0];
+        return (
+          matches.length !== 1 ||
+          block.type !== spec.type ||
+          (block.resourceId || "") !== (spec.resourceId || "") ||
+          (spec.type === "heading" && block.content !== spec.content) ||
+          (spec.type === "markdown" && typeof block.content !== "string")
+        );
+      })
+    ) {
+      throw Error("已有页面缺少完整的 Keeper 模板或存在其他页面引用，无法自动绑定。");
+    }
+    managed.add(item.id);
+  }
+  if (!resource) return;
+  if (resource.archived || !managed.size) throw Error("开发跟踪表已归档或没有对应的 Keeper 功能页。");
+  for (const spec of definitions) {
+    const matches = tables.filter((t) => t.id === spec.id);
+    const table = matches[0];
+    if (
+      matches.length !== 1 ||
+      !Array.isArray(table.records) ||
+      spec.fields.some((field) => {
+        const columns = table.fields.filter((f) => f.id === field.id);
+        return columns.length !== 1 || (field.recordLinkSettings && columns[0].recordLinkSettings?.multiple !== false);
+      })
+    ) {
+      throw Error("Keeper 开发跟踪表不完整或关联配置不符，无法自动绑定。");
+    }
+    for (const { values } of table.records) {
+      if (
+        (values.pageId === target.pageId || name(values.module) === name(target.module)) &&
+        (!page || values.pageId !== target.pageId || values.module !== target.module)
+      ) {
+        throw Error("开发跟踪表中的模块和功能页对应关系不符，无法自动绑定。");
+      }
+    }
+  }
+}
+
 export function setupPlan(snapshot: Snapshot, target: Target): Plan {
   const { page, blocks, resource, tables } = locate(snapshot, target);
   const steps: Step[] = [];
@@ -173,7 +258,7 @@ export function setupPlan(snapshot: Snapshot, target: Target): Plan {
       action: "smartTable.create",
       args: {
         id: target.resourceId,
-        name: "开发跟踪",
+        name: trackingName,
         tableId: first.id,
         tableTitle: first.title,
         fields: first.fields,

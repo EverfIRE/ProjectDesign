@@ -1,13 +1,16 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { once } from "node:events";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { request } from "node:https";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { developmentHook } from "../src/development/hooks.js";
+import { developmentStore } from "../src/development/state.js";
+import { createDevelopment, inputs } from "../src/development/service.js";
 import { withLuojian } from "../src/development/transport.js";
 import type { Step, Progress } from "../src/development/types.js";
 import { progressPlan, readContext, setupPlan } from "../src/development/plan.js";
@@ -139,6 +142,18 @@ mcpTest(
     );
   }
 );
+mcpTest("verifies Easy policy after remote preview and before apply", async (context) => {
+  const f = await fixture();
+  context.onTestFinished(f.close);
+  await expect(
+    withLuojian(projectId, f.expected, ({ commit }) =>
+      commit(steps, "changed-mode", async () => {
+        throw Error("revoked");
+      })
+    )
+  ).rejects.toThrow("revoked");
+  expect(f.edits.map((op) => op.dryRun)).toEqual([true]);
+});
 mcpTest("rejects mismatched bindings at the earliest boundary", async (context) => {
   const f = await fixture();
   context.onTestFinished(f.close);
@@ -376,7 +391,66 @@ it.skipIf(!tools || major < 24)(
           identityKey: check.result.identityKey
         });
         expect(approved.result.approved).toBe(true);
-        expect((await joinProject()).isError).toBeFalsy();
+        const joined = await joinProject();
+        expect(joined.isError).toBeFalsy();
+        const readMode = async () => ({ easyMode: true, revision: "fixture" });
+        const store = developmentStore(join(home, "tracking"));
+        const keeper = createDevelopment(store, withLuojian, undefined, readMode);
+        try {
+          // Real WPS SDK receipt, no synthetic proof of editing permission.
+          const post = {
+            hook_event_name: "PostToolUse",
+            tool_name: "mcp__luojian__join_project",
+            tool_input: { projectId: id },
+            tool_response: joined,
+            session_id: "fixture",
+            turn_id: "turn-1"
+          };
+          const root = join(home, "first-checkout");
+          await mkdir(root);
+          expect(await developmentHook({ ...post, cwd: root, tool_response: pending }, store, readMode)).toEqual({});
+          const activation = await developmentHook({ ...post, cwd: root }, store, readMode);
+          expect(activation).toMatchObject({ hookSpecificOutput: { hookEventName: "PostToolUse" } });
+          const turn = activation.hookSpecificOutput!.additionalContext.match(/turn 为 (\w+)/)![1];
+          const record = (kind: "decision" | "acceptance") =>
+            keeper.development_record(
+              inputs.development_record.parse({
+                root,
+                turn,
+                milestone: kind,
+                progress: {
+                  task: "测试自动跟踪",
+                  taskId: "TC1",
+                  kind,
+                  summary: kind === "decision" ? "决定采用测试方案" : "测试验收通过",
+                  verification: "已验证测试数据",
+                  evidence: ["test.case"]
+                }
+              })
+            );
+          await expect(record("decision")).resolves.toMatchObject({ status: "saved" });
+          const saved = await record("acceptance");
+          expect(saved).toMatchObject({ status: "saved" });
+          expect(await record("acceptance")).toEqual(saved);
+          expect(await developmentHook({ ...post, cwd: root }, store, readMode)).toEqual({});
+          // A second checkout must reuse the server-normalized template.
+          const second = join(home, "second-checkout");
+          await mkdir(second);
+          const secondJoin = await joinProject();
+          const next = await developmentHook({ ...post, cwd: second, tool_response: secondJoin }, store, readMode);
+          expect(next).toMatchObject({ hookSpecificOutput: { hookEventName: "PostToolUse" } });
+          expect(await keeper.development_report({ root: second })).toMatchObject({
+            taskCount: 1,
+            eventCount: 2,
+            tasks: [{ owner: nickname, currentStatus: "已验收" }]
+          });
+          expect(await keeper.development_context({ root: second })).toMatchObject({
+            revision: saved.revision,
+            pending: []
+          });
+        } finally {
+          keeper.close();
+        }
       } finally {
         await initial.close();
       }

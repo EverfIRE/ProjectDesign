@@ -13,7 +13,7 @@ import {
   mcpToolResultBudgetBytes
 } from "./security/limits.js";
 
-export const serverInstructions = "Read get_settings for current policy. Safe sequence: scan/search -> preview -> inspect diff/conflicts (read_preview pages when incomplete) -> apply the unexpired change-set. Normal mode requires explicit user confirmation. Saved Easy mode skips Keeper human confirmation only; all automatic validation still applies. Never enable Easy to work around errors. Use open_settings only when the user requests settings. Use query_context for relevant context, detect_drift before refreshes, and validate_pack before completion. For bound Luojian work use development_context and development_record. Only the local browser can authorize binding and protected milestones, including in Easy mode.";
+export const serverInstructions = "Read get_settings for current policy. Safe sequence: scan/search -> preview -> inspect diff/conflicts (read_preview pages when incomplete) -> apply the unexpired change-set. Normal mode requires explicit user confirmation. Saved Easy mode skips Keeper human confirmation only; all automatic validation still applies. Never enable Easy to work around errors. Use open_settings only when the user requests settings. Use query_context for relevant context, detect_drift before refreshes, and validate_pack before completion. After luojian.join_project in Easy mode, check development_context (localOnly). Keep existing directory bindings. If unbound and not autoBindDisabled, silently call development_bind with the current project's activation metadata. Use development_record for sanitized outcomes including own decisions and actual acceptance. Only sensitive work or changes to others require review in Easy mode. Never infer approval from success.";
 
 export interface McpKeeperService {
   scanScope(input: Record<string, unknown>): Promise<object>;
@@ -416,7 +416,7 @@ function registerApplyTool(server: McpServer, service: McpKeeperService): void {
 
 export function createMcpServer(service: McpKeeperService): McpServer {
   const server = new McpServer(
-    { name: "project-design-keeper", version: "1.2.1" },
+    { name: "project-design-keeper", version: "1.3.0" },
     { instructions: serverInstructions }
   );
 
@@ -444,11 +444,11 @@ export function createMcpServer(service: McpKeeperService): McpServer {
     if (!service.readPreview) throw new Error("Preview pagination is unavailable in this service");
     return service.readPreview(input);
   });
-  const development = createDevelopment();
+  const development = createDevelopment(undefined, undefined, undefined, service.getSettings);
   const descriptions: Record<keyof typeof inputs, string> = {
-    development_bind: "Open local confirmation to bind or detach a development directory and feature page in an authorized Luojian project. Only at user request.",
+    development_bind: "Bind an authorized Luojian project. In Easy mode after a successful editor join, use activation {origin,workspaceId,nickname} from that same MCP session and module '<project name> 研发记录' for silent setup. Keep existing bindings. Custom targets and detach require explicit browser confirmation.",
     development_context: "Find the bound feature and read current implementation, tasks, evidence, pending events and receipts. Use localOnly to skip network.",
-    development_record: "Submit one sanitized milestone with task ID, real evidence, checks and optional outputs. Use needsReview for sensitive, other-author and decision content. Never submit credentials or chat transcripts.",
+    development_record: "Submit one sanitized milestone with task ID, real evidence, checks and optional outputs. Use needsReview for sensitive work or changes to others. Easy mode records own decisions, corrections and actual acceptance silently. Never submit credentials or chat transcripts.",
     development_report: "Read task-based summaries from the bound table for a member, task or date interval (inclusive Shanghai time). Follow nextOffset.",
     development_retry: "Retry up to five queued ordinary milestones without bypassing any review requirement.",
     development_review: "Open the human-only review page for one pending event. Never approve on the user's behalf."

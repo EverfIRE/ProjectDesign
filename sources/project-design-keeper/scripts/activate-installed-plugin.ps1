@@ -1597,11 +1597,11 @@ function Assert-PackageIdentity {
         $plugin = Convert-BoundedPackageJson $Evidence.Files['.codex-plugin/plugin.json'] "$Label plugin manifest"
         $package = Convert-BoundedPackageJson $Evidence.Files['package.json'] "$Label package manifest"
         $configuration = Convert-BoundedPackageJson $Evidence.Files['.mcp.json'] "$Label MCP manifest"
-        if ($plugin.name -ne 'project-design-keeper' -or $plugin.version -ne '1.2.1' -or
+        if ($plugin.name -ne 'project-design-keeper' -or $plugin.version -ne '1.3.0' -or
             $plugin.skills -ne './skills/' -or $plugin.mcpServers -ne './.mcp.json' -or
             $plugin.hooks -cne './hooks/hooks.json' -or
-            $Evidence.Files['hooks/hooks.json'].Sha256 -cne '4d1d02d09a8c21b13f63628398dcb1e01b55869b5309960922de61d28f9e1bdf' -or
-            $package.name -ne 'project-design-keeper' -or $package.version -ne '1.2.1') {
+            $Evidence.Files['hooks/hooks.json'].Sha256 -cne 'cecc8b011b447fb1cbe78b12bda9f0c524ebd0a7e7a6c1aae1b2ea3612365db2' -or
+            $package.name -ne 'project-design-keeper' -or $package.version -ne '1.3.0') {
             throw ([KeeperActivationPackageShapeException]::new(
                 "$Label has the wrong project-design-keeper package identity"))
         }

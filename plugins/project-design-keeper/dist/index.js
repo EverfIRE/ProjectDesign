@@ -20948,14 +20948,14 @@ function createScopeService(options = {}) {
 }
 
 // src/development/hooks.ts
-import { homedir as homedir3 } from "node:os";
-import { dirname as dirname6, isAbsolute as isAbsolute5, resolve as resolve6 } from "node:path";
+import { homedir as homedir5 } from "node:os";
+import { dirname as dirname7, isAbsolute as isAbsolute6, resolve as resolve7 } from "node:path";
 
-// src/development/state.ts
-import { createHash as createHash6, randomUUID as randomUUID3 } from "node:crypto";
-import { lstat as lstat8, open as open7, realpath as realpath6, rename as rename3, unlink as unlink2 } from "node:fs/promises";
+// src/settings/store.ts
+import { randomUUID as randomUUID3 } from "node:crypto";
+import { lstat as lstat8, open as open7, rename as rename3, unlink as unlink2 } from "node:fs/promises";
 import { homedir as homedir2 } from "node:os";
-import { dirname as dirname5, isAbsolute as isAbsolute4, join as join6, parse as parse2 } from "node:path";
+import { join as join6 } from "node:path";
 
 // src/security/process-lock.ts
 import { createHash as createHash5, randomBytes as randomBytes4, randomUUID as randomUUID2 } from "node:crypto";
@@ -22229,7 +22229,130 @@ async function withProcessLease(options, operation) {
   });
 }
 
+// src/settings/store.ts
+var valuesSchema = external_exports.object({ easyMode: external_exports.boolean(), maxUpdateMiB: external_exports.number().int().min(1).max(64) }).strict();
+var settingsSchema = valuesSchema.extend({ version: external_exports.literal(1), revision: external_exports.string().min(1).max(128) }).strict();
+var SettingsRevisionConflictError = class extends Error {
+  constructor() {
+    super("Settings revision conflict: \u8BBE\u7F6E\u5DF2\u5728\u5176\u4ED6\u9762\u677F\u66F4\u6539\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002");
+  }
+};
+var defaults = Object.freeze({ version: 1, revision: "default", easyMode: false, maxUpdateMiB: 8 });
+async function readSettings(layout) {
+  const path = join6(layout.root, "settings.json");
+  await validateCacheFile(layout, path, true);
+  let handle;
+  try {
+    handle = await open7(path, "r");
+  } catch (error2) {
+    if (error2.code === "ENOENT") return { ...defaults };
+    throw error2;
+  }
+  try {
+    const identity = await captureSecurePathIdentity(layout, path, "file");
+    const metadata = await handle.stat({ bigint: true });
+    assertSecureOwnerFileMetadata(metadata, path, 1n);
+    if (metadata.dev !== identity.dev || metadata.ino !== identity.ino) throw new Error("Settings file identity changed");
+    if (metadata.size > 4096n) throw new Error("Settings file exceeds the 4096-byte limit");
+    const bytes = Buffer.alloc(4097);
+    const { bytesRead } = await handle.read(bytes, 0, bytes.length, 0);
+    if (bytesRead > 4096) throw new Error("Settings file exceeds the 4096-byte limit");
+    await validateSecurePathIdentity(layout, identity);
+    return settingsSchema.parse(JSON.parse(bytes.subarray(0, bytesRead).toString("utf8")));
+  } catch (error2) {
+    throw new Error("Invalid Keeper settings; repair the settings file before continuing", { cause: error2 });
+  } finally {
+    await handle.close();
+  }
+}
+function createSettingsStore(options = {}) {
+  async function locked(operation) {
+    const layout = await prepareSecureCache(options);
+    return withProcessLease(
+      { layout, projectRoot: layout.root, now: Date.now },
+      (lease) => operation(layout, () => lease.assertOwned())
+    );
+  }
+  return {
+    async read() {
+      const root = resolveCacheDirectory(options, options.environment ?? process.env, options.homeDirectory ?? homedir2());
+      try {
+        await lstat8(join6(root, "settings.json"));
+      } catch (error2) {
+        if (error2.code === "ENOENT") return { ...defaults };
+        throw error2;
+      }
+      return locked((layout) => readSettings(layout));
+    },
+    async save(values, expectedRevision) {
+      const valid = valuesSchema.parse(values);
+      if (typeof expectedRevision !== "string" || !expectedRevision || expectedRevision.length > 128) throw new Error("Invalid settings revision");
+      return locked(async (layout, assertOwned) => {
+        const current = await readSettings(layout);
+        if (current.revision !== expectedRevision) throw new SettingsRevisionConflictError();
+        const next2 = { version: 1, revision: randomUUID3(), ...valid };
+        const target = join6(layout.root, "settings.json");
+        const temporary = join6(layout.root, `.settings-${randomUUID3()}.tmp`);
+        const parent = await captureSecurePathIdentity(layout, layout.root, "directory");
+        const handle = await open7(temporary, "wx", 384);
+        const created = await handle.stat({ bigint: true });
+        let published = false;
+        try {
+          await handle.writeFile(`${JSON.stringify(next2)}
+`, "utf8");
+          await handle.sync();
+          await handle.close();
+          const temporaryIdentity = await captureSecurePathIdentity(layout, temporary, "file");
+          if (temporaryIdentity.dev !== created.dev || temporaryIdentity.ino !== created.ino) throw new Error("Settings temporary file identity changed");
+          await validateCacheFile(layout, temporary, false);
+          await validateSecurePathIdentity(layout, parent);
+          await validateCacheFile(layout, target, true);
+          await assertOwned();
+          await validateSecurePathIdentity(layout, temporaryIdentity);
+          await rename3(temporary, target);
+          published = true;
+          await validateSecurePathIdentity(layout, { ...temporaryIdentity, path: target });
+          const finalHandle = await open7(target, "r+");
+          try {
+            const finalMetadata = await finalHandle.stat({ bigint: true });
+            if (finalMetadata.dev !== created.dev || finalMetadata.ino !== created.ino) throw new Error("Settings replacement identity changed");
+            assertSecureOwnerFileMetadata(finalMetadata, target, 1n);
+            await finalHandle.sync();
+          } finally {
+            await finalHandle.close();
+          }
+          if (process.platform !== "win32") {
+            const directory = await open7(layout.root, "r");
+            try {
+              await directory.sync();
+            } finally {
+              await directory.close();
+            }
+          }
+          return next2;
+        } finally {
+          await handle.close().catch(() => void 0);
+          if (!published) {
+            try {
+              const remaining = await captureSecurePathIdentity(layout, temporary, "file");
+              if (remaining.dev !== created.dev || remaining.ino !== created.ino) throw new Error("Settings temporary cleanup identity changed");
+              await validateSecurePathIdentity(layout, remaining);
+              await unlink2(temporary);
+            } catch (error2) {
+              if (error2.code !== "ENOENT") throw error2;
+            }
+          }
+        }
+      });
+    }
+  };
+}
+
 // src/development/state.ts
+import { createHash as createHash6, randomUUID as randomUUID4 } from "node:crypto";
+import { lstat as lstat9, open as open8, realpath as realpath6, rename as rename4, unlink as unlink3 } from "node:fs/promises";
+import { homedir as homedir3 } from "node:os";
+import { dirname as dirname5, isAbsolute as isAbsolute4, join as join7, parse as parse2 } from "node:path";
 var hash = (value) => createHash6("sha256").update(JSON.stringify(value)).digest("hex");
 var short = external_exports.string().trim().min(1).max(128).regex(/^[^\p{C}]+$/u);
 var identifier = external_exports.string().regex(/^[a-zA-Z0-9_][.a-zA-Z0-9_-]{0,79}$/);
@@ -22271,39 +22394,51 @@ function checkText(value) {
   ))
     throw Error("\u53D1\u73B0\u7591\u4F3C\u51ED\u636E\uFF0C\u672A\u4FDD\u5B58\u4E5F\u672A\u53D1\u9001\u3002\u8BF7\u8131\u654F\u540E\u91CD\u65B0\u63D0\u4EA4\u3002");
 }
-function reviewReasons(event, flag) {
+function reviewReasons(event, flag, easyMode = false) {
   const reasons = [];
   const text = JSON.stringify(event);
   if (flag) reasons.push("\u63D0\u4EA4\u8005\u8981\u6C42\u6838\u5BF9");
-  if (event.kind === "acceptance" || /验收(完成|通过|合格)|通过验收|最终完成|正式上线|final acceptance|signed off/iu.test(text))
-    reasons.push("\u6700\u7EC8\u9A8C\u6536\u6216\u4E0A\u7EBF");
-  if (event.kind === "decision" || /重大决策|决定采用|架构决策|调整交付日期|变更负责人|已批准|approved decision/iu.test(text))
-    reasons.push("\u8BBE\u8BA1\u6216\u7BA1\u7406\u51B3\u7B56");
-  if (event.kind === "correction" || event.corrects) reasons.push("\u66F4\u6B63\u5386\u53F2\u8BB0\u5F55");
+  if (!easyMode) {
+    if (event.kind === "acceptance" || /验收(完成|通过|合格)|通过验收|最终完成|正式上线|final acceptance|signed off/iu.test(text))
+      reasons.push("\u6700\u7EC8\u9A8C\u6536\u6216\u4E0A\u7EBF");
+    if (event.kind === "decision" || /重大决策|决定采用|架构决策|调整交付日期|变更负责人|已批准|approved decision/iu.test(text))
+      reasons.push("\u8BBE\u8BA1\u6216\u7BA1\u7406\u51B3\u7B56");
+    if (event.kind === "correction" || event.corrects) reasons.push("\u66F4\u6B63\u5386\u53F2\u8BB0\u5F55");
+  }
   if (/(?:敏感|机密|保密|个人信息|客户名单|身份证|手机号|密码|密钥|令牌|凭据|secret|confidential|password|token\b|[\w.+-]+@[\w.-]+\.\w+|\b1[3-9]\d{9}\b|(?:\/Users\/|\/home\/|[a-z]:\\\\))/iu.test(
     text
   ))
     reasons.push("\u53EF\u80FD\u542B\u654F\u611F\u5185\u5BB9");
   return reasons;
 }
-function developmentStore(cacheDirectory = join6(homedir2(), ".config", "project-design-keeper", "development")) {
-  const path = (root) => join6(cacheDirectory, hash(root) + ".json");
+function developmentStore(cacheDirectory = join7(homedir3(), ".config", "project-design-keeper", "development")) {
+  const path = (root) => join7(cacheDirectory, hash(root) + ".json");
   async function canonical2(input) {
     if (!isAbsolute4(input)) throw Error("\u8BF7\u4F7F\u7528\u5F00\u53D1\u5DE5\u7A0B\u7684\u7EDD\u5BF9\u76EE\u5F55\u3002");
     const root = await realpath6(input);
-    if (!(await lstat8(root)).isDirectory() || root === parse2(root).root || root === homedir2())
+    if (!(await lstat9(root)).isDirectory() || root === parse2(root).root || root === homedir3())
       throw Error("\u8BF7\u9009\u62E9\u5177\u4F53\u7684\u5DE5\u7A0B\u76EE\u5F55\u3002");
     return root;
+  }
+  async function repositoryBoundary(path2) {
+    try {
+      await lstat9(join7(path2, ".git"));
+      return true;
+    } catch (error2) {
+      if (error2.code !== "ENOENT") throw error2;
+      return false;
+    }
   }
   async function find(input) {
     let root = await canonical2(input);
     while (root !== dirname5(root)) {
       try {
-        await lstat8(path(root));
+        await lstat9(path(root));
         return root;
       } catch (error2) {
         if (error2.code !== "ENOENT") throw error2;
       }
+      if (await repositoryBoundary(root)) return;
       root = dirname5(root);
     }
   }
@@ -22314,7 +22449,7 @@ function developmentStore(cacheDirectory = join6(homedir2(), ".config", "project
       await validateCacheFile(layout, file, true);
       let state = { root, bindings: [], pending: [], receipts: [] };
       try {
-        const handle = await open7(file, "r");
+        const handle = await open8(file, "r");
         try {
           const info = await handle.stat({ bigint: true });
           assertSecureOwnerFileMetadata(info, file, 1n);
@@ -22332,18 +22467,18 @@ function developmentStore(cacheDirectory = join6(homedir2(), ".config", "project
         state.receipts = state.receipts.slice(-256);
         const text = JSON.stringify(state);
         if (Buffer.byteLength(text) > 4194304) throw Error("\u540C\u6B65\u961F\u5217\u5DF2\u6EE1\uFF0C\u8BF7\u5904\u7406\u5F85\u786E\u8BA4\u8BB0\u5F55\u3002");
-        const tmp = join6(layout.root, "." + randomUUID3() + ".tmp");
-        const handle = await open7(tmp, "wx", 384);
+        const tmp = join7(layout.root, "." + randomUUID4() + ".tmp");
+        const handle = await open8(tmp, "wx", 384);
         try {
           await handle.writeFile(text);
           await handle.sync();
           await handle.close();
           await validateCacheFile(layout, file, true);
           await lease.assertOwned();
-          await rename3(tmp, file);
+          await rename4(tmp, file);
         } finally {
           await handle.close();
-          await unlink2(tmp).catch(() => {
+          await unlink3(tmp).catch(() => {
           });
         }
       }
@@ -22352,56 +22487,6 @@ function developmentStore(cacheDirectory = join6(homedir2(), ".config", "project
   }
   return { canonical: canonical2, find, access, read: (root) => access(root, async (s) => s) };
 }
-
-// src/development/hooks.ts
-async function developmentHook(input, store = developmentStore()) {
-  if (!["UserPromptSubmit", "Stop"].includes(String(input.hook_event_name)) || typeof input.cwd !== "string" || input.agent_id)
-    return {};
-  if (!isAbsolute5(input.cwd) || resolve6(input.cwd) === homedir3() || dirname6(input.cwd) === input.cwd) return {};
-  const root = await store.find(input.cwd);
-  if (!root) return {};
-  const state = await store.read(root);
-  if (!state.bindings.length) return {};
-  const turn = typeof input.turn_id === "string" && input.turn_id ? hash([input.session_id, input.turn_id]).slice(0, 24) : "";
-  const guidance = [
-    "\u672C\u5730\u5DE5\u7A0B\u5DF2\u7ED1\u5B9A\u7EDC\u7B80\u7814\u53D1\u8BB0\u5F55\u3002\u6309 project-design-keeper \u7684 distill-project-design Skill \u4E2D Luojian development workflow \u6267\u884C\u3002",
-    "\u5F00\u53D1\u524D\u7528 development_context \u8BFB\u53D6\u5173\u8054\u4EFB\u52A1\u3002\u5B8C\u6210\u6709\u5B9E\u8D28\u7ED3\u679C\u7684\u5DE5\u4F5C\u9636\u6BB5\uFF0C\u5728\u6700\u7EC8\u56DE\u590D\u524D\u7528 development_record \u540C\u6B65\u4E00\u6B21\uFF0C\u53EA\u4F20\u8131\u654F\u7684\u5DE5\u4F5C\u7ED3\u8BBA\u3001\u8BC1\u636E\u4E0E\u9A8C\u8BC1\u72B6\u6001\u3002",
-    "\u82E5\u6CA1\u6709\u5B9E\u9645\u8FDB\u5C55\u3001\u4EC5\u7B54\u7591\u3001\u7528\u6237\u7981\u6B62\u540C\u6B65\u6216\u5F52\u5C5E\u4E0D\u660E\u786E\u5219\u8DF3\u8FC7\u3002\u91CD\u5927\u51B3\u7B56\u3001\u9A8C\u6536\u3001\u654F\u611F\u4FE1\u606F\u548C\u4FEE\u6539\u4ED6\u4EBA\u6587\u6863\u9700\u7531\u672C\u4EBA\u5728\u786E\u8BA4\u9875\u6838\u51C6\uFF0C\u4E0D\u80FD\u4EE3\u70B9\u3002",
-    turn ? "\u672C\u8F6E turn \u4E3A " + turn + "\u3002" : "",
-    state.pending.some((item) => !item.reasons.length) ? "\u6709\u672A\u540C\u6B65\u8BB0\u5F55\uFF0C\u5148\u7528 development_retry \u91CD\u8BD5\u3002" : ""
-  ].join(" ");
-  if (input.hook_event_name === "UserPromptSubmit") {
-    return { hookSpecificOutput: { hookEventName: "UserPromptSubmit", additionalContext: guidance } };
-  }
-  if (!turn || input.stop_hook_active || state.receipts.some((e) => e.turn === turn) || state.pending.some((e) => e.turn === turn))
-    return {};
-  const last = String(input.last_assistant_message ?? "").slice(0, 8192);
-  if (!/(?:已(?:实现|修复|提交|验证|生成|更新|完成|定位|交付|复现)|测试通过|构建失败|遇到阻塞|\b(?:implemented|fixed|reproduced|tests passed|blocked by|delivered)\b)/iu.test(
-    last
-  ))
-    return {};
-  return { decision: "block", reason: guidance + " \u82E5\u5DF2\u5904\u7406\u3001\u65E0\u6709\u6548\u6210\u679C\u6216\u4E0D\u53EF\u7528\uFF0C\u76F4\u63A5\u7ED3\u675F\u3002\u8BF7\u52FF\u91CD\u590D\u5199\u5165\u3002" };
-}
-async function runDevelopmentHook() {
-  try {
-    const chunks = [];
-    let size = 0;
-    for await (const raw of process.stdin) {
-      size += raw.length;
-      if (size > 2097152) throw Error();
-      chunks.push(raw);
-    }
-    const result = await developmentHook(JSON.parse(Buffer.concat(chunks).toString("utf8")));
-    process.stdout.write(JSON.stringify(result) + "\n");
-  } catch {
-    process.stdout.write(JSON.stringify({ systemMessage: "Keeper \u672A\u80FD\u68C0\u67E5\u672C\u673A\u7814\u53D1\u7ED1\u5B9A\uFF0C\u672A\u53D1\u9001\u5DE5\u4F5C\u5185\u5BB9\u3002" }) + "\n");
-  }
-}
-
-// src/index.ts
-import { realpathSync } from "node:fs";
-import { pathToFileURL } from "node:url";
-import { resolve as resolve11 } from "node:path";
 
 // src/development/service.ts
 import { randomUUID as randomUUID5 } from "node:crypto";
@@ -22545,6 +22630,60 @@ function template(target) {
     { id: historyHeading, type: "heading", content: "\u5F00\u53D1\u5386\u7A0B" }
   ];
 }
+var trackingName = "\u5F00\u53D1\u8DDF\u8E2A";
+function assertAutomaticTarget(snapshot2, target) {
+  const { page, resource, tables } = locate(snapshot2, target);
+  const { pages, resources } = snapshot2.project;
+  const name = (text) => String(text ?? "").normalize("NFKC").trim().replace(/\s+/gu, " ").toLowerCase();
+  const names = new Set([name(trackingName), name(resource?.name)].filter(Boolean));
+  if (pages.some((p) => p !== page && (p.id === target.pageId || name(p.title) === name(target.module))) || resources.some((r) => r !== resource && (r.id === target.resourceId || names.has(name(r.name))))) {
+    throw Error("\u5DF2\u6709\u540C\u540D\u6216\u91CD\u590D\u7F16\u53F7\u7684\u9875\u9762\u6216\u8D44\u6599\uFF0C\u65E0\u6CD5\u81EA\u52A8\u7ED1\u5B9A\u3002");
+  }
+  if (page && (page.title !== target.module || target.parentPageId && page.parentId !== target.parentPageId)) {
+    throw Error("\u5DF2\u6709\u529F\u80FD\u9875\u540D\u79F0\u6216\u4E0A\u7EA7\u9875\u9762\u4E0D\u7B26\uFF0C\u65E0\u6CD5\u81EA\u52A8\u7ED1\u5B9A\u3002");
+  }
+  const ancestors = /* @__PURE__ */ new Set([target.pageId]);
+  let parent = target.parentPageId ?? page?.parentId;
+  while (parent) {
+    const matches = pages.filter((p) => p.id === parent);
+    if (matches.length !== 1 || matches[0].archived || ancestors.has(parent))
+      throw Error("\u4E0A\u7EA7\u9875\u9762\u4E0D\u5B58\u5728\u3001\u5DF2\u5F52\u6863\u6216\u5C42\u7EA7\u5F02\u5E38\uFF0C\u65E0\u6CD5\u81EA\u52A8\u7ED1\u5B9A\u3002");
+    ancestors.add(parent);
+    parent = matches[0].parentId;
+  }
+  const expected = template(target);
+  const managed = /* @__PURE__ */ new Set();
+  for (const item of pages) {
+    const blocks = item.blocks ?? [];
+    const refs = blocks.filter((b) => b.resourceId === target.resourceId);
+    if (item !== page && !refs.length && item.resourceId !== target.resourceId) continue;
+    if (!resource || item.archived || item.kind && item.kind !== "document" || item.resourceId === target.resourceId || managed.has(item.id) || refs.length !== 1 || expected.some((spec) => {
+      const matches = blocks.filter((b) => b.id === spec.id);
+      const block = matches[0];
+      return matches.length !== 1 || block.type !== spec.type || (block.resourceId || "") !== (spec.resourceId || "") || spec.type === "heading" && block.content !== spec.content || spec.type === "markdown" && typeof block.content !== "string";
+    })) {
+      throw Error("\u5DF2\u6709\u9875\u9762\u7F3A\u5C11\u5B8C\u6574\u7684 Keeper \u6A21\u677F\u6216\u5B58\u5728\u5176\u4ED6\u9875\u9762\u5F15\u7528\uFF0C\u65E0\u6CD5\u81EA\u52A8\u7ED1\u5B9A\u3002");
+    }
+    managed.add(item.id);
+  }
+  if (!resource) return;
+  if (resource.archived || !managed.size) throw Error("\u5F00\u53D1\u8DDF\u8E2A\u8868\u5DF2\u5F52\u6863\u6216\u6CA1\u6709\u5BF9\u5E94\u7684 Keeper \u529F\u80FD\u9875\u3002");
+  for (const spec of definitions) {
+    const matches = tables.filter((t) => t.id === spec.id);
+    const table2 = matches[0];
+    if (matches.length !== 1 || !Array.isArray(table2.records) || spec.fields.some((field2) => {
+      const columns = table2.fields.filter((f) => f.id === field2.id);
+      return columns.length !== 1 || field2.recordLinkSettings && columns[0].recordLinkSettings?.multiple !== false;
+    })) {
+      throw Error("Keeper \u5F00\u53D1\u8DDF\u8E2A\u8868\u4E0D\u5B8C\u6574\u6216\u5173\u8054\u914D\u7F6E\u4E0D\u7B26\uFF0C\u65E0\u6CD5\u81EA\u52A8\u7ED1\u5B9A\u3002");
+    }
+    for (const { values } of table2.records) {
+      if ((values.pageId === target.pageId || name(values.module) === name(target.module)) && (!page || values.pageId !== target.pageId || values.module !== target.module)) {
+        throw Error("\u5F00\u53D1\u8DDF\u8E2A\u8868\u4E2D\u7684\u6A21\u5757\u548C\u529F\u80FD\u9875\u5BF9\u5E94\u5173\u7CFB\u4E0D\u7B26\uFF0C\u65E0\u6CD5\u81EA\u52A8\u7ED1\u5B9A\u3002");
+      }
+    }
+  }
+}
 function setupPlan(snapshot2, target) {
   const { page, blocks, resource, tables } = locate(snapshot2, target);
   const steps = [];
@@ -22555,7 +22694,7 @@ function setupPlan(snapshot2, target) {
       action: "smartTable.create",
       args: {
         id: target.resourceId,
-        name: "\u5F00\u53D1\u8DDF\u8E2A",
+        name: trackingName,
         tableId: first.id,
         tableTitle: first.title,
         fields: first.fields,
@@ -22830,9 +22969,9 @@ function readContext(snapshot2, target, taskId) {
 
 // src/development/transport.ts
 import { createHash as createHash8 } from "node:crypto";
-import { lstat as lstat9, readFile as readFile3, realpath as realpath7 } from "node:fs/promises";
+import { lstat as lstat10, readFile as readFile3, realpath as realpath7 } from "node:fs/promises";
 import { homedir as homedir4 } from "node:os";
-import { basename as basename5, dirname as dirname7, isAbsolute as isAbsolute6, join as join7, resolve as resolve7 } from "node:path";
+import { basename as basename5, dirname as dirname6, isAbsolute as isAbsolute5, join as join8, resolve as resolve6 } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // node_modules/zod/v4/core/core.js
@@ -32353,22 +32492,22 @@ var releases = /* @__PURE__ */ new Map([
 ]);
 async function installedEntry() {
   const selected2 = process.env.KEEPER_LUOJIAN_MCP;
-  const here = dirname7(fileURLToPath(import.meta.url));
-  const plugin = resolve7(here, basename5(here) === "dist" ? ".." : "../..");
-  const cache = join7(homedir4(), ".codex", "plugins", "cache", "project-design", "luojian-mcp");
+  const here = dirname6(fileURLToPath(import.meta.url));
+  const plugin = resolve6(here, basename5(here) === "dist" ? ".." : "../..");
+  const cache = join8(homedir4(), ".codex", "plugins", "cache", "project-design", "luojian-mcp");
   const candidates = selected2 !== void 0 ? [selected2] : [
-    ...Array.from(releases.keys(), (version2) => join7(cache, version2, "dist", "server.cjs")),
-    resolve7(plugin, "../luojian-mcp/dist/server.cjs"),
-    resolve7(plugin, "../../plugins/luojian-mcp/dist/server.cjs")
+    ...Array.from(releases.keys(), (version2) => join8(cache, version2, "dist", "server.cjs")),
+    resolve6(plugin, "../luojian-mcp/dist/server.cjs"),
+    resolve6(plugin, "../../plugins/luojian-mcp/dist/server.cjs")
   ];
   for (const file of candidates) {
-    if (!isAbsolute6(file) || basename5(file) !== "server.cjs" || basename5(dirname7(file)) !== "dist") continue;
+    if (!isAbsolute5(file) || basename5(file) !== "server.cjs" || basename5(dirname6(file)) !== "dist") continue;
     try {
-      const root = dirname7(dirname7(file));
-      const info = await lstat9(file);
-      if (!info.isFile() || info.size > 16 * 1024 * 1024 || !info.size || await realpath7(file) !== join7(await realpath7(root), "dist", "server.cjs"))
+      const root = dirname6(dirname6(file));
+      const info = await lstat10(file);
+      if (!info.isFile() || info.size > 16 * 1024 * 1024 || !info.size || await realpath7(file) !== join8(await realpath7(root), "dist", "server.cjs"))
         continue;
-      const manifest2 = JSON.parse(await readFile3(join7(root, ".codex-plugin", "plugin.json"), "utf8"));
+      const manifest2 = JSON.parse(await readFile3(join8(root, ".codex-plugin", "plugin.json"), "utf8"));
       if (manifest2.name !== "luojian-mcp" || manifest2.author?.name !== "EverfIRE") continue;
       if (!selected2 && releases.get(manifest2.version) !== createHash8("sha256").update(await readFile3(file)).digest("hex"))
         continue;
@@ -32473,7 +32612,7 @@ async function openSession(client, projectId, expected) {
   let attempted = false;
   return {
     snapshot: { origin, workspaceId, actor, project },
-    async commit(steps, requestId) {
+    async commit(steps, requestId, beforeWrite) {
       if (!expected || attempted) throw new Error("\u8BF7\u5148\u786E\u8BA4\u7ED1\u5B9A\u5E76\u91CD\u65B0\u8BFB\u53D6\u5DE5\u7A0B\u3002");
       if (!steps.length || steps.length > 64 || steps.some((s) => !allowed.has(s.action) || !actions.includes(s.action))) {
         throw new Error("\u7EDC\u7B80\u670D\u52A1\u4E0D\u652F\u6301\u672C\u6B21\u5F00\u53D1\u8BB0\u5F55\u64CD\u4F5C\u3002");
@@ -32489,10 +32628,11 @@ async function openSession(client, projectId, expected) {
       const preview = await invoke(client, "preview_changes", args);
       if (preview.projectId !== projectId || preview.requestId !== requestId || preview.dryRun !== true || preview.applied !== false || preview.revision !== revision)
         throw new Error(invalid);
-      const receipt2 = await invoke(client, "apply_changes", args);
-      if (receipt2.projectId !== projectId || receipt2.requestId !== requestId || receipt2.dryRun !== false || receipt2.applied !== true || receipt2.revision !== revision + 1)
+      await beforeWrite?.();
+      const receipt3 = await invoke(client, "apply_changes", args);
+      if (receipt3.projectId !== projectId || receipt3.requestId !== requestId || receipt3.dryRun !== false || receipt3.applied !== true || receipt3.revision !== revision + 1)
         throw new Error(uncertain);
-      return receipt2.revision;
+      return receipt3.revision;
     }
   };
 }
@@ -32504,17 +32644,17 @@ async function withLuojian(projectId, expected, operation) {
     throw new Error("\u672C\u673A\u7EDC\u7B80 MCP \u9700\u8981 Node.js 22.13 \u6216\u66F4\u9AD8\u7248\u672C\uFF0C\u5EFA\u8BAE\u4F7F\u7528 Node.js 24\u3002");
   const env = { LUOJIAN_MCP_BROWSER: "manual" };
   if (process.env.LUOJIAN_CONFIG) {
-    if (!isAbsolute6(process.env.LUOJIAN_CONFIG)) throw new Error("\u8BF7\u4E3A\u7EDC\u7B80 MCP \u914D\u7F6E\u6587\u4EF6\u4F7F\u7528\u7EDD\u5BF9\u8DEF\u5F84\u3002");
+    if (!isAbsolute5(process.env.LUOJIAN_CONFIG)) throw new Error("\u8BF7\u4E3A\u7EDC\u7B80 MCP \u914D\u7F6E\u6587\u4EF6\u4F7F\u7528\u7EDD\u5BF9\u8DEF\u5F84\u3002");
     env.LUOJIAN_CONFIG = process.env.LUOJIAN_CONFIG;
   }
   const transport = new StdioClientTransport({
     command: process.execPath,
     args: [file],
-    cwd: dirname7(dirname7(file)),
+    cwd: dirname6(dirname6(file)),
     stderr: "ignore",
     env
   });
-  const client = new Client({ name: "project-design-keeper", version: "1.2.1" });
+  const client = new Client({ name: "project-design-keeper", version: "1.3.0" });
   try {
     await client.connect(transport, { timeout: 2e4 }).catch(() => {
       throw new Error(unavailable);
@@ -32671,135 +32811,12 @@ import { randomBytes as randomBytes5, timingSafeEqual as timingSafeEqual3 } from
 import { createServer } from "node:http";
 import { promisify as promisify2 } from "node:util";
 
-// src/settings/store.ts
-import { randomUUID as randomUUID4 } from "node:crypto";
-import { lstat as lstat10, open as open8, rename as rename4, unlink as unlink3 } from "node:fs/promises";
-import { homedir as homedir5 } from "node:os";
-import { join as join8 } from "node:path";
-var valuesSchema = external_exports.object({ easyMode: external_exports.boolean(), maxUpdateMiB: external_exports.number().int().min(1).max(64) }).strict();
-var settingsSchema = valuesSchema.extend({ version: external_exports.literal(1), revision: external_exports.string().min(1).max(128) }).strict();
-var SettingsRevisionConflictError = class extends Error {
-  constructor() {
-    super("Settings revision conflict: \u8BBE\u7F6E\u5DF2\u5728\u5176\u4ED6\u9762\u677F\u66F4\u6539\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002");
-  }
-};
-var defaults = Object.freeze({ version: 1, revision: "default", easyMode: false, maxUpdateMiB: 8 });
-async function readSettings(layout) {
-  const path = join8(layout.root, "settings.json");
-  await validateCacheFile(layout, path, true);
-  let handle;
-  try {
-    handle = await open8(path, "r");
-  } catch (error2) {
-    if (error2.code === "ENOENT") return { ...defaults };
-    throw error2;
-  }
-  try {
-    const identity = await captureSecurePathIdentity(layout, path, "file");
-    const metadata = await handle.stat({ bigint: true });
-    assertSecureOwnerFileMetadata(metadata, path, 1n);
-    if (metadata.dev !== identity.dev || metadata.ino !== identity.ino) throw new Error("Settings file identity changed");
-    if (metadata.size > 4096n) throw new Error("Settings file exceeds the 4096-byte limit");
-    const bytes = Buffer.alloc(4097);
-    const { bytesRead } = await handle.read(bytes, 0, bytes.length, 0);
-    if (bytesRead > 4096) throw new Error("Settings file exceeds the 4096-byte limit");
-    await validateSecurePathIdentity(layout, identity);
-    return settingsSchema.parse(JSON.parse(bytes.subarray(0, bytesRead).toString("utf8")));
-  } catch (error2) {
-    throw new Error("Invalid Keeper settings; repair the settings file before continuing", { cause: error2 });
-  } finally {
-    await handle.close();
-  }
-}
-function createSettingsStore(options = {}) {
-  async function locked(operation) {
-    const layout = await prepareSecureCache(options);
-    return withProcessLease(
-      { layout, projectRoot: layout.root, now: Date.now },
-      (lease) => operation(layout, () => lease.assertOwned())
-    );
-  }
-  return {
-    async read() {
-      const root = resolveCacheDirectory(options, options.environment ?? process.env, options.homeDirectory ?? homedir5());
-      try {
-        await lstat10(join8(root, "settings.json"));
-      } catch (error2) {
-        if (error2.code === "ENOENT") return { ...defaults };
-        throw error2;
-      }
-      return locked((layout) => readSettings(layout));
-    },
-    async save(values, expectedRevision) {
-      const valid = valuesSchema.parse(values);
-      if (typeof expectedRevision !== "string" || !expectedRevision || expectedRevision.length > 128) throw new Error("Invalid settings revision");
-      return locked(async (layout, assertOwned) => {
-        const current = await readSettings(layout);
-        if (current.revision !== expectedRevision) throw new SettingsRevisionConflictError();
-        const next2 = { version: 1, revision: randomUUID4(), ...valid };
-        const target = join8(layout.root, "settings.json");
-        const temporary = join8(layout.root, `.settings-${randomUUID4()}.tmp`);
-        const parent = await captureSecurePathIdentity(layout, layout.root, "directory");
-        const handle = await open8(temporary, "wx", 384);
-        const created = await handle.stat({ bigint: true });
-        let published = false;
-        try {
-          await handle.writeFile(`${JSON.stringify(next2)}
-`, "utf8");
-          await handle.sync();
-          await handle.close();
-          const temporaryIdentity = await captureSecurePathIdentity(layout, temporary, "file");
-          if (temporaryIdentity.dev !== created.dev || temporaryIdentity.ino !== created.ino) throw new Error("Settings temporary file identity changed");
-          await validateCacheFile(layout, temporary, false);
-          await validateSecurePathIdentity(layout, parent);
-          await validateCacheFile(layout, target, true);
-          await assertOwned();
-          await validateSecurePathIdentity(layout, temporaryIdentity);
-          await rename4(temporary, target);
-          published = true;
-          await validateSecurePathIdentity(layout, { ...temporaryIdentity, path: target });
-          const finalHandle = await open8(target, "r+");
-          try {
-            const finalMetadata = await finalHandle.stat({ bigint: true });
-            if (finalMetadata.dev !== created.dev || finalMetadata.ino !== created.ino) throw new Error("Settings replacement identity changed");
-            assertSecureOwnerFileMetadata(finalMetadata, target, 1n);
-            await finalHandle.sync();
-          } finally {
-            await finalHandle.close();
-          }
-          if (process.platform !== "win32") {
-            const directory = await open8(layout.root, "r");
-            try {
-              await directory.sync();
-            } finally {
-              await directory.close();
-            }
-          }
-          return next2;
-        } finally {
-          await handle.close().catch(() => void 0);
-          if (!published) {
-            try {
-              const remaining = await captureSecurePathIdentity(layout, temporary, "file");
-              if (remaining.dev !== created.dev || remaining.ino !== created.ino) throw new Error("Settings temporary cleanup identity changed");
-              await validateSecurePathIdentity(layout, remaining);
-              await unlink3(temporary);
-            } catch (error2) {
-              if (error2.code !== "ENOENT") throw error2;
-            }
-          }
-        }
-      });
-    }
-  };
-}
-
 // src/settings/ui.ts
 function settingsHtml(nonce) {
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Keeper \u8BBE\u7F6E</title>
 <style nonce="${nonce}">:root{font-family:system-ui,sans-serif;color:#e5eaf2;background:#111722;color-scheme:dark}body{max-width:640px;margin:8vh auto;padding:24px}main{background:#1b2433;border:1px solid #39465d;border-radius:18px;padding:30px}h1{font-size:28px;margin-top:0}p{line-height:1.7;color:#b8c4d6}label{display:block;font-weight:650;margin:24px 0 10px}input[type=checkbox]{width:22px;height:22px;vertical-align:middle;margin-right:12px;accent-color:#80b8ff}input[type=number]{width:100px;padding:10px;border:1px solid #68778f;border-radius:6px;font-size:17px}button{margin:18px 10px 0 0;padding:12px 16px;border-radius:7px;border:1px solid #8298b5;font:inherit;cursor:pointer}button[type=submit]{background:#9ac5ff;color:#11213a}button:disabled{opacity:.5;cursor:wait}:focus-visible{outline:3px solid #ffc85c;outline-offset:4px}#status{min-height:3em;white-space:pre-wrap}#current{border-top:1px solid #39465d;padding-top:18px;font-size:14px}.error{color:#ffadad!important}</style></head>
 <body><main><h1>Keeper \u8BBE\u7F6E</h1><p>\u4F5C\u7528\u57DF\uFF1A\u672C\u673A\u5F53\u524D\u7528\u6237\u7684 Keeper \u5B89\u88C5\uFF0C\u8DE8\u9879\u76EE\u4E0E\u4EFB\u52A1\u4FDD\u7559\u3002\u4FDD\u5B58\u540E\u5728\u4E0B\u4E00\u6B21\u64CD\u4F5C\u751F\u6548\uFF0C\u6B63\u5728\u6267\u884C\u7684\u64CD\u4F5C\u7EE7\u7EED\u4F7F\u7528\u539F\u8BBE\u7F6E\u3002</p>
-<form id="settings"><fieldset id="fields" disabled><legend>\u66F4\u65B0\u7B56\u7565</legend><label><input id="easy" type="checkbox" role="switch">Easy \u6A21\u5F0F</label><p>\u8DF3\u8FC7 Keeper \u4EBA\u5DE5\u786E\u8BA4\uFF1B\u81EA\u52A8\u6821\u9A8C\u3001\u51B2\u7A81\u68C0\u67E5\u548C\u6062\u590D\u4FDD\u62A4\u4ECD\u4FDD\u7559\u3002\u5BBF\u4E3B\u81EA\u5DF1\u7684\u5DE5\u5177\u6743\u9650\u4E0D\u53D7\u5F71\u54CD\u3002</p><label for="limit">\u5355\u6B21\u66F4\u65B0\u5408\u8BA1\u4E0A\u9650\uFF08MiB\uFF09</label><input id="limit" type="number" min="1" max="64" step="1" required value="8" aria-describedby="range"><p id="range">1\u201364 \u7684\u6574\u6570\u3002\u6309\u672C\u6B21\u5168\u90E8\u5F85\u5199\u5165\u6587\u4EF6\u7684\u6700\u7EC8 UTF-8 \u5185\u5BB9\u8BA1\u91CF\u3002</p><p id="single">\u666E\u901A\u6A21\u5F0F\uFF1A\u5355\u6587\u4EF6\u4E0A\u9650 2 MiB\u3002</p><button type="submit">\u4FDD\u5B58\u8BBE\u7F6E</button><button type="button" id="reset">\u6062\u590D\u9ED8\u8BA4\u503C</button></fieldset></form>
+<form id="settings"><fieldset id="fields" disabled><legend>\u66F4\u65B0\u7B56\u7565</legend><label><input id="easy" type="checkbox" role="switch">Easy \u6A21\u5F0F</label><p>\u5F00\u542F\u540E\uFF0C\u7EDC\u7B80 MCP \u4EE5\u7F16\u8F91\u8EAB\u4EFD\u8FDB\u5165\u5DE5\u7A0B\u65F6\uFF0CKeeper \u4F1A\u5C06\u672A\u7ED1\u5B9A\u7684\u5F00\u53D1\u76EE\u5F55\u5173\u8054\u5230\u8BE5\u5DE5\u7A0B\uFF0C\u81EA\u52A8\u521B\u5EFA\u7814\u53D1\u9875\u548C\u8DDF\u8E2A\u8868\u3002\u5DF2\u6709\u7ED1\u5B9A\u4F18\u5148\u3002\u8FDB\u5C55\u3001\u4EA4\u4ED8\u3001\u672C\u4EBA\u7684\u51B3\u5B9A\u3001\u9A8C\u6536\u548C\u66F4\u6B63\u81EA\u52A8\u5199\u5165\u3002\u654F\u611F\u5185\u5BB9\u53CA\u4FEE\u6539\u4ED6\u4EBA\u8BB0\u5F55\u4ECD\u9700\u590D\u6838\u3002</p><p>\u5173\u95ED\u540E\u6682\u505C\u81EA\u52A8\u7ED1\u5B9A\u76EE\u5F55\u7684\u5199\u5165\uFF0C\u4FDD\u7559\u624B\u52A8\u7ED1\u5B9A\u548C\u5DF2\u6709\u6570\u636E\u3002\u672C\u5730\u77E5\u8BC6\u5305\u66F4\u65B0\u4ECD\u6267\u884C\u81EA\u52A8\u6821\u9A8C\u548C\u51B2\u7A81\u68C0\u67E5\u3002\u5BBF\u4E3B\u5DE5\u5177\u6743\u9650\u4E0D\u53D8\u3002</p><label for="limit">\u5355\u6B21\u66F4\u65B0\u5408\u8BA1\u4E0A\u9650\uFF08MiB\uFF09</label><input id="limit" type="number" min="1" max="64" step="1" required value="8" aria-describedby="range"><p id="range">1\u201364 \u7684\u6574\u6570\u3002\u6309\u672C\u6B21\u5168\u90E8\u5F85\u5199\u5165\u6587\u4EF6\u7684\u6700\u7EC8 UTF-8 \u5185\u5BB9\u8BA1\u91CF\u3002</p><p id="single">\u666E\u901A\u6A21\u5F0F\uFF1A\u5355\u6587\u4EF6\u4E0A\u9650 2 MiB\u3002</p><button type="submit">\u4FDD\u5B58\u8BBE\u7F6E</button><button type="button" id="reset">\u6062\u590D\u9ED8\u8BA4\u503C</button></fieldset></form>
 <p id="current">\u6B63\u5728\u8BFB\u53D6\u5F53\u524D\u751F\u6548\u8BBE\u7F6E\u2026</p><p id="status" role="status" aria-live="polite"></p></main>
 <script nonce="${nonce}">"use strict";
 const easy=document.getElementById('easy'),limit=document.getElementById('limit'),fields=document.getElementById('fields'),status=document.getElementById('status'),current=document.getElementById('current');
@@ -33058,7 +33075,14 @@ var inputs = {
     pageId: id.optional(),
     resourceId: id.optional(),
     parentPageId: id.optional(),
-    detach: external_exports.boolean().optional()
+    detach: external_exports.boolean().optional(),
+    // Constraints from the current interactive MCP session. These fields can
+    // never set the server URL, grant access or change the local profile.
+    activation: external_exports.object({
+      origin: external_exports.string().min(1).max(2048),
+      workspaceId: short,
+      nickname: short
+    }).strict().optional()
   }).strict(),
   development_context: external_exports.object({ ...scope2, taskId: short.optional(), localOnly: external_exports.boolean().optional() }).strict(),
   development_record: external_exports.object({
@@ -33109,17 +33133,34 @@ var revisionOf = (s) => s.project.revision;
 function checkPreview(snapshot2, steps, expected) {
   if (hash([revisionOf(snapshot2), steps]) !== expected) throw Error("\u5DE5\u7A0B\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u9884\u89C8\u3002");
 }
-function createDevelopment(store = developmentStore(), online = withLuojian, review = createReview()) {
+function createDevelopment(store = developmentStore(), online = withLuojian, review = createReview(), readMode = async () => ({ easyMode: false, revision: "normal" })) {
+  async function requireEasy(revision) {
+    const policy = await readMode();
+    if (policy.easyMode !== true || revision !== void 0 && policy.revision !== revision)
+      throw Error("Easy \u6A21\u5F0F\u5DF2\u5173\u95ED\u6216\u8BBE\u7F6E\u5DF2\u53D8\u5316\uFF0C\u81EA\u52A8\u540C\u6B65\u5DF2\u6682\u505C\u3002");
+    return policy.revision;
+  }
   async function boundRoot(input) {
     const root = await store.find(input);
     if (!root) throw Error("\u8BF7\u5148\u7ED1\u5B9A\u5DE5\u7A0B\u548C\u529F\u80FD\u6A21\u5757\u3002");
     return root;
   }
-  async function bind(input) {
-    const root = input.detach ? await boundRoot(input.root) : await store.canonical(input.root);
-    const { projectId, module, parentPageId } = input;
+  async function bind(input, joined) {
+    const { projectId, module, parentPageId, activation } = input;
+    const background = Boolean(activation || joined);
+    const custom3 = Boolean(input.pageId || input.resourceId || parentPageId);
+    if (background && (input.detach || custom3)) throw Error("MCP \u81EA\u52A8\u6FC0\u6D3B\u4E0D\u80FD\u66F4\u6539\u7ED1\u5B9A\u6216\u6307\u5B9A\u73B0\u6709\u9875\u9762\u3002");
+    const mode = input.detach ? void 0 : await readMode();
+    const automatic = mode?.easyMode === true && !custom3;
+    if (background && !automatic) return { status: "skipped", reason: "normal_mode" };
+    const existing = automatic ? await store.find(input.root) : void 0;
+    const root = input.detach ? await boundRoot(input.root) : existing ?? await store.canonical(input.root);
     const before = await store.read(root);
     const old = before.bindings.find((b) => b.module === module);
+    if (background && before.autoBindDisabled) return { status: "skipped", reason: "detached" };
+    if (background && before.bindings.length && (!old || joined)) return { status: "skipped", reason: "already_bound" };
+    if (automatic && before.bindings.some((b) => b.projectId !== projectId))
+      throw Error("\u6B64\u76EE\u5F55\u5DF2\u5173\u8054\u5176\u4ED6\u5DE5\u7A0B\uFF0C\u4E0D\u80FD\u81EA\u52A8\u5207\u6362\u3002");
     if (input.detach) {
       if (!old || old.projectId !== projectId) throw Error("\u672A\u627E\u5230\u5BF9\u5E94\u7684\u5DE5\u7A0B\u7ED1\u5B9A\u3002");
       return review.open({
@@ -33138,6 +33179,7 @@ function createDevelopment(store = developmentStore(), online = withLuojian, rev
             async (state) => {
               if (hash(state) !== hash(before)) throw Error("\u72B6\u6001\u5DF2\u53D8\u5316\u3002");
               state.bindings = state.bindings.filter((b) => b.key !== old.key);
+              state.autoBindDisabled = true;
               state.pending = state.pending.filter((p) => p.key !== old.key);
               return "\u5DF2\u89E3\u9664\u7ED1\u5B9A\u3002";
             },
@@ -33158,16 +33200,63 @@ function createDevelopment(store = developmentStore(), online = withLuojian, rev
       throw Error("\u8BE5\u6A21\u5757\u5DF2\u6709\u7ED1\u5B9A\u3002\u8BF7\u5148\u89E3\u9664\u539F\u7ED1\u5B9A\u3002");
     return online(projectId, old, async ({ snapshot: snapshot2 }) => {
       const { actor, origin, workspaceId, project } = snapshot2;
+      if (project.id !== projectId || activation && (activation.origin !== origin || activation.workspaceId !== workspaceId || activation.nickname !== actor.nickname))
+        throw Error("\u7EDC\u7B80\u6FC0\u6D3B\u7684\u670D\u52A1\u5668\u3001\u5DE5\u4F5C\u7A7A\u95F4\u3001\u5DE5\u7A0B\u6216\u8EAB\u4EFD\u4E0D\u7B26\uFF0C\u5DF2\u505C\u6B62\u81EA\u52A8\u7ED1\u5B9A\u3002");
+      if (joined && (joined.projectId !== project.id || joined.name !== project.name || joined.revision > project.revision || joined.nickname !== actor.nickname || joined.authProvider !== actor.authProvider || joined.userId !== actor.userId))
+        throw Error("\u52A0\u5165\u7684\u7EDC\u7B80\u5DE5\u7A0B\u6216\u8D26\u53F7\u4E0E\u672C\u673A MCP \u4E0D\u4E00\u81F4\u3002");
+      if (automatic && before.bindings.some(
+        (b) => b.origin !== origin || b.workspaceId !== workspaceId || b.actor.nickname !== actor.nickname || b.actor.authProvider !== actor.authProvider || b.actor.userId !== actor.userId
+      ))
+        throw Error("\u5DF2\u6709\u7ED1\u5B9A\u4E0E\u5F53\u524D\u7EDC\u7B80\u8EAB\u4EFD\u6216\u5DE5\u4F5C\u7A7A\u95F4\u4E0D\u7B26\u3002");
       const binding = {
         ...target,
+        ...automatic ? { automatic: true } : {},
         actor,
         origin,
         workspaceId,
         generation: randomUUID5(),
         key: hash([workspaceId, projectId, target.pageId])
       };
+      if (automatic) assertAutomaticTarget(snapshot2, target);
       const plan = setupPlan(snapshot2, target);
       const digest = hash([revisionOf(snapshot2), plan.steps]);
+      const checkMode = async () => {
+        await requireEasy(mode.revision);
+      };
+      const activate = async () => store.access(
+        root,
+        async (state) => {
+          if (hash(state.bindings) !== hash(before.bindings) || state.autoBindDisabled !== before.autoBindDisabled)
+            throw Error("\u7ED1\u5B9A\u5DF2\u53D8\u5316\u3002");
+          if (state.bindings.some((b) => b.key === binding.key && b.module !== module))
+            throw Error("\u9875\u9762\u5DF2\u7ED1\u5B9A\u81F3\u5176\u4ED6\u6A21\u5757\u3002");
+          const revision = await online(projectId, binding, async (client) => {
+            if (automatic) assertAutomaticTarget(client.snapshot, target);
+            const next2 = setupPlan(client.snapshot, target);
+            checkPreview(client.snapshot, next2.steps, digest);
+            if (automatic) await checkMode();
+            return next2.steps.length ? client.commit(next2.steps, "bind_" + digest.slice(0, 30), automatic ? checkMode : void 0) : revisionOf(client.snapshot);
+          });
+          state.bindings = state.bindings.filter((b) => b.module !== module).concat(binding);
+          delete state.autoBindDisabled;
+          return revision;
+        },
+        true
+      );
+      if (automatic) {
+        if (old && plan.steps.length) throw Error("\u5DF2\u6709\u7ED1\u5B9A\u7684\u76EE\u6807\u5DF2\u53D8\u5316\uFF0C\u8BF7\u5148\u6838\u5B9E\u540E\u91CD\u65B0\u7ED1\u5B9A\u3002");
+        if (old) await checkMode();
+        const revision = old ? revisionOf(snapshot2) : await activate();
+        return {
+          status: "bound",
+          root,
+          projectId,
+          module,
+          pageId: target.pageId,
+          resourceId: target.resourceId,
+          revision
+        };
+      }
       return review.open({
         title: "\u7ED1\u5B9A\u7EDC\u7B80\u7814\u53D1\u8BB0\u5F55",
         fields: {
@@ -33176,28 +33265,14 @@ function createDevelopment(store = developmentStore(), online = withLuojian, rev
           \u9875\u9762\u540D\u79F0: project.pages.find((p) => p.id === target.pageId)?.title ?? "\u5C06\u65B0\u5EFA",
           \u8868\u683C\u540D\u79F0: project.resources.find((r) => r.id === target.resourceId)?.name ?? "\u5C06\u65B0\u5EFA\u5F00\u53D1\u8DDF\u8E2A\u8868"
         },
-        description: "\u6B64\u76EE\u5F55\u53CA\u5176\u5B50\u76EE\u5F55\u542F\u7528\u7814\u53D1\u8BB0\u5F55\u3002\u65E5\u5E38\u8FDB\u5C55\u81EA\u52A8\u7EF4\u62A4\u529F\u80FD\u6458\u8981\u3001\u5F00\u53D1\u5386\u7A0B\u3001\u4EFB\u52A1\u548C\u6210\u679C\u3002\u51B3\u7B56\u3001\u9A8C\u6536\u3001\u654F\u611F\u5185\u5BB9\u4E0E\u4FEE\u6539\u4ED6\u4EBA\u7EF4\u62A4\u7684\u5185\u5BB9\u9700\u53E6\u884C\u786E\u8BA4\u3002\u540C\u4E00\u8D44\u6599\u7684\u6240\u6709\u53EF\u89C1\u5F15\u7528\u90FD\u80FD\u67E5\u770B\u8868\u4E2D\u8BB0\u5F55\u3002",
+        description: "\u6B64\u76EE\u5F55\u53CA\u5176\u5B50\u76EE\u5F55\u542F\u7528\u7814\u53D1\u8BB0\u5F55\u3002\u65E5\u5E38\u8FDB\u5C55\u81EA\u52A8\u7EF4\u62A4\u529F\u80FD\u6458\u8981\u3001\u5F00\u53D1\u5386\u7A0B\u3001\u4EFB\u52A1\u548C\u6210\u679C\u3002\u666E\u901A\u6A21\u5F0F\u4E0B\u51B3\u7B56\u3001\u9A8C\u6536\u548C\u66F4\u6B63\u9700\u786E\u8BA4\u3002\u654F\u611F\u5185\u5BB9\u548C\u4FEE\u6539\u4ED6\u4EBA\u7EF4\u62A4\u7684\u5185\u5BB9\u59CB\u7EC8\u9700\u590D\u6838\u3002\u540C\u4E00\u8D44\u6599\u7684\u6240\u6709\u53EF\u89C1\u5F15\u7528\u90FD\u80FD\u67E5\u770B\u8868\u4E2D\u8BB0\u5F55\u3002",
         changes: plan.steps,
         accept: "\u786E\u8BA4\u7ED1\u5B9A\u5E76\u542F\u7528",
         cancel: "\u53D6\u6D88",
         decide: async (ok) => {
           if (!ok) return "\u5DF2\u53D6\u6D88\uFF0C\u672A\u542F\u7528\u540C\u6B65\u3002";
-          return store.access(
-            root,
-            async (state) => {
-              if (hash(state.bindings) !== hash(before.bindings)) throw Error("\u7ED1\u5B9A\u5DF2\u53D8\u5316\u3002");
-              if (state.bindings.some((b) => b.key === binding.key && b.module !== module))
-                throw Error("\u9875\u9762\u5DF2\u7ED1\u5B9A\u81F3\u5176\u4ED6\u6A21\u5757\u3002");
-              await online(projectId, binding, async (client) => {
-                const next2 = setupPlan(client.snapshot, target);
-                checkPreview(client.snapshot, next2.steps, digest);
-                if (next2.steps.length) await client.commit(next2.steps, "bind_" + digest.slice(0, 30));
-              });
-              state.bindings = state.bindings.filter((b) => b.module !== module).concat(binding);
-              return "\u5DF2\u7ED1\u5B9A\uFF0C\u53EF\u5728 Codex \u4E2D\u7EE7\u7EED\u5F00\u53D1\u3002";
-            },
-            true
-          );
+          await activate();
+          return "\u5DF2\u7ED1\u5B9A\uFF0C\u53EF\u5728 Codex \u4E2D\u7EE7\u7EED\u5F00\u53D1\u3002";
         }
       });
     });
@@ -33213,8 +33288,10 @@ function createDevelopment(store = developmentStore(), online = withLuojian, rev
         projectId: b2.projectId,
         module: b2.module,
         pageId: b2.pageId,
-        resourceId: b2.resourceId
+        resourceId: b2.resourceId,
+        ...b2.automatic ? { automatic: true } : {}
       })),
+      ...state.autoBindDisabled ? { autoBindDisabled: true } : {},
       pending: state.pending.map((p) => ({
         eventId: p.event.id,
         taskId: p.event.taskId,
@@ -33223,6 +33300,9 @@ function createDevelopment(store = developmentStore(), online = withLuojian, rev
       })),
       recent: state.receipts.slice(-8).map(({ id: id2, revision, result }) => ({ id: id2, revision, result }))
     };
+    const selected2 = state.bindings.filter((b2) => !input.module || input.module === b2.module);
+    if (selected2.length && selected2.every((b2) => b2.automatic) && !(await readMode()).easyMode)
+      return { ...local, paused: true };
     if (input.localOnly || !state.bindings.length || !input.module && state.bindings.length > 1) return local;
     const b = choose(state, input.module);
     return online(b.projectId, b, async ({ snapshot: snapshot2 }) => ({ ...local, ...readContext(snapshot2, b, input.taskId) }));
@@ -33239,13 +33319,21 @@ function createDevelopment(store = developmentStore(), online = withLuojian, rev
         const b = byKey(state, p.key);
         if (!p.reasons.length) {
           try {
+            const policy = await readMode();
+            if (b.automatic && !policy.easyMode) throw Error("Easy \u6A21\u5F0F\u5DF2\u5173\u95ED\uFF0C\u81EA\u52A8\u540C\u6B65\u5DF2\u6682\u505C\u3002");
+            p.reasons = reviewReasons(p.event, p.review, policy.easyMode);
+            if (p.reasons.length) return { eventId: eventId2, status: "review_required", reasons: p.reasons };
+            const guard = policy.easyMode ? async () => {
+              await requireEasy(policy.revision);
+            } : void 0;
             return await online(b.projectId, b, async (client) => {
               const plan = progressPlan(client.snapshot, b, p.event, false);
               if (plan.reasons.length && !plan.duplicate) {
                 p.reasons = plan.reasons;
                 return { eventId: eventId2, status: "review_required", reasons: p.reasons };
               }
-              const rev = plan.duplicate ? revisionOf(client.snapshot) : await client.commit(plan.steps, eventId2);
+              await guard?.();
+              const rev = plan.duplicate ? revisionOf(client.snapshot) : await client.commit(plan.steps, eventId2, guard);
               return receipt(state, p, rev, "saved");
             });
           } catch (error2) {
@@ -33268,6 +33356,8 @@ function createDevelopment(store = developmentStore(), online = withLuojian, rev
       root,
       async (state) => {
         const b = choose(state, input.module);
+        const policy = await readMode();
+        if (b.automatic && !policy.easyMode) throw Error("Easy \u6A21\u5F0F\u5DF2\u5173\u95ED\uFF0C\u81EA\u52A8\u540C\u6B65\u5DF2\u6682\u505C\u3002");
         const id2 = "dev_" + hash([b.key, b.actor.userId || b.actor.nickname, progress.taskId, milestone || turn || hash(progress)]).slice(
           0,
           36
@@ -33293,7 +33383,7 @@ function createDevelopment(store = developmentStore(), online = withLuojian, rev
             key: b.key,
             turn,
             review: needsReview,
-            reasons: reviewReasons(event, needsReview)
+            reasons: reviewReasons(event, needsReview, policy.easyMode)
           });
         }
         return { id: id2 };
@@ -33365,6 +33455,16 @@ function createDevelopment(store = developmentStore(), online = withLuojian, rev
     });
   }
   return {
+    // Only the locally registered PostToolUse handler passes a join receipt.
+    // It never supplies a URL, a session or a credential to the transport.
+    async onJoin(root, joined) {
+      const input = inputs.development_bind.parse({
+        root,
+        projectId: joined.projectId,
+        module: joined.name + " \u7814\u53D1\u8BB0\u5F55"
+      });
+      return bind(input, joined);
+    },
     development_bind: bind,
     development_context: context,
     development_record: record2,
@@ -33385,6 +33485,107 @@ function createDevelopment(store = developmentStore(), online = withLuojian, rev
     close: review.close
   };
 }
+
+// src/development/hooks.ts
+var receipt2 = external_exports.object({
+  projectId: external_exports.string().regex(/^[A-Za-z_][A-Za-z0-9_-]{0,63}$/),
+  name: external_exports.string().min(1).max(120),
+  nickname: short,
+  userId: short.optional(),
+  role: external_exports.literal("editor"),
+  revision: external_exports.number().int().nonnegative().safe(),
+  authProvider: external_exports.enum(["local", "wps"]).default("local"),
+  readOnlyProfile: external_exports.literal(false),
+  access: external_exports.object({ mode: external_exports.enum(["protected", "public-read", "open", "wps"]) })
+});
+function editorJoin(input) {
+  if (input.tool_name !== "mcp__luojian__join_project") return;
+  const args = external_exports.object({ projectId: external_exports.string() }).strict().safeParse(input.tool_input);
+  const result = external_exports.object({
+    isError: external_exports.literal(false).optional(),
+    content: external_exports.tuple([external_exports.object({ type: external_exports.literal("text"), text: external_exports.string().max(524288) })])
+  }).safeParse(input.tool_response);
+  if (!args.success || !result.success) return;
+  try {
+    const joined = receipt2.parse(JSON.parse(result.data.content[0].text));
+    if (joined.projectId !== args.data.projectId || joined.access.mode === "wps" !== (joined.authProvider === "wps"))
+      return;
+    const { projectId, name, nickname, userId, authProvider, revision } = joined;
+    return { projectId, name, nickname, userId, authProvider, revision };
+  } catch {
+    return;
+  }
+}
+async function developmentHook(input, store = developmentStore(), readMode = createSettingsStore().read, online = withLuojian) {
+  const event = input.hook_event_name;
+  if (event !== "UserPromptSubmit" && event !== "Stop" && event !== "PostToolUse" || typeof input.cwd !== "string" || input.agent_id)
+    return {};
+  if (!isAbsolute6(input.cwd) || resolve7(input.cwd) === homedir5() || dirname7(input.cwd) === input.cwd) return {};
+  const turn = typeof input.turn_id === "string" && input.turn_id ? hash([input.session_id, input.turn_id]).slice(0, 24) : "";
+  let root = await store.find(input.cwd);
+  if (event === "PostToolUse") {
+    const joined = editorJoin(input);
+    if (!joined || root || !(await readMode()).easyMode) return {};
+    const keeper = createDevelopment(store, online, void 0, readMode);
+    try {
+      const result = await keeper.onJoin(input.cwd, joined);
+      if (result.status !== "bound") return {};
+      root = await store.find(input.cwd);
+    } catch {
+      return {
+        systemMessage: "Keeper \u672A\u5B8C\u6210\u81EA\u52A8\u7ED1\u5B9A\u3002\u8BF7\u6838\u5BF9\u7EDC\u7B80\u7F16\u8F91\u8EAB\u4EFD\u3001\u73B0\u6709\u8DDF\u8E2A\u8868\u548C\u672C\u673A\u8FDE\u63A5\u914D\u7F6E\u3002\u53EF\u7528 development_context \u68C0\u67E5\u7ED3\u679C\u3002"
+      };
+    } finally {
+      keeper.close();
+    }
+  }
+  if (!root) return {};
+  const state = await store.read(root);
+  if (!state.bindings.length) return {};
+  const easy = (await readMode()).easyMode;
+  if (!easy && state.bindings.every((b) => b.automatic)) return {};
+  const guidance = [
+    "\u672C\u5730\u76EE\u5F55\u5DF2\u7ED1\u5B9A\u7EDC\u7B80\u7814\u53D1\u8BB0\u5F55\u3002\u6309 Keeper \u7684 distill-project-design Skill \u4E2D Luojian development workflow \u6267\u884C\u3002\u5DF2\u6709\u7ED1\u5B9A\u4F18\u5148\uFF0C\u7981\u6B62\u56E0\u6D4F\u89C8\u5176\u4ED6\u9879\u76EE\u800C\u5207\u6362\u3002",
+    "\u7528 development_context \u8BFB\u53D6\u5173\u8054\u4EFB\u52A1\u3002\u5B8C\u6210\u6709\u5B9E\u8D28\u7ED3\u679C\u7684\u5DE5\u4F5C\u9636\u6BB5\uFF0C\u5728\u6700\u7EC8\u56DE\u590D\u524D\u7528 development_record \u9759\u9ED8\u540C\u6B65\u4E00\u6B21\uFF0C\u53EA\u4F20\u8131\u654F\u7684\u7ED3\u8BBA\u3001\u8BC1\u636E\u4E0E\u9A8C\u8BC1\u72B6\u6001\u3002\u7981\u6B62\u4E0A\u4F20\u804A\u5929\u3001\u51ED\u636E\u53CA\u539F\u59CB\u6587\u4EF6\u3002",
+    "\u82E5\u6CA1\u6709\u5B9E\u9645\u8FDB\u5C55\u3001\u4EC5\u7B54\u7591\u3001\u7528\u6237\u7981\u6B62\u540C\u6B65\u6216\u5F52\u5C5E\u4E0D\u660E\u786E\u5219\u8DF3\u8FC7\u3002\u8BB0\u5F55\u654F\u611F\u4E8B\u9879\u6216\u4FEE\u6539\u4ED6\u4EBA\u6587\u6863\u9700\u590D\u6838\uFF0C\u4E0D\u80FD\u4EE3\u70B9\u3002",
+    easy ? "Easy \u6A21\u5F0F\u4E0B\uFF0C\u672C\u4EBA\u7684\u51B3\u7B56\u3001\u5DF2\u5B9E\u9645\u53D1\u751F\u7684\u9A8C\u6536\u548C\u81EA\u5DF1\u7684\u66F4\u6B63\u4E5F\u9759\u9ED8\u8BB0\u5F55\uFF0C\u4E0D\u8981\u4EE3\u66FF\u7528\u6237\u505A\u51B3\u5B9A\u6216\u9A8C\u6536\u3002" : "\u4EE5 Keeper get_settings \u4E3A\u51C6\uFF0C\u666E\u901A\u6A21\u5F0F\u4E0B\u51B3\u7B56\u3001\u9A8C\u6536\u548C\u66F4\u6B63\u9700\u590D\u6838\u3002",
+    turn ? "\u672C\u8F6E turn \u4E3A " + turn + "\u3002" : "",
+    state.pending.some((item) => !item.reasons.length) ? "\u6709\u672A\u540C\u6B65\u8BB0\u5F55\uFF0C\u5148\u7528 development_retry \u91CD\u8BD5\u3002" : ""
+  ].join(" ");
+  if (event === "UserPromptSubmit" || event === "PostToolUse") {
+    return { hookSpecificOutput: { hookEventName: event, additionalContext: guidance } };
+  }
+  if (!turn || input.stop_hook_active || state.receipts.some((e) => e.turn === turn) || state.pending.some((e) => e.turn === turn))
+    return {};
+  const last = String(input.last_assistant_message ?? "").slice(0, 8192);
+  if (!/(?:已(?:实现|修复|提交|验证|生成|更新|完成|定位|交付|复现|验收|决定)|测试通过|构建失败|遇到阻塞|\b(?:implemented|fixed|reproduced|tests passed|blocked by|delivered|accepted|decided)\b)/iu.test(
+    last
+  ))
+    return {};
+  return { decision: "block", reason: guidance + " \u82E5\u5DF2\u5904\u7406\u3001\u65E0\u6709\u6548\u6210\u679C\u6216\u4E0D\u53EF\u7528\uFF0C\u76F4\u63A5\u7ED3\u675F\u3002\u8BF7\u52FF\u91CD\u590D\u5199\u5165\u3002" };
+}
+async function runDevelopmentHook() {
+  try {
+    const chunks = [];
+    let size = 0;
+    for await (const raw of process.stdin) {
+      size += raw.length;
+      if (size > 2097152) throw Error();
+      chunks.push(raw);
+    }
+    const result = await developmentHook(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+    process.stdout.write(JSON.stringify(result) + "\n");
+  } catch {
+    process.stdout.write(
+      JSON.stringify({ systemMessage: "Keeper \u672A\u80FD\u5B8C\u6210\u7814\u53D1\u8BB0\u5F55\u68C0\u67E5\uFF0C\u8BF7\u7528 development_context \u6838\u5BF9\u72B6\u6001\u3002" }) + "\n"
+    );
+  }
+}
+
+// src/index.ts
+import { realpathSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+import { resolve as resolve11 } from "node:path";
 
 // node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/server.js
 var ExperimentalServerTasks = class {
@@ -34918,7 +35119,7 @@ var StdioServerTransport = class {
 };
 
 // src/mcp.ts
-var serverInstructions = "Read get_settings for current policy. Safe sequence: scan/search -> preview -> inspect diff/conflicts (read_preview pages when incomplete) -> apply the unexpired change-set. Normal mode requires explicit user confirmation. Saved Easy mode skips Keeper human confirmation only; all automatic validation still applies. Never enable Easy to work around errors. Use open_settings only when the user requests settings. Use query_context for relevant context, detect_drift before refreshes, and validate_pack before completion. For bound Luojian work use development_context and development_record. Only the local browser can authorize binding and protected milestones, including in Easy mode.";
+var serverInstructions = "Read get_settings for current policy. Safe sequence: scan/search -> preview -> inspect diff/conflicts (read_preview pages when incomplete) -> apply the unexpired change-set. Normal mode requires explicit user confirmation. Saved Easy mode skips Keeper human confirmation only; all automatic validation still applies. Never enable Easy to work around errors. Use open_settings only when the user requests settings. Use query_context for relevant context, detect_drift before refreshes, and validate_pack before completion. After luojian.join_project in Easy mode, check development_context (localOnly). Keep existing directory bindings. If unbound and not autoBindDisabled, silently call development_bind with the current project's activation metadata. Use development_record for sanitized outcomes including own decisions and actual acceptance. Only sensitive work or changes to others require review in Easy mode. Never infer approval from success.";
 function boundedString(maxBytes, minimum = 0) {
   return external_exports.string().min(minimum).max(maxBytes).superRefine((value, context) => {
     try {
@@ -35263,7 +35464,7 @@ function registerApplyTool(server, service) {
 }
 function createMcpServer(service) {
   const server = new McpServer(
-    { name: "project-design-keeper", version: "1.2.1" },
+    { name: "project-design-keeper", version: "1.3.0" },
     { instructions: serverInstructions }
   );
   registerTool(server, "scan_scope", "Scan a repository scope and return a bounded summary or cursor-paged files/evidence for an immutable snapshot.", scanInput, readOnlyAnnotations, scopedOperation(service.scanScope));
@@ -35290,11 +35491,11 @@ function createMcpServer(service) {
     if (!service.readPreview) throw new Error("Preview pagination is unavailable in this service");
     return service.readPreview(input);
   });
-  const development = createDevelopment();
+  const development = createDevelopment(void 0, void 0, void 0, service.getSettings);
   const descriptions = {
-    development_bind: "Open local confirmation to bind or detach a development directory and feature page in an authorized Luojian project. Only at user request.",
+    development_bind: "Bind an authorized Luojian project. In Easy mode after a successful editor join, use activation {origin,workspaceId,nickname} from that same MCP session and module '<project name> \u7814\u53D1\u8BB0\u5F55' for silent setup. Keep existing bindings. Custom targets and detach require explicit browser confirmation.",
     development_context: "Find the bound feature and read current implementation, tasks, evidence, pending events and receipts. Use localOnly to skip network.",
-    development_record: "Submit one sanitized milestone with task ID, real evidence, checks and optional outputs. Use needsReview for sensitive, other-author and decision content. Never submit credentials or chat transcripts.",
+    development_record: "Submit one sanitized milestone with task ID, real evidence, checks and optional outputs. Use needsReview for sensitive work or changes to others. Easy mode records own decisions, corrections and actual acceptance silently. Never submit credentials or chat transcripts.",
     development_report: "Read task-based summaries from the bound table for a member, task or date interval (inclusive Shanghai time). Follow nextOffset.",
     development_retry: "Retry up to five queued ordinary milestones without bypassing any review requirement.",
     development_review: "Open the human-only review page for one pending event. Never approve on the user's behalf."

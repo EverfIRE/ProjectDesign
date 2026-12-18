@@ -198,7 +198,7 @@ describe("Project Design Keeper MCP protocol", () => {
       expect(Object.keys(schemas).sort()).toEqual(expectedTools);
 
       const expectedProperties: Record<typeof expectedTools[number], string[]> = {
-        development_bind: ["root", "projectId", "module", "pageId", "resourceId", "parentPageId", "detach"],
+        development_bind: ["root", "projectId", "module", "pageId", "resourceId", "parentPageId", "detach", "activation"],
         development_context: ["root", "module", "taskId", "localOnly"],
         development_record: ["root", "module", "turn", "milestone", "needsReview", "progress"],
         development_report: ["root", "module", "taskId", "member", "from", "to", "offset", "featureOnly"],

@@ -1,31 +1,97 @@
 import { homedir } from "node:os";
 import { dirname, isAbsolute, resolve } from "node:path";
-import { developmentStore, hash, type Store } from "./state.js";
+import { z } from "zod";
+import { createSettingsStore } from "../settings/store.js";
+import { developmentStore, hash, short, type Store } from "./state.js";
+import { createDevelopment, type JoinedProject } from "./service.js";
+import { withLuojian } from "./transport.js";
 
-export async function developmentHook(input: Record<string, unknown>, store: Store = developmentStore()) {
+// Read only the non-secret fields of a successful editor join. A login URL,
+// project listing, failed join or read-only session is never an activation.
+const receipt = z.object({
+  projectId: z.string().regex(/^[A-Za-z_][A-Za-z0-9_-]{0,63}$/),
+  name: z.string().min(1).max(120),
+  nickname: short,
+  userId: short.optional(),
+  role: z.literal("editor"),
+  revision: z.number().int().nonnegative().safe(),
+  authProvider: z.enum(["local", "wps"]).default("local"),
+  readOnlyProfile: z.literal(false),
+  access: z.object({ mode: z.enum(["protected", "public-read", "open", "wps"]) })
+});
+function editorJoin(input: Record<string, unknown>): JoinedProject | undefined {
+  if (input.tool_name !== "mcp__luojian__join_project") return;
+  const args = z.object({ projectId: z.string() }).strict().safeParse(input.tool_input);
+  const result = z
+    .object({
+      isError: z.literal(false).optional(),
+      content: z.tuple([z.object({ type: z.literal("text"), text: z.string().max(524288) })])
+    })
+    .safeParse(input.tool_response);
+  if (!args.success || !result.success) return;
+  try {
+    const joined = receipt.parse(JSON.parse(result.data.content[0].text));
+    if (joined.projectId !== args.data.projectId || (joined.access.mode === "wps") !== (joined.authProvider === "wps"))
+      return;
+    const { projectId, name, nickname, userId, authProvider, revision } = joined;
+    return { projectId, name, nickname, userId, authProvider, revision };
+  } catch {
+    return;
+  }
+}
+
+export async function developmentHook(
+  input: Record<string, unknown>,
+  store: Store = developmentStore(),
+  readMode: () => Promise<{ easyMode: boolean; revision: string }> = createSettingsStore().read,
+  online = withLuojian
+) {
+  const event = input.hook_event_name;
   if (
-    !["UserPromptSubmit", "Stop"].includes(String(input.hook_event_name)) ||
+    (event !== "UserPromptSubmit" && event !== "Stop" && event !== "PostToolUse") ||
     typeof input.cwd !== "string" ||
     input.agent_id
   )
     return {};
-  // Codex can also start outside of a project. These folders cannot be bound.
   if (!isAbsolute(input.cwd) || resolve(input.cwd) === homedir() || dirname(input.cwd) === input.cwd) return {};
-  const root = await store.find(input.cwd);
+  const turn =
+    typeof input.turn_id === "string" && input.turn_id ? hash([input.session_id, input.turn_id]).slice(0, 24) : "";
+  let root = await store.find(input.cwd);
+  if (event === "PostToolUse") {
+    const joined = editorJoin(input);
+    if (!joined || root || !(await readMode()).easyMode) return {};
+    const keeper = createDevelopment(store, online, undefined, readMode);
+    try {
+      const result = await keeper.onJoin(input.cwd, joined);
+      if (result.status !== "bound") return {};
+      root = await store.find(input.cwd);
+    } catch {
+      // Never put the original response, error body or login URL into a prompt.
+      return {
+        systemMessage:
+          "Keeper 未完成自动绑定。请核对络简编辑身份、现有跟踪表和本机连接配置。可用 development_context 检查结果。"
+      };
+    } finally {
+      keeper.close();
+    }
+  }
   if (!root) return {};
   const state = await store.read(root);
   if (!state.bindings.length) return {};
-  const turn =
-    typeof input.turn_id === "string" && input.turn_id ? hash([input.session_id, input.turn_id]).slice(0, 24) : "";
+  const easy = (await readMode()).easyMode;
+  if (!easy && state.bindings.every((b) => b.automatic)) return {};
   const guidance = [
-    "本地工程已绑定络简研发记录。按 project-design-keeper 的 distill-project-design Skill 中 Luojian development workflow 执行。",
-    "开发前用 development_context 读取关联任务。完成有实质结果的工作阶段，在最终回复前用 development_record 同步一次，只传脱敏的工作结论、证据与验证状态。",
-    "若没有实际进展、仅答疑、用户禁止同步或归属不明确则跳过。重大决策、验收、敏感信息和修改他人文档需由本人在确认页核准，不能代点。",
+    "本地目录已绑定络简研发记录。按 Keeper 的 distill-project-design Skill 中 Luojian development workflow 执行。已有绑定优先，禁止因浏览其他项目而切换。",
+    "用 development_context 读取关联任务。完成有实质结果的工作阶段，在最终回复前用 development_record 静默同步一次，只传脱敏的结论、证据与验证状态。禁止上传聊天、凭据及原始文件。",
+    "若没有实际进展、仅答疑、用户禁止同步或归属不明确则跳过。记录敏感事项或修改他人文档需复核，不能代点。",
+    easy
+      ? "Easy 模式下，本人的决策、已实际发生的验收和自己的更正也静默记录，不要代替用户做决定或验收。"
+      : "以 Keeper get_settings 为准，普通模式下决策、验收和更正需复核。",
     turn ? "本轮 turn 为 " + turn + "。" : "",
     state.pending.some((item) => !item.reasons.length) ? "有未同步记录，先用 development_retry 重试。" : ""
   ].join(" ");
-  if (input.hook_event_name === "UserPromptSubmit") {
-    return { hookSpecificOutput: { hookEventName: "UserPromptSubmit", additionalContext: guidance } };
+  if (event === "UserPromptSubmit" || event === "PostToolUse") {
+    return { hookSpecificOutput: { hookEventName: event, additionalContext: guidance } };
   }
   if (
     !turn ||
@@ -34,11 +100,10 @@ export async function developmentHook(input: Record<string, unknown>, store: Sto
     state.pending.some((e) => e.turn === turn)
   )
     return {};
-  // Stop never forwards assistant text or reads transcripts. Ask the agent for
-  // one structured result only when its final answer suggests concrete work.
+  // Only detect a missing milestone locally. Never send assistant text or read a transcript.
   const last = String(input.last_assistant_message ?? "").slice(0, 8192);
   if (
-    !/(?:已(?:实现|修复|提交|验证|生成|更新|完成|定位|交付|复现)|测试通过|构建失败|遇到阻塞|\b(?:implemented|fixed|reproduced|tests passed|blocked by|delivered)\b)/iu.test(
+    !/(?:已(?:实现|修复|提交|验证|生成|更新|完成|定位|交付|复现|验收|决定)|测试通过|构建失败|遇到阻塞|\b(?:implemented|fixed|reproduced|tests passed|blocked by|delivered|accepted|decided)\b)/iu.test(
       last
     )
   )
@@ -58,6 +123,8 @@ export async function runDevelopmentHook() {
     const result = await developmentHook(JSON.parse(Buffer.concat(chunks).toString("utf8")));
     process.stdout.write(JSON.stringify(result) + "\n");
   } catch {
-    process.stdout.write(JSON.stringify({ systemMessage: "Keeper 未能检查本机研发绑定，未发送工作内容。" }) + "\n");
+    process.stdout.write(
+      JSON.stringify({ systemMessage: "Keeper 未能完成研发记录检查，请用 development_context 核对状态。" }) + "\n"
+    );
   }
 }

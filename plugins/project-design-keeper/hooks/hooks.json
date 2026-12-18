@@ -23,6 +23,19 @@
           }
         ]
       }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^mcp__luojian__join_project$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$PLUGIN_ROOT/dist/index.js\" --development-hook",
+            "commandWindows": "node -e \"import(require('node:url').pathToFileURL(require('node:path').join(process.env.PLUGIN_ROOT,'dist','index.js')).href).then(m=>m.runDevelopmentHook())\"",
+            "timeout": 90
+          }
+        ]
+      }
     ]
   }
 }

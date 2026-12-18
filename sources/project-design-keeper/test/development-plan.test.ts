@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { progressPlan, readContext, setupPlan } from "../src/development/plan.js";
+import { assertAutomaticTarget, progressPlan, readContext, setupPlan } from "../src/development/plan.js";
 import type { Progress, Target } from "../src/development/types.js";
 import { report } from "../src/development/report.js";
 import { snapshot, apply } from "./development-fixture.js";
@@ -39,6 +39,93 @@ function fixture() {
   }
   return { snap, page, rows, block, save };
 }
+
+describe("automatic binding targets", () => {
+  it("allows fresh creation, member reuse and another feature sharing a renamed tracker", () => {
+    expect(() => assertAutomaticTarget(snapshot(), target)).not.toThrow();
+    const { snap, save, block } = fixture();
+    snap.project.resources[0].name = "团队跟踪";
+    block("pdk_manual").content = "保留说明";
+    save(event(1));
+    snap.actor = { nickname: "成员乙", authProvider: "wps", userId: "b" };
+    const before = structuredClone(snap);
+    assertAutomaticTarget(snap, target);
+    assertAutomaticTarget(snap, second);
+    expect(snap).toEqual(before);
+    apply(snap, setupPlan(snap, second));
+    save(event(2), second);
+    assertAutomaticTarget(snap, target);
+    assertAutomaticTarget(snap, second);
+  });
+
+  it("rejects same names with other IDs before creation or reuse", () => {
+    const empty = snapshot();
+    empty.project.pages.push({ id: "other", title: " 渲染预览 ", archived: true });
+    expect(() => assertAutomaticTarget(empty, target)).toThrow(/同名/);
+    empty.project.pages = [];
+    empty.project.resources.push({ id: "other", name: "开发跟踪", type: "smartTable" });
+    expect(() => assertAutomaticTarget(empty, target)).toThrow(/同名/);
+    const { snap } = fixture();
+    snap.project.resources[0].name = "团队跟踪";
+    snap.project.resources.push({ id: "other", name: "团队跟踪" });
+    expect(() => assertAutomaticTarget(snap, target)).toThrow(/同名/);
+  });
+
+  it("never takes over an existing page, dangling reference or detached table", () => {
+    const { snap, page } = fixture();
+    const missingTable = structuredClone(snap);
+    missingTable.project.resources = [];
+    expect(() => assertAutomaticTarget(missingTable, target)).toThrow();
+    const missingPage = structuredClone(snap);
+    missingPage.project.pages = [];
+    expect(() => assertAutomaticTarget(missingPage, target)).toThrow();
+    page.blocks = [];
+    expect(() => assertAutomaticTarget(snap, target)).toThrow();
+    expect(setupPlan(snap, target).steps).toHaveLength(6);
+  });
+
+  it("rejects partial, archived, ambiguous and redirected structures", () => {
+    const { snap, save } = fixture();
+    save(event(1));
+    const edits: ((page: any, tracker: any, tables: any[]) => void)[] = [
+      (p) => (p.archived = true),
+      (p) => (p.title = "其他模块"),
+      (p) => p.blocks.splice(1, 1),
+      (p) => (p.blocks[0].content = "自定义标题"),
+      (p) => (p.blocks[4].resourceId = "other"),
+      (p) => p.blocks.push(p.blocks[3]),
+      (p) => p.blocks.push({ id: "extra", type: "smartTable", resourceId: target.resourceId }),
+      (_, r) => (r.archived = true),
+      (_, r, tables) => tables.pop(),
+      (_, r, tables) => tables.push(tables[0]),
+      (_, r, tables) => tables[1].fields.pop(),
+      (_, r, tables) => tables[0].fields.push(tables[0].fields[0]),
+      (_, r, tables) => (tables[1].fields.find((f: any) => f.id === "taskLink").recordLinkSettings.multiple = true),
+      (_, r, tables) => (tables[0].records[0].values.pageId = "different"),
+      (_, r, tables) => (tables[1].records[0].values.module = "不同")
+    ];
+    for (const edit of edits) {
+      const copy = structuredClone(snap);
+      const resource = copy.project.resources[0];
+      edit(copy.project.pages[0], resource, resource.smartTable.tables);
+      expect(() => assertAutomaticTarget(copy, target), String(edit)).toThrow();
+    }
+  });
+
+  it("blocks unrelated embeddings and invalid parent paths", () => {
+    const { snap, page } = fixture();
+    const ref = { id: "outside", type: "smartTable", resourceId: target.resourceId };
+    snap.project.pages.push({ id: "other", title: "其他页面", blocks: [ref] });
+    expect(() => assertAutomaticTarget(snap, target)).toThrow(/引用/);
+    expect(() => assertAutomaticTarget(snap, second)).toThrow(/引用/);
+    snap.project.pages.pop();
+    expect(() => assertAutomaticTarget(snap, { ...second, parentPageId: "missing" })).toThrow(/上级/);
+    page.parentId = page.id;
+    expect(() => assertAutomaticTarget(snap, second)).toThrow(/层级/);
+    page.archived = true;
+    expect(() => assertAutomaticTarget(snap, second)).toThrow(/归档/);
+  });
+});
 
 describe("development tracking plans", () => {
   it("sets up once, reuses the table for a second module and scopes task codes by page", () => {

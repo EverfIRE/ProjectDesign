@@ -32,13 +32,13 @@ For Luojian, see the [CLI install and local configuration guide](plugins/luojian
 
 You can then invoke a plugin skill directly, for example `$distill-project-design`, `$unreal-chaos-physics`, `$surveying-real-time-physics-research`, or `$reproducing-simulation-papers`.
 
-## Keeper 1.2.1 and Luojian MCP 1.0.4
+## Keeper 1.3.0 and Luojian MCP 1.0.4
 
-[Keeper 1.2.1](docs/releases/project-design-keeper-1.2.1.md) includes a fix for transient Windows access errors during concurrent cache reads.
+[Keeper 1.3.0 中文使用指南](docs/releases/project-design-keeper-1.3.0.md) covers automatic binding and review rules. In Easy mode an authorized Luojian editor join can bind the current directory without a separate Keeper prompt. Existing directory bindings take priority.
 
 See [Luojian browser authorization](docs/releases/luojian-mcp-1.0.4.md) to sign in to an HTTPS server that supports project grants. The browser authorization belongs to the local user and project. Use `logout_project` before switching accounts.
 
-See the [中文使用指南](docs/releases/project-design-keeper-1.2.0.md) for feature documents, linked tasks, development history, deliverables and daily or weekly summaries. Review the two Codex hooks and confirm the local folder and Luojian target in your browser before syncing. Easy mode still requires human confirmation for binding, sensitive work, decisions, final acceptance and edits to other contributors’ work. Luojian integration requires Node.js 22.13 or newer, preferably Node.js 24. Set `KEEPER_TEST_LUOJIAN_ROOT` to a local Luojian source checkout to include temporary HTTPS server and WPS fixture tests with Node.js 24.
+Review the three Keeper hooks in Codex. Easy mode records your own documented decisions, acceptance and corrections automatically. Sensitive content and changes to other contributors’ records still need review. Normal mode keeps the browser confirmation workflow. Luojian integration requires Node.js 22.13 or newer, preferably Node.js 24. Set `KEEPER_TEST_LUOJIAN_ROOT` to a local Luojian source checkout to include temporary HTTPS server and WPS fixture tests with Node.js 24.
 
 ## Keeper settings (1.1.0)
 

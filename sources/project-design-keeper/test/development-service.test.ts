@@ -17,32 +17,43 @@ afterEach(async () => {
   await rm(base, { recursive: true, force: true });
 });
 
-async function fixture() {
+const activation = { origin: "https://example.invalid", workspaceId: "workspace", nickname: "小王" };
+const easy = async () => ({ easyMode: true, revision: "easy-1" });
+
+async function fixture(readMode?: () => Promise<{ easyMode: boolean; revision: string }>) {
   const root = join(base, "本地工程");
   await mkdir(join(root, "sub"), { recursive: true });
   const store = developmentStore(join(base, "data"));
   const snap = snapshot();
   let request: Request;
-  const control = { error: "", ambiguous: false };
+  const control = { error: "", ambiguous: false, panels: 0, beforeWrite: () => {} };
   const online: typeof withLuojian = async (id, bound, op) => {
     if (control.error) throw Error(control.error);
     return op({
       snapshot: structuredClone(snap),
-      commit: async (steps) => {
+      commit: async (steps, _requestId, beforeWrite) => {
         if (!bound || id !== snap.project.id) throw Error("not bound");
+        control.beforeWrite();
+        await beforeWrite?.();
         apply(snap, { steps, reasons: [] });
         if (control.ambiguous) throw Error("lost receipt");
         return snap.project.revision;
       }
     });
   };
-  const service = createDevelopment(store, online, {
-    open: async (r) => {
-      request = r;
-      return { status: "awaiting_confirmation", expiresAt: "", message: "test" };
+  const service = createDevelopment(
+    store,
+    online,
+    {
+      open: async (r) => {
+        control.panels++;
+        request = r;
+        return { status: "awaiting_confirmation", expiresAt: "", message: "test" };
+      },
+      close() {}
     },
-    close() {}
-  });
+    readMode
+  );
   const bind = { root, projectId: "demo", module: "角色模型" };
   const open = async (module = bind.module) => {
     await service.development_bind({ ...bind, module });
@@ -68,6 +79,196 @@ async function fixture() {
     );
   return { root, snap, store, control, bind, open, record, service, panel: () => request };
 }
+test("Easy binds once and saves an ordinary milestone once from a nested directory without opening a panel", async () => {
+  const { root, bind, service, snap, record, control } = await fixture(easy);
+  await expect(service.development_bind(bind)).resolves.toMatchObject({ status: "bound", revision: 1 });
+  await service.development_bind(bind);
+  expect(snap.project.revision).toBe(1);
+  expect(snap.project.pages).toHaveLength(1);
+  expect(snap.project.resources).toHaveLength(1);
+  const sub = join(root, "sub");
+  await expect(service.development_context({ root: sub })).resolves.toMatchObject({
+    root,
+    bound: true,
+    modules: [{ module: bind.module, projectId: bind.projectId }]
+  });
+  const saved = await record("ordinary", {}, { root: sub });
+  expect(saved).toMatchObject({ status: "saved", revision: 2 });
+  await expect(record("ordinary")).resolves.toMatchObject({ status: "saved", revision: 2 });
+  await expect(service.development_report({ root: sub })).resolves.toMatchObject({ taskCount: 1, eventCount: 1 });
+  expect(snap.project.revision).toBe(2);
+  expect(control.panels).toBe(0);
+});
+
+test("normal mode skips automatic activation without opening a confirmation panel", async () => {
+  const { bind, service, snap, control } = await fixture();
+  const input = inputs.development_bind.parse({ ...bind, activation });
+  await expect(service.development_bind(input)).resolves.toMatchObject({ status: "skipped" });
+  expect(control.panels).toBe(0);
+  expect(snap.project.revision).toBe(0);
+  await expect(service.development_context({ root: bind.root })).resolves.toMatchObject({ bound: false });
+});
+
+test.each([{ origin: "https://other.invalid" }, { workspaceId: "other" }, { nickname: "小李" }])(
+  "Easy does not activate a mismatched MCP target %j",
+  async (mismatch) => {
+    const { bind, service, snap, control } = await fixture(easy);
+    const input = inputs.development_bind.parse({ ...bind, activation: { ...activation, ...mismatch } });
+    await expect(service.development_bind(input)).rejects.toThrow(/不符/);
+    expect(control.panels).toBe(0);
+    expect(snap.project.revision).toBe(0);
+    await expect(service.development_context({ root: bind.root })).resolves.toMatchObject({ bound: false });
+  }
+);
+
+test("Easy matches the MCP target, confirms detach and respects the opt-out on subsequent activation", async () => {
+  const { bind, service, root, snap, control, panel } = await fixture(easy);
+  const input = inputs.development_bind.parse({ ...bind, activation });
+  await expect(service.development_bind(input)).resolves.toMatchObject({ status: "bound", revision: 1 });
+  expect(control.panels).toBe(0);
+  await expect(service.development_bind({ ...bind, detach: true })).resolves.toMatchObject({
+    status: "awaiting_confirmation"
+  });
+  await expect(service.development_context({ root })).resolves.toMatchObject({ bound: true });
+  await panel().decide(true);
+  await expect(service.development_bind(input)).resolves.toMatchObject({ status: "skipped" });
+  await expect(service.development_context({ root })).resolves.toMatchObject({ bound: false });
+  expect(control.panels).toBe(1);
+  expect(snap.project.revision).toBe(1);
+});
+
+test("turning Easy off prevents further automatic writes from an automatically bound directory", async () => {
+  let mode = await easy();
+  const { bind, service, snap, record } = await fixture(async () => mode);
+  const input = inputs.development_bind.parse({ ...bind, activation });
+  await expect(service.development_bind(input)).resolves.toMatchObject({ status: "bound", revision: 1 });
+  mode = { easyMode: false, revision: "normal-2" };
+  await expect(service.development_bind(input)).resolves.toMatchObject({ status: "skipped" });
+  await expect(record("after-disable")).rejects.toThrow(/Easy/);
+  await expect(service.development_context({ root: bind.root })).resolves.toMatchObject({ paused: true, pending: [] });
+  expect(snap.project.revision).toBe(1);
+});
+
+test("Easy rechecks the settings revision immediately before committing a new binding", async () => {
+  let mode = await easy();
+  const { bind, service, snap, control } = await fixture(async () => mode);
+  control.beforeWrite = () => {
+    mode = { easyMode: true, revision: "changed" };
+  };
+  await expect(service.development_bind(bind)).rejects.toThrow(/设置已变化/);
+  expect(snap.project.revision).toBe(0);
+  await expect(service.development_context({ root: bind.root })).resolves.toMatchObject({ bound: false });
+});
+
+function events(snap: ReturnType<typeof snapshot>) {
+  const tables = snap.project.resources[0].smartTable.tables;
+  return tables.find((table: { id: string }) => table.id === "events").records;
+}
+
+test("Easy saves own decisions, acceptance and corrections without claiming human confirmation", async () => {
+  const { bind, service, snap, root, record, control } = await fixture(easy);
+  await service.development_bind(bind);
+  const decision = await record("decision", { kind: "decision", summary: "决定采用新拓扑" });
+  expect(decision).toMatchObject({ status: "saved", revision: 2 });
+  const source = events(snap)[0].values.eventId;
+  await expect(record("accepted", { kind: "acceptance", summary: "肩部布线验收通过" })).resolves.toMatchObject({
+    status: "saved",
+    revision: 3
+  });
+  await expect(
+    record("correct", { kind: "correction", corrects: source, summary: "更正模型版本号" })
+  ).resolves.toMatchObject({ status: "saved", revision: 4 });
+  expect(events(snap)).toMatchObject([
+    { values: { taskId: "A-1", kind: "decision", confirmed: false, summary: "决定采用新拓扑" } },
+    { values: { taskId: "A-1", kind: "acceptance", confirmed: false } },
+    { values: { taskId: "A-1", kind: "correction", confirmed: false, corrects: source } }
+  ]);
+  await expect(service.development_context({ root })).resolves.toMatchObject({
+    pending: [],
+    tasks: [{ status: "已验收" }]
+  });
+  expect(control.panels).toBe(0);
+});
+
+test("Easy blocks credentials and queues sensitive content and explicit review requests", async () => {
+  const { bind, service, snap, root, record, control, store, panel } = await fixture(easy);
+  await service.development_bind(bind);
+  await expect(record("secret", { details: "token=hidden" })).rejects.toThrow(/脱敏/);
+  expect((await store.read(root)).pending).toHaveLength(0);
+  await expect(record("sensitive", { kind: "decision", details: "客户名单需核验" })).resolves.toMatchObject({
+    status: "review_required"
+  });
+  await expect(record("requested", { kind: "acceptance" }, { needsReview: true })).resolves.toMatchObject({
+    status: "review_required"
+  });
+  await expect(service.development_retry({ root })).resolves.toEqual({ results: [] });
+  const queue = (await store.read(root)).pending;
+  expect(queue).toHaveLength(2);
+  expect(control.panels).toBe(0);
+  expect(events(snap)).toHaveLength(0);
+  await service.development_review({ root, eventId: queue[0].event.id });
+  expect(control.panels).toBe(1);
+  expect(snap.project.revision).toBe(1);
+  await panel().decide(true);
+  expect(events(snap)).toMatchObject([{ values: { confirmed: true, kind: "decision" } }]);
+  expect((await store.read(root)).pending).toHaveLength(1);
+});
+
+test("Easy cannot silently correct another contributor's record or accept their task", async () => {
+  const { bind, service, snap, root, record, control, store } = await fixture(easy);
+  await service.development_bind(bind);
+  await expect(record("original")).resolves.toMatchObject({ status: "saved" });
+  const source = events(snap)[0].values;
+  // A different account can share the same display name.
+  source.actorId = "another-account";
+  const tables = snap.project.resources[0].smartTable.tables;
+  tables.find((table: { id: string }) => table.id === "tasks").records[0].values.ownerId = source.actorId;
+  const before = structuredClone(snap.project);
+  await expect(record("foreign", { kind: "correction", corrects: source.eventId })).resolves.toMatchObject({
+    status: "review_required"
+  });
+  await expect(record("accept", { kind: "acceptance" })).resolves.toMatchObject({ status: "review_required" });
+  expect((await store.read(root)).pending).toHaveLength(2);
+  await expect(service.development_retry({ root })).resolves.toEqual({ results: [] });
+  expect(snap.project).toEqual(before);
+  expect(control.panels).toBe(0);
+});
+
+test("enabling Easy cannot release a decision already awaiting approval in normal mode", async () => {
+  let mode = { easyMode: false, revision: "normal-1" };
+  const { open, root, service, snap, record, store } = await fixture(async () => mode);
+  await open();
+  const submit = () => record("decision", { kind: "decision" });
+  await expect(submit()).resolves.toMatchObject({ status: "review_required" });
+  const [pending] = (await store.read(root)).pending;
+  mode = await easy();
+  await expect(service.development_retry({ root })).resolves.toEqual({ results: [] });
+  await expect(service.development_retry({ root, eventId: pending.event.id })).resolves.toMatchObject({
+    results: [{ status: "review_required" }]
+  });
+  await expect(submit()).resolves.toMatchObject({ status: "review_required" });
+  expect((await store.read(root)).pending).toHaveLength(1);
+  expect(snap.project.revision).toBe(1);
+});
+
+test("retry applies normal review policy to an offline Easy decision on a manually bound root", async () => {
+  let mode = { easyMode: false, revision: "normal-1" };
+  const { open, root, service, snap, record, store, control } = await fixture(async () => mode);
+  await open();
+  mode = await easy();
+  control.error = "offline";
+  await expect(record("offline", { kind: "decision" })).resolves.toMatchObject({ status: "queued" });
+  control.error = "";
+  mode = { easyMode: false, revision: "normal-2" };
+  await expect(service.development_retry({ root })).resolves.toMatchObject({
+    results: [{ status: "review_required" }]
+  });
+  expect((await store.read(root)).pending).toHaveLength(1);
+  await expect(service.development_retry({ root })).resolves.toEqual({ results: [] });
+  expect(snap.project.revision).toBe(1);
+  expect(events(snap)).toHaveLength(0);
+});
+
 test("activation requires approval and captures the target, identity and exact revision", async () => {
   const { service, root, snap, bind, panel, open, record } = await fixture();
   expect(await service.development_context({ root })).toEqual({ bound: false });

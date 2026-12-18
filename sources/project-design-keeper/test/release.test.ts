@@ -19,7 +19,7 @@ describe("release metadata and read-only acceptance contract", () => {
     const manifest = await json(resolve(pluginRoot, ".codex-plugin/plugin.json"));
     expect(manifest).toMatchObject({
       name: "project-design-keeper",
-      version: "1.2.1",
+      version: "1.3.0",
       author: { name: "EverfIRE" },
       skills: "./skills/",
       mcpServers: "./.mcp.json",
@@ -66,7 +66,10 @@ describe("release metadata and read-only acceptance contract", () => {
         await symlink(join(temporary, "dist"), alias);
         entries.push([join(alias, "index.js"), "--development-hook"]);
       }
-      for (const event of ["UserPromptSubmit", "Stop"]) {
+      for (const event of ["UserPromptSubmit", "Stop", "PostToolUse"]) {
+        expect(hooks[event][0].matcher).toBe(event === "PostToolUse" ? "^mcp__luojian__join_project$" : undefined);
+        expect(hooks[event][0].hooks[0].timeout).toBe(event === "PostToolUse" ? 90 : 15);
+        expect(hooks[event][0].hooks[0].async).toBeUndefined();
         const [{command, commandWindows}] = hooks[event][0].hooks;
         expect(command).toBe('node "$PLUGIN_ROOT/dist/index.js" --development-hook');
         const body = /^node -e "([^"]+)"$/u.exec(commandWindows);
@@ -92,7 +95,7 @@ describe("release metadata and read-only acceptance contract", () => {
   test("publishes matching package metadata and executable quality gates", async () => {
     const packageManifest = await json(resolve(pluginRoot, "package.json"));
     expect(packageManifest).toMatchObject({
-      version: "1.2.1",
+      version: "1.3.0",
       scripts: {
         "test:coverage": expect.any(String),
         "test:perf": expect.any(String),

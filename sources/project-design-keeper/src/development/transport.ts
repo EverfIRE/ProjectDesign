@@ -8,7 +8,10 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import type { Actor, ProjectData, Snapshot, Step } from "./types.js";
 
 type Binding = { origin: string; workspaceId: string; actor: Actor };
-type Session = { snapshot: Snapshot; commit: (steps: Step[], requestId: string) => Promise<number> };
+type Session = {
+  snapshot: Snapshot;
+  commit: (steps: Step[], requestId: string, beforeWrite?: () => Promise<void>) => Promise<number>;
+};
 type Data = Record<string, unknown>;
 const allowed = new Set(["page.create", "block.add", "block.update", "smartTable.create", "smartTable.edit"]);
 const missing = "未找到可信的络简 MCP，请安装官方插件或由本机用户设置 KEEPER_LUOJIAN_MCP 指向其 dist/server.cjs。";
@@ -218,7 +221,7 @@ async function openSession(client: Client, projectId: string, expected?: Binding
   let attempted = false;
   return {
     snapshot: { origin, workspaceId, actor, project },
-    async commit(steps, requestId) {
+    async commit(steps, requestId, beforeWrite) {
       if (!expected || attempted) throw new Error("请先确认绑定并重新读取工程。");
       if (
         !steps.length ||
@@ -244,6 +247,7 @@ async function openSession(client: Client, projectId: string, expected?: Binding
         preview.revision !== revision
       )
         throw new Error(invalid);
+      await beforeWrite?.();
       const receipt = await invoke(client, "apply_changes", args);
       if (
         receipt.projectId !== projectId ||
@@ -280,7 +284,7 @@ export async function withLuojian<T>(
     stderr: "ignore",
     env
   });
-  const client = new Client({ name: "project-design-keeper", version: "1.2.1" });
+  const client = new Client({ name: "project-design-keeper", version: "1.3.0" });
   try {
     await client.connect(transport, { timeout: 20_000 }).catch(() => {
       throw new Error(unavailable);

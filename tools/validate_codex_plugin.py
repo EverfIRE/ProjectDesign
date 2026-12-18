@@ -83,7 +83,7 @@ def validate_plugin(root: Path) -> None:
         hooks_file = inside(root, manifest["hooks"], "hooks")
         # Check both platforms' commands against the reviewed file from verify-package.mjs.
         digest = hashlib.sha256(hooks_file.read_text(encoding="utf-8").encode("utf-8")).hexdigest()
-        require(digest == "4d1d02d09a8c21b13f63628398dcb1e01b55869b5309960922de61d28f9e1bdf",
+        require(digest == "cecc8b011b447fb1cbe78b12bda9f0c524ebd0a7e7a6c1aae1b2ea3612365db2",
                 "unexpected Keeper hook command or configuration")
     if "mcpServers" in manifest:
         config = inside(root, manifest["mcpServers"], "mcpServers")
