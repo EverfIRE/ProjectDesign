@@ -7417,8 +7417,8 @@ var require_cross_spawn = __commonJS({
 // src/scope/index.ts
 import { createHash as createHash4 } from "node:crypto";
 import { execFile as execFileCallback } from "node:child_process";
-import { lstat as lstat5, open as open5, opendir as opendir4, realpath as realpath4, stat } from "node:fs/promises";
-import { basename as basename3, dirname as dirname4, isAbsolute as isAbsolute3, join as join4, relative as relative3, resolve as resolve5, sep as sep3 } from "node:path";
+import { lstat as lstat6, open as open5, opendir as opendir4, realpath as realpath4, stat } from "node:fs/promises";
+import { basename as basename4, dirname as dirname4, isAbsolute as isAbsolute3, join as join4, relative as relative3, resolve as resolve5, sep as sep3 } from "node:path";
 import { performance as performance4 } from "node:perf_hooks";
 import { promisify, TextDecoder as TextDecoder3 } from "node:util";
 
@@ -13720,13 +13720,16 @@ import { join as join2 } from "node:path";
 
 // src/security/cache.ts
 import { randomUUID } from "node:crypto";
-import { chmod, link, lstat as lstat2, mkdir, open as open2, opendir as opendir2, readdir, realpath as realpath2, rename, rm, rmdir } from "node:fs/promises";
+import { chmod, link, lstat as lstat3, mkdir, open as open2, opendir as opendir2, readdir, realpath as realpath2, rename, rm, rmdir } from "node:fs/promises";
 import { homedir } from "node:os";
-import { basename, dirname as dirname2, isAbsolute as isAbsolute2, join, parse, relative as relative2, resolve as resolve2, sep as sep2 } from "node:path";
+import { basename as basename2, dirname as dirname2, isAbsolute as isAbsolute2, join, parse, relative as relative2, resolve as resolve2, sep as sep2 } from "node:path";
 import { performance as performance2 } from "node:perf_hooks";
 
 // src/security/publication-claim.ts
 import { randomBytes } from "node:crypto";
+import { lstat as lstat2 } from "node:fs/promises";
+import { basename } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 var PUBLICATION_CLAIM_LEASE_MS = 3e4;
 var exactOwnerKeys = [
   "createdAtMs",
@@ -13741,6 +13744,18 @@ var exactOwnerKeys = [
 var canonicalUuidV4 = "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
 var initializationNamePattern = new RegExp(`^\\.claim-${canonicalUuidV4}\\.tmp$`, "u");
 var publicationNamePattern = new RegExp(`^\\.${canonicalUuidV4}\\.tmp$`, "u");
+async function lstatPublicationEntry(path, platform = process.platform, inspect = lstat2) {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await inspect(path, { bigint: true });
+    } catch (error2) {
+      if (platform !== "win32" || error2.code !== "EPERM" || attempt >= 3) throw error2;
+      const name = basename(path);
+      if (!initializationNamePattern.test(name) && !publicationNamePattern.test(name)) throw error2;
+      await delay(5 * 2 ** attempt);
+    }
+  }
+}
 function invalidOwner() {
   throw new Error("Publication claim owner metadata is invalid");
 }
@@ -13831,7 +13846,7 @@ function pathComponents(path) {
 }
 async function optionalLstat(path) {
   try {
-    return await lstat2(path, { bigint: true });
+    return await lstatPublicationEntry(path);
   } catch (error2) {
     if (error2.code === "ENOENT") return void 0;
     throw error2;
@@ -13876,7 +13891,7 @@ async function syncPublishedTarget(layout, identity, expectedLinks, hooks) {
     await handle.close();
   }
   await validateSecurePathIdentity(layout, identity);
-  const settled = await lstat2(identity.path, { bigint: true });
+  const settled = await lstat3(identity.path, { bigint: true });
   if (!sameStatIdentity(identity, settled)) throw new Error("Published cache file identity changed after final-target sync");
   assertSecureOwnerFileMetadata(settled, identity.path, expectedLinks);
   await hooks.afterFinalTargetFileSync?.(identity.path, links);
@@ -13914,13 +13929,13 @@ function assertSameBigintIdentity(before, after, path) {
   if (before.dev !== after.dev || before.ino !== after.ino) throw new Error(`Cache path identity changed during permission repair: ${path}`);
 }
 async function enforceOwnerDirectoryMetadata(path) {
-  let metadata = await lstat2(path, { bigint: true });
+  let metadata = await lstat3(path, { bigint: true });
   if (metadata.isSymbolicLink() || !metadata.isDirectory()) throw new Error(`Cache path is not an ordinary directory: ${path}`);
   assertOwner(metadata, path, "directory");
   if (process.platform !== "win32" && (metadata.mode & 0o777n) !== 0o700n) {
     const original = metadata;
     await chmod(path, 448);
-    metadata = await lstat2(path, { bigint: true });
+    metadata = await lstat3(path, { bigint: true });
     assertSameBigintIdentity(original, metadata, path);
     if (metadata.isSymbolicLink() || !metadata.isDirectory()) throw new Error(`Cache path is not an ordinary directory: ${path}`);
     assertOwner(metadata, path, "directory");
@@ -13928,7 +13943,7 @@ async function enforceOwnerDirectoryMetadata(path) {
   }
 }
 async function validateOwnerDirectoryMetadata(path) {
-  const metadata = await lstat2(path, { bigint: true });
+  const metadata = await lstat3(path, { bigint: true });
   if (metadata.isSymbolicLink() || !metadata.isDirectory()) throw new Error(`Cache path is not an ordinary directory: ${path}`);
   assertOwner(metadata, path, "directory");
   if (process.platform !== "win32" && (metadata.mode & 0o777n) !== 0o700n) throw new Error(`Cache directory permissions are not owner-only: ${path}`);
@@ -13965,7 +13980,7 @@ function assertSecureOwnerFileMetadata(metadata, path, expectedLinks) {
   }
 }
 async function validateOwnerFile(path, allowRepair, hooks = {}) {
-  let metadata = await lstat2(path, { bigint: true });
+  let metadata = await lstat3(path, { bigint: true });
   if (metadata.isSymbolicLink() || !metadata.isFile()) throw new Error(`Cache path is not an ordinary regular file: ${path}`);
   assertOwner(metadata, path, "file");
   if (metadata.nlink !== 1n) throw new UnexpectedLinkCountError(metadata, path);
@@ -13975,13 +13990,13 @@ async function validateOwnerFile(path, allowRepair, hooks = {}) {
       const parent = await capturePathIdentity(dirname2(path), "directory");
       const originalIdentity = fileIdentity(path, parent, metadata);
       await hooks.beforeFileModeRepair?.(path, originalIdentity);
-      const immediatelyBefore = await lstat2(path, { bigint: true });
+      const immediatelyBefore = await lstat3(path, { bigint: true });
       assertSameBigintIdentity(metadata, immediatelyBefore, path);
       if (immediatelyBefore.isSymbolicLink() || !immediatelyBefore.isFile()) throw new Error(`Cache path is not an ordinary regular file: ${path}`);
       assertOwner(immediatelyBefore, path, "file");
       if (immediatelyBefore.nlink !== 1n) throw new UnexpectedLinkCountError(immediatelyBefore, path);
       await chmod(path, 384);
-      metadata = await lstat2(path, { bigint: true });
+      metadata = await lstat3(path, { bigint: true });
       assertSameBigintIdentity(immediatelyBefore, metadata, path);
       if (metadata.isSymbolicLink() || !metadata.isFile()) throw new Error(`Cache path is not an ordinary regular file: ${path}`);
       assertOwner(metadata, path, "file");
@@ -13999,7 +14014,7 @@ async function createSecureDirectory(path) {
       } catch (error2) {
         if (error2.code !== "EEXIST") throw error2;
       }
-      metadata = await lstat2(component, { bigint: true });
+      metadata = await lstat3(component, { bigint: true });
     }
     if (metadata.isSymbolicLink() || !metadata.isDirectory()) {
       throw new Error(`Cache path contains a symbolic-link, junction, reparse, or non-directory component: ${component}`);
@@ -14084,7 +14099,7 @@ async function prepareSecureCache(options = {}, projectRoot) {
   return layout;
 }
 function publicationClaimPath(target) {
-  return join(dirname2(target), `.publish-${basename(target)}`);
+  return join(dirname2(target), `.publish-${basename2(target)}`);
 }
 var maximumPublicationClaimOwnerBytes = 4 * 1024;
 function sameStatIdentity(identity, metadata) {
@@ -14106,7 +14121,7 @@ var PublicationClaimInitializationSettled = class extends Error {
   }
 };
 async function targetConvergedToOneLink(target, identity) {
-  const settled = await lstat2(target, { bigint: true });
+  const settled = await lstat3(target, { bigint: true });
   if (!sameStatIdentity(identity, settled) || settled.nlink !== 1n) return false;
   assertSecureOwnerFileMetadata(settled, target, 1n);
   return true;
@@ -14145,14 +14160,14 @@ async function validateOwnedPublicationWindow(layout, target, targetMetadata, ex
       await hooks.beforeEnumeratedTemporaryStat?.(temporary, target);
       let metadata;
       try {
-        metadata = await lstat2(temporary, { bigint: true });
+        metadata = await lstatPublicationEntry(temporary);
       } catch (error2) {
         if (!isMissingPathError(error2)) throw error2;
         if (await targetConvergedToOneLink(target, targetIdentity)) {
           await validateOwnerFile(target, false);
           return void 0;
         }
-        const settled = await lstat2(target, { bigint: true });
+        const settled = await lstat3(target, { bigint: true });
         if (!sameStatIdentity(targetMetadata, settled) || settled.nlink !== 2n) {
           throw new Error("Cache file identity changed during publication proof");
         }
@@ -14188,8 +14203,8 @@ async function validateOwnedPublicationWindow(layout, target, targetMetadata, ex
     let currentTemporary;
     try {
       [currentTarget, currentTemporary] = await Promise.all([
-        lstat2(target, { bigint: true }),
-        lstat2(expectedTemporary, { bigint: true })
+        lstat3(target, { bigint: true }),
+        lstatPublicationEntry(expectedTemporary)
       ]);
     } catch (error2) {
       if (isMissingPathError(error2) && await targetConvergedToOneLink(target, targetIdentity)) return void 0;
@@ -14206,7 +14221,7 @@ async function validateOwnedPublicationWindow(layout, target, targetMetadata, ex
   throw new Error("Cache publication temporary enumeration did not stabilize");
 }
 async function recoverDeadOwnedPublicationWindow(layout, target, expected, hooks = {}) {
-  const metadata = await lstat2(target, { bigint: true });
+  const metadata = await lstat3(target, { bigint: true });
   if (sameStatIdentity(expected.targetIdentity, metadata) && metadata.nlink === 1n) {
     await finishDeadPublicationRecovery(layout, target, expected);
     return;
@@ -14228,7 +14243,7 @@ async function recoverDeadOwnedPublicationWindow(layout, target, expected, hooks
   if (publicationClaimLiveness(current.claim) !== "dead") {
     throw new Error("Cache file publication claim owner is not definitively dead");
   }
-  const afterHookMetadata = await lstat2(target, { bigint: true });
+  const afterHookMetadata = await lstat3(target, { bigint: true });
   if (sameStatIdentity(expected.targetIdentity, afterHookMetadata) && afterHookMetadata.nlink === 1n) {
     await finishDeadPublicationRecovery(layout, target, expected);
     return;
@@ -14248,7 +14263,7 @@ async function recoverDeadOwnedPublicationWindow(layout, target, expected, hooks
     throw new Error("Dead cache publication did not converge to the exact one-link target");
   }
   await finishDeadPublicationRecovery(layout, target, current);
-  const settled = await lstat2(target, { bigint: true });
+  const settled = await lstat3(target, { bigint: true });
   if (!sameStatIdentity(current.targetIdentity, settled) || settled.nlink !== 1n) {
     throw new Error("Recovered cache target identity changed after claim release");
   }
@@ -14309,7 +14324,7 @@ async function validateOwnerFileWithPublicationWait(layout, target, allowRepair,
         throw new Error("Cache file publication claim owner liveness is ambiguous");
       }
       await new Promise((accept) => setTimeout(accept, 25));
-      const metadata = await lstat2(target, { bigint: true });
+      const metadata = await lstat3(target, { bigint: true });
       if (!sameStatIdentity(identity, metadata)) throw new Error("Cache file identity changed during publication wait");
       if (metadata.nlink === 1n) {
         await validateOwnerFile(target, allowRepair, hooks);
@@ -14335,7 +14350,7 @@ async function validateCacheFile(layout, path, allowMissing, hooks = {}) {
   }
   await validateCacheDirectoryChain(canonicalRoot, parent);
   if (await optionalLstat(target)) {
-    await validateOwnerFileWithPublicationWait(layout, target, basename(target) === "changeset-hmac.key", hooks);
+    await validateOwnerFileWithPublicationWait(layout, target, basename2(target) === "changeset-hmac.key", hooks);
   }
 }
 async function validateCacheFiles(layout, paths) {
@@ -14353,7 +14368,7 @@ async function validateCacheFiles(layout, paths) {
   }
   await validateCacheDirectoryChain(canonicalRoot, canonicalParent);
   await Promise.all(targets.map(async (target) => {
-    const metadata = await lstat2(target, { bigint: true });
+    const metadata = await lstat3(target, { bigint: true });
     if (metadata.isSymbolicLink() || !metadata.isFile()) {
       throw new Error(`Cache path is not an ordinary regular file: ${target}`);
     }
@@ -14361,7 +14376,7 @@ async function validateCacheFiles(layout, paths) {
     if (!sameFilesystemPath(canonical2, target)) {
       throw new Error(`Cache path contains a symbolic-link, junction, or reparse component: ${target}`);
     }
-    await validateOwnerFileWithPublicationWait(layout, target, basename(target) === "changeset-hmac.key", {});
+    await validateOwnerFileWithPublicationWait(layout, target, basename2(target) === "changeset-hmac.key", {});
   }));
 }
 async function capturePathIdentity(path, kind) {
@@ -14370,8 +14385,8 @@ async function capturePathIdentity(path, kind) {
   if (!sameFilesystemPath(canonical2, path)) throw new Error("Cache path identity is not canonical");
   const parent = await realpath2(dirname2(canonical2));
   const [metadata, parentMetadata] = await Promise.all([
-    lstat2(target, { bigint: true }),
-    lstat2(parent, { bigint: true })
+    lstatPublicationEntry(target),
+    lstat3(parent, { bigint: true })
   ]);
   if (metadata.isSymbolicLink() || (kind === "directory" ? !metadata.isDirectory() : !metadata.isFile())) {
     throw new Error(`Cache path identity is not an ordinary ${kind}`);
@@ -14448,7 +14463,7 @@ async function readBoundedPublicationClaimOwner(layout, identity, metadata, expe
     }
     const owner = parsePublicationClaimOwner(JSON.parse(bytes.toString("utf8")), expectedTargetName);
     const [finalPath, finalHandle] = await Promise.all([
-      lstat2(identity.path, { bigint: true }),
+      lstat3(identity.path, { bigint: true }),
       handle.stat({ bigint: true })
     ]);
     if (!samePublicationClaimFileVersion(opened, finalPath)) {
@@ -14477,7 +14492,7 @@ async function capturePublicationClaim(layout, target, hooks = {}) {
   let observedClaim;
   for (let attempt = 0; attempt < 4; attempt += 1) {
     const identity = await capturePathIdentity(claimPath, "file");
-    const metadata = await lstat2(claimPath, { bigint: true });
+    const metadata = await lstat3(claimPath, { bigint: true });
     if (!sameStatIdentity(identity, metadata)) throw new Error("Publication claim identity changed during capture");
     if (metadata.nlink !== 1n && metadata.nlink !== 2n) {
       throw new Error("Publication claim has an unexpected hard-link count");
@@ -14486,7 +14501,7 @@ async function capturePublicationClaim(layout, target, hooks = {}) {
     await hooks.afterClaimMetadataCapture?.(claimPath, metadata);
     let owner;
     try {
-      owner = await readBoundedPublicationClaimOwner(layout, identity, metadata, basename(target));
+      owner = await readBoundedPublicationClaimOwner(layout, identity, metadata, basename2(target));
     } catch (error2) {
       if (error2 instanceof PublicationClaimInitializationSettled) {
         if (error2.claim) {
@@ -14518,10 +14533,10 @@ async function capturePublicationClaim(layout, target, hooks = {}) {
     }
     let initializationMetadata;
     try {
-      initializationMetadata = await lstat2(initializationPath, { bigint: true });
+      initializationMetadata = await lstatPublicationEntry(initializationPath);
     } catch (error2) {
       if (isMissingPathError(error2)) {
-        const settled = await lstat2(claimPath, { bigint: true });
+        const settled = await lstat3(claimPath, { bigint: true });
         if (sameStatIdentity(identity, settled) && settled.nlink === 1n && isPublicationClaimSettlementTransition(metadata, settled)) continue;
       }
       throw error2;
@@ -14550,7 +14565,7 @@ async function capturePublicationClaim(layout, target, hooks = {}) {
       },
       initializationMetadata
     );
-    const current = await lstat2(claimPath, { bigint: true });
+    const current = await lstat3(claimPath, { bigint: true });
     if (!sameStatIdentity(identity, current)) throw new Error("Publication claim identity changed during capture");
     if (!samePublicationClaimFileVersion(metadata, current)) {
       if (isPublicationClaimSettlementTransition(metadata, current)) continue;
@@ -14580,7 +14595,7 @@ async function createPublicationClaim(layout, target, parent, hooks) {
   const initializationName = `.claim-${randomUUID()}.tmp`;
   const publicationName = `.${randomUUID()}.tmp`;
   const initializationPath = join(parent.path, initializationName);
-  const owner = createPublicationClaimOwner(basename(target), initializationName, publicationName);
+  const owner = createPublicationClaimOwner(basename2(target), initializationName, publicationName);
   const bytes = Buffer.from(`${JSON.stringify(owner)}
 `, "utf8");
   let initializationIdentity;
@@ -14608,9 +14623,9 @@ async function createPublicationClaim(layout, target, parent, hooks) {
       throw new Error("Publication claim owner identity changed during creation");
     }
     await validateOwnerFile(initializationPath, false);
-    const completedMetadata = await lstat2(initializationPath, { bigint: true });
+    const completedMetadata = await lstat3(initializationPath, { bigint: true });
     assertSecureOwnerFileMetadata(completedMetadata, initializationPath, 1n);
-    const parsed = await readBoundedPublicationClaimOwner(layout, completed, completedMetadata, basename(target));
+    const parsed = await readBoundedPublicationClaimOwner(layout, completed, completedMetadata, basename2(target));
     if (!samePublicationClaimOwner(owner, parsed)) throw new Error("Publication claim owner bytes changed during creation");
     await validateSecurePathIdentity(layout, parent);
     await validateSecurePathIdentity(layout, completed);
@@ -14719,7 +14734,7 @@ async function reconcileCacheFilePublication(layout, path) {
 async function safeRemovePublicationClaim(layout, claim, requireSnapshotClaim, hooks = {}) {
   if (claim.kind !== "file") throw new Error("Owned publication claim identity must describe a file");
   const target = assertCacheChild(layout, claim.path, "file");
-  if (!/^\.publish-/u.test(basename(target)) || requireSnapshotClaim && (!isStrictlyInside(layout.indexes, target) || !/^\.publish-[a-f0-9]{64}$/iu.test(basename(target)))) {
+  if (!/^\.publish-/u.test(basename2(target)) || requireSnapshotClaim && (!isStrictlyInside(layout.indexes, target) || !/^\.publish-[a-f0-9]{64}$/iu.test(basename2(target)))) {
     throw new Error("Owned publication claim has an invalid path");
   }
   const settled = await settlePublicationClaimInitialization(layout, claim);
@@ -14735,7 +14750,7 @@ async function safeRemovePublicationClaim(layout, claim, requireSnapshotClaim, h
   const releasedClaim = { ...settled, path: releasedPath };
   await hooks.afterRename?.(releasedPath);
   const capturedClaim = await capturePathIdentity(releasedPath, "file");
-  const releasedMetadata = await lstat2(releasedPath, { bigint: true });
+  const releasedMetadata = await lstat3(releasedPath, { bigint: true });
   assertSecureOwnerFileMetadata(releasedMetadata, releasedPath, 1n);
   const releasedOwner = await readBoundedPublicationClaimOwner(
     layout,
@@ -14893,8 +14908,8 @@ async function publishExclusiveFile(layout, path, bytes, hooks = {}) {
       throw new Error("Published cache file identity does not match the owned temporary file");
     }
     const [temporaryMetadata, targetMetadata] = await Promise.all([
-      lstat2(temporary, { bigint: true }),
-      lstat2(target, { bigint: true })
+      lstat3(temporary, { bigint: true }),
+      lstat3(target, { bigint: true })
     ]);
     if (temporaryMetadata.nlink !== 2n || targetMetadata.nlink !== 2n) {
       throw new Error("Published cache file has an unexpected hard-link count");
@@ -15219,8 +15234,8 @@ function parseExactRemovalIntent(layout, intentPath, value) {
     throw new Error("Exact-removal intent target has an unexpected parent");
   }
   const quarantinePath = assertCacheChild(layout, record2.quarantinePath, "file");
-  const intentId = basename(intentPath).slice(".remove-".length, -".json".length);
-  const quarantineName = basename(quarantinePath);
+  const intentId = basename2(intentPath).slice(".remove-".length, -".json".length);
+  const quarantineName = basename2(quarantinePath);
   const boundQuarantine = exactRemovalQuarantinePattern.exec(quarantineName);
   const legacyQuarantine = quarantineName === `.removed-${intentId}.data` && legacyExactRemovalQuarantinePattern.test(quarantineName);
   if (!sameFilesystemPath(dirname2(quarantinePath), layout.locks) || !legacyQuarantine && (!boundQuarantine || boundQuarantine[1] !== intentId || boundQuarantine[2] !== record2.dev || boundQuarantine[3] !== record2.ino)) {
@@ -15239,7 +15254,7 @@ function parseExactRemovalIntent(layout, intentPath, value) {
 async function validateExactCacheFile(layout, identity, expectedLinks, context) {
   if (identity.kind !== "file") throw new Error("Exact cache cleanup identity must describe a file");
   await exactRemovalOperation(context, () => validateSecurePathIdentity(layout, identity));
-  const metadata = await exactRemovalOperation(context, () => lstat2(identity.path, { bigint: true }));
+  const metadata = await exactRemovalOperation(context, () => lstat3(identity.path, { bigint: true }));
   if (!sameStatIdentity(identity, metadata)) throw new Error("Exact cache cleanup identity changed before unlink");
   assertSecureOwnerFileMetadata(metadata, identity.path, expectedLinks);
 }
@@ -15277,7 +15292,7 @@ async function validateExactRemovalArtifactForUse(layout, path, identity, kind, 
       return observed;
     }
   );
-  const finalMetadata = await exactRemovalOperation(context, () => lstat2(path, { bigint: true }));
+  const finalMetadata = await exactRemovalOperation(context, () => lstat3(path, { bigint: true }));
   if (!sameStatIdentity(identity, finalMetadata) || finalMetadata.size !== metadata.size) {
     throw new Error(`Exact-removal ${kind} changed during final metadata validation`);
   }
@@ -15302,7 +15317,7 @@ async function validateExactRemovalArtifactForUseFinal(layout, path, identity, k
       return observed;
     }
   );
-  const finalMetadata = await exactRemovalOperation(context, () => lstat2(path, { bigint: true }));
+  const finalMetadata = await exactRemovalOperation(context, () => lstat3(path, { bigint: true }));
   if (!sameStatIdentity(identity, finalMetadata) || finalMetadata.size !== metadata.size) {
     throw new Error(`Exact-removal ${kind} changed during final metadata validation`);
   }
@@ -15313,7 +15328,7 @@ async function validateExactRemovalArtifactForUseFinal(layout, path, identity, k
 async function readExactRemovalIntent(layout, intentPath, intentIdentity, expectedLinks, hooks, context, ledger, invokeHooks = true) {
   const operationHooks = invokeHooks ? hooks : { removalRecoveryNow: hooks.removalRecoveryNow };
   const target = assertCacheChild(layout, intentPath, "file");
-  if (!sameFilesystemPath(dirname2(target), layout.locks) || !exactRemovalIntentPattern.test(basename(target))) {
+  if (!sameFilesystemPath(dirname2(target), layout.locks) || !exactRemovalIntentPattern.test(basename2(target))) {
     throw new Error("Exact-removal intent has an invalid path");
   }
   await validateExactRemovalArtifactForUse(
@@ -15383,7 +15398,7 @@ async function readExactRemovalIntent(layout, intentPath, intentIdentity, expect
 }
 async function readExactRemovalIntentFinal(layout, intentPath, intentIdentity, expectedLinks, context, ledger) {
   const target = assertCacheChild(layout, intentPath, "file");
-  if (!sameFilesystemPath(dirname2(target), layout.locks) || !exactRemovalIntentPattern.test(basename(target))) {
+  if (!sameFilesystemPath(dirname2(target), layout.locks) || !exactRemovalIntentPattern.test(basename2(target))) {
     throw new Error("Exact-removal intent has an invalid path");
   }
   await validateExactRemovalArtifactForUseFinal(
@@ -15499,7 +15514,7 @@ async function inspectExpectedExactRemovalIntentFinal(layout, intentPath, intent
 }
 async function validateExactRemovalParent(layout, identity, context) {
   await exactRemovalOperation(context, () => validateCacheDirectoryChain(layout.root, identity.parent));
-  const parentMetadata = await exactRemovalOperation(context, () => lstat2(identity.parent, { bigint: true }));
+  const parentMetadata = await exactRemovalOperation(context, () => lstat3(identity.parent, { bigint: true }));
   if (parentMetadata.dev !== identity.parentDev || parentMetadata.ino !== identity.parentIno) {
     throw new Error("Exact cache cleanup parent identity changed");
   }
@@ -15530,7 +15545,7 @@ async function syncExactCacheFile(layout, identity, expectedLinks, hooks, contex
     }
   );
   await validateExactCacheFile(layout, identity, expectedLinks, context);
-  const finalMetadata = await exactRemovalOperation(context, () => lstat2(identity.path, { bigint: true }));
+  const finalMetadata = await exactRemovalOperation(context, () => lstat3(identity.path, { bigint: true }));
   if (!sameStatIdentity(identity, finalMetadata) || finalMetadata.size > BigInt(maxBytes)) {
     throw new Error("Exact cache cleanup object changed or exceeds its byte limit after sync");
   }
@@ -15561,7 +15576,7 @@ async function syncExactOneLinkCacheFileFinal(layout, identity, context, maxByte
     }
   );
   await validateExactCacheFile(layout, identity, 1n, context);
-  const finalMetadata = await exactRemovalOperation(context, () => lstat2(identity.path, { bigint: true }));
+  const finalMetadata = await exactRemovalOperation(context, () => lstat3(identity.path, { bigint: true }));
   if (!sameStatIdentity(identity, finalMetadata) || finalMetadata.size > BigInt(maxBytes)) {
     throw new Error("Exact cache cleanup final object changed or exceeds its byte limit after sync");
   }
@@ -15627,7 +15642,7 @@ async function quarantineExactRemovalTarget(layout, intentPath, intentIdentity, 
   ledger = finalReservation.ledger;
   visibleState.entries += 1;
   visibleState.ledger.charge(targetIdentity, BigInt(targetBytes));
-  let metadata = await exactRemovalOperation(context, () => lstat2(quarantinePath, { bigint: true }));
+  let metadata = await exactRemovalOperation(context, () => lstat3(quarantinePath, { bigint: true }));
   if (!sameStatIdentity(targetIdentity, metadata)) throw new Error("Exact cache cleanup quarantine claim identity changed");
   assertSecureOwnerFileMetadata(metadata, quarantinePath, 2n);
   let quarantineIdentity = fileIdentity(quarantinePath, locksIdentity, metadata);
@@ -15679,8 +15694,8 @@ async function quarantineExactRemovalTarget(layout, intentPath, intentIdentity, 
       beforeUnlink2.ledger
     );
     const [claimedTarget, claimedQuarantine] = await Promise.all([
-      exactRemovalOperation(finalContext, () => lstat2(targetIdentity.path, { bigint: true })),
-      exactRemovalOperation(finalContext, () => lstat2(quarantinePath, { bigint: true }))
+      exactRemovalOperation(finalContext, () => lstat3(targetIdentity.path, { bigint: true })),
+      exactRemovalOperation(finalContext, () => lstat3(quarantinePath, { bigint: true }))
     ]);
     if (!sameStatIdentity(targetIdentity, claimedTarget) || !sameStatIdentity(targetIdentity, claimedQuarantine)) {
       throw new Error("Exact cache cleanup target or quarantine claim identity changed before unlink");
@@ -15695,7 +15710,7 @@ async function quarantineExactRemovalTarget(layout, intentPath, intentIdentity, 
   visibleState.entries = beforeUnlink.totalEntries;
   visibleState.ledger = beforeUnlink.ledger;
   ledger = beforeUnlink.ledger;
-  metadata = await exactRemovalOperation(context, () => lstat2(quarantinePath, { bigint: true }));
+  metadata = await exactRemovalOperation(context, () => lstat3(quarantinePath, { bigint: true }));
   if (!sameStatIdentity(targetIdentity, metadata)) throw new Error("Exact cache cleanup quarantine identity changed after target unlink");
   assertSecureOwnerFileMetadata(metadata, quarantinePath, 1n);
   quarantineIdentity = fileIdentity(quarantinePath, locksIdentity, metadata);
@@ -15776,8 +15791,8 @@ async function finishExactRemoval(layout, intentPath, intentIdentity, expectedIn
           recoveredReservation2.ledger
         );
         const [currentTarget, currentQuarantine] = await Promise.all([
-          exactRemovalOperation(finalContext, () => lstat2(targetIdentity.path, { bigint: true })),
-          exactRemovalOperation(finalContext, () => lstat2(quarantinePath, { bigint: true }))
+          exactRemovalOperation(finalContext, () => lstat3(targetIdentity.path, { bigint: true })),
+          exactRemovalOperation(finalContext, () => lstat3(quarantinePath, { bigint: true }))
         ]);
         if (!sameStatIdentity(targetIdentity, currentTarget) || !sameStatIdentity(targetIdentity, currentQuarantine)) {
           throw new Error("Exact cache cleanup quarantine claim changed during recovery");
@@ -15790,7 +15805,7 @@ async function finishExactRemoval(layout, intentPath, intentIdentity, expectedIn
       visibleState.entries = recoveredReservation.totalEntries;
       visibleState.ledger = recoveredReservation.ledger;
       ledger = recoveredReservation.ledger;
-      const settled = await exactRemovalOperation(context, () => lstat2(quarantinePath, { bigint: true }));
+      const settled = await exactRemovalOperation(context, () => lstat3(quarantinePath, { bigint: true }));
       assertSecureOwnerFileMetadata(settled, quarantinePath, 1n);
       quarantineIdentity = fileIdentity(quarantinePath, locksIdentity, settled);
       await validateExactRemovalArtifactForUse(
@@ -15973,7 +15988,7 @@ async function scanExactRemovalJournal(layout, hooks, context, invokeHooks = tru
         if (!entry.isFile()) throw new Error(`Exact-removal recovery artifact is not an ordinary file: ${entry.name}`);
         const path = join(layout.locks, entry.name);
         const identity = await exactRemovalOperation(context, () => capturePathIdentity(path, "file"));
-        const metadata = await exactRemovalOperation(context, () => lstat2(path, { bigint: true }));
+        const metadata = await exactRemovalOperation(context, () => lstat3(path, { bigint: true }));
         const kind = candidate ? "candidate" : intent ? "intent" : quarantine ? "quarantine" : "legacy-quarantine";
         if (metadata.size > BigInt(exactRemovalArtifactMaxBytes(kind))) {
           throw new Error(`Exact-removal ${kind} exceeds its byte limit`);
@@ -16018,7 +16033,7 @@ async function scanExactRemovalJournalFinal(layout, context) {
         if (!entry.isFile()) throw new Error(`Exact-removal recovery artifact is not an ordinary file: ${entry.name}`);
         const path = join(layout.locks, entry.name);
         const identity = await exactRemovalOperation(context, () => capturePathIdentity(path, "file"));
-        const metadata = await exactRemovalOperation(context, () => lstat2(path, { bigint: true }));
+        const metadata = await exactRemovalOperation(context, () => lstat3(path, { bigint: true }));
         const kind = candidate ? "candidate" : intent ? "intent" : quarantine ? "quarantine" : "legacy-quarantine";
         if (metadata.size > BigInt(exactRemovalArtifactMaxBytes(kind))) {
           throw new Error(`Exact-removal ${kind} exceeds its byte limit`);
@@ -16071,7 +16086,7 @@ async function settleLostIntentTwoLinkQuarantine(layout, quarantine, hooks, cont
             continue;
           }
           if (!entry.isFile()) throw new Error("Lost-intent recovery encountered a non-regular cache entry");
-          const metadata = await exactRemovalOperation(context, () => lstat2(path, { bigint: true }));
+          const metadata = await exactRemovalOperation(context, () => lstat3(path, { bigint: true }));
           if (metadata.dev !== BigInt(quarantine.quarantineBinding.dev) || metadata.ino !== BigInt(quarantine.quarantineBinding.ino)) continue;
           assertSecureOwnerFileMetadata(metadata, path, 2n);
           matches.push(fileIdentity(path, directoryIdentity, metadata));
@@ -16090,8 +16105,8 @@ async function settleLostIntentTwoLinkQuarantine(layout, quarantine, hooks, cont
     await validateExactCacheFile(layout, targetIdentity, 2n, finalContext);
     await validateExactCacheFile(layout, quarantine.identity, 2n, finalContext);
     const [targetMetadata, quarantineMetadata] = await Promise.all([
-      exactRemovalOperation(finalContext, () => lstat2(targetIdentity.path, { bigint: true })),
-      exactRemovalOperation(finalContext, () => lstat2(quarantine.path, { bigint: true }))
+      exactRemovalOperation(finalContext, () => lstat3(targetIdentity.path, { bigint: true })),
+      exactRemovalOperation(finalContext, () => lstat3(quarantine.path, { bigint: true }))
     ]);
     if (!sameStatIdentity(targetIdentity, targetMetadata) || !sameStatIdentity(quarantine.identity, quarantineMetadata) || !sameStatIdentity(targetIdentity, quarantineMetadata)) {
       throw new Error("Lost-intent target or quarantine identity changed before exact unlink");
@@ -16099,7 +16114,7 @@ async function settleLostIntentTwoLinkQuarantine(layout, quarantine, hooks, cont
     assertSecureOwnerFileMetadata(targetMetadata, targetIdentity.path, 2n);
     assertSecureOwnerFileMetadata(quarantineMetadata, quarantine.path, 2n);
     await exactRemovalOperation(finalContext, () => rm(targetIdentity.path));
-    const settled = await exactRemovalOperation(finalContext, () => lstat2(quarantine.path, { bigint: true }));
+    const settled = await exactRemovalOperation(finalContext, () => lstat3(quarantine.path, { bigint: true }));
     if (!sameStatIdentity(quarantine.identity, settled)) {
       throw new Error("Lost-intent quarantine identity changed after exact target unlink");
     }
@@ -16113,7 +16128,7 @@ async function settleLostIntentTwoLinkQuarantine(layout, quarantine, hooks, cont
     );
     await syncExactRemovalDirectoryFinal(targetIdentity.parent, finalContext);
     await syncExactRemovalDirectoryFinal(layout.locks, finalContext);
-    const durable = await exactRemovalOperation(finalContext, () => lstat2(quarantine.path, { bigint: true }));
+    const durable = await exactRemovalOperation(finalContext, () => lstat3(quarantine.path, { bigint: true }));
     if (!sameStatIdentity(quarantine.identity, durable)) {
       throw new Error("Lost-intent quarantine identity changed during durable settlement");
     }
@@ -16416,7 +16431,7 @@ async function inspectExactRemovalTargetSize(layout, identity, hooks, context, i
       return observed;
     }
   );
-  const finalMetadata = await exactRemovalOperation(context, () => lstat2(identity.path, { bigint: true }));
+  const finalMetadata = await exactRemovalOperation(context, () => lstat3(identity.path, { bigint: true }));
   if (!sameStatIdentity(identity, finalMetadata) || finalMetadata.size !== metadata.size) {
     throw new Error("Exact-removal target changed during reservation validation");
   }
@@ -16439,7 +16454,7 @@ async function inspectExactRemovalTargetSizeFinal(layout, identity, context) {
       return observed;
     }
   );
-  const finalMetadata = await exactRemovalOperation(context, () => lstat2(identity.path, { bigint: true }));
+  const finalMetadata = await exactRemovalOperation(context, () => lstat3(identity.path, { bigint: true }));
   if (!sameStatIdentity(identity, finalMetadata) || finalMetadata.size !== metadata.size) {
     throw new Error("Exact-removal target changed during final reservation validation");
   }
@@ -16502,7 +16517,7 @@ async function validateWrittenExactRemovalCandidate(handle, candidateIdentity, c
     throw new Error("Exact-removal candidate changed during complete-byte verification");
   }
   assertSecureOwnerFileMetadata(after, candidatePath, 1n);
-  const finalMetadata = await exactRemovalOperation(context, () => lstat2(candidatePath, { bigint: true }));
+  const finalMetadata = await exactRemovalOperation(context, () => lstat3(candidatePath, { bigint: true }));
   if (!sameStatIdentity(candidateIdentity, finalMetadata) || finalMetadata.size !== BigInt(bytes.byteLength)) {
     throw new Error("Exact-removal candidate final path changed before publication");
   }
@@ -16551,7 +16566,7 @@ async function safeRemoveExactCacheFileUnlocked(layout, identity, hooks, context
         assertSecureOwnerFileMetadata(created, candidatePath, 1n);
         if (created.size !== 0n) throw new Error("Exact-removal candidate was not empty at exclusive creation");
         candidateIdentity = fileIdentity(candidatePath, locksIdentity, created);
-        const visible = await exactRemovalOperation(finalContext, () => lstat2(candidatePath, { bigint: true }));
+        const visible = await exactRemovalOperation(finalContext, () => lstat3(candidatePath, { bigint: true }));
         if (!sameStatIdentity(candidateIdentity, visible) || visible.size !== 0n) {
           throw new Error("Exact-removal candidate identity changed at first visibility");
         }
@@ -16695,8 +16710,8 @@ async function safeRemoveExactCacheFileUnlocked(layout, identity, hooks, context
     if (hooks.afterRemovalIntentLink) {
       await exactRemovalOperation(context, () => hooks.afterRemovalIntentLink(candidatePath, intentPath));
     }
-    const candidateMetadata = await exactRemovalOperation(context, () => lstat2(candidatePath, { bigint: true }));
-    const intentMetadata = await exactRemovalOperation(context, () => lstat2(intentPath, { bigint: true }));
+    const candidateMetadata = await exactRemovalOperation(context, () => lstat3(candidatePath, { bigint: true }));
+    const intentMetadata = await exactRemovalOperation(context, () => lstat3(intentPath, { bigint: true }));
     if (!sameStatIdentity(preparedCandidateIdentity, candidateMetadata) || !sameStatIdentity(preparedCandidateIdentity, intentMetadata)) {
       throw new Error("Published exact-removal intent identity does not match its synced candidate");
     }
@@ -16816,7 +16831,7 @@ async function safeRemoveExactCacheFileUnlocked(layout, identity, hooks, context
       context,
       visibleState.ledger
     );
-    const quarantineMetadata = await exactRemovalOperation(context, () => lstat2(quarantinePath, { bigint: true }));
+    const quarantineMetadata = await exactRemovalOperation(context, () => lstat3(quarantinePath, { bigint: true }));
     if (!sameStatIdentity(identity, quarantineMetadata)) throw new Error("Exact cache cleanup quarantine identity changed before unlink");
     assertSecureOwnerFileMetadata(quarantineMetadata, quarantinePath, 1n);
     const quarantineIdentity = fileIdentity(quarantinePath, locksIdentity, quarantineMetadata);
@@ -16914,9 +16929,9 @@ async function createOwnedDirectoryExact(layout, path, parentIdentity, hooks) {
     await validateSecurePathIdentity(layout, parentIdentity);
     await mkdir(path, { mode: 448 });
     created = true;
-    identity = earlyDirectoryIdentity(path, parentIdentity, await lstat2(path, { bigint: true }));
+    identity = earlyDirectoryIdentity(path, parentIdentity, await lstat3(path, { bigint: true }));
     await hooks.afterMkdir?.(identity);
-    const immediatelyBeforeRepair = await lstat2(path, { bigint: true });
+    const immediatelyBeforeRepair = await lstat3(path, { bigint: true });
     if (!sameStatIdentity(identity, immediatelyBeforeRepair)) throw new Error(`Owned directory identity changed after creation: ${path}`);
     await enforceOwnerDirectoryMetadata(path);
     await validateSecurePathIdentity(layout, parentIdentity);
@@ -16962,7 +16977,7 @@ async function createOwnedBuildDirectory(layout, parent, hooks = {}) {
 }
 async function claimOwnedSnapshotDirectory(layout, path, hooks = {}) {
   const target = assertCacheChild(layout, path, "directory");
-  if (!isStrictlyInside(layout.indexes, target) || !/^[a-f0-9]{64}$/iu.test(basename(target))) {
+  if (!isStrictlyInside(layout.indexes, target) || !/^[a-f0-9]{64}$/iu.test(basename2(target))) {
     throw new Error("Snapshot claim path is not an owned index snapshot target");
   }
   const parent = await createSecureCacheDirectory(layout, dirname2(target));
@@ -16974,7 +16989,7 @@ async function safeRemoveOwnedPublicationClaim(layout, identity, hooks = {}) {
 }
 async function observeOwnedSnapshotPublicationClaim(layout, targetPath, hooks = {}) {
   const target = assertCacheChild(layout, targetPath, "directory");
-  if (!isStrictlyInside(layout.indexes, target) || !/^[a-f0-9]{64}$/iu.test(basename(target))) {
+  if (!isStrictlyInside(layout.indexes, target) || !/^[a-f0-9]{64}$/iu.test(basename2(target))) {
     throw new Error("Snapshot publication target is invalid");
   }
   return observePublicationClaim(layout, target, hooks);
@@ -16982,7 +16997,7 @@ async function observeOwnedSnapshotPublicationClaim(layout, targetPath, hooks = 
 async function publishOwnedBuildDirectory(layout, build, targetPath, claim, hooks = {}) {
   if (build.kind !== "directory" || claim.kind !== "file") throw new Error("Snapshot build and publication-claim identities have invalid types");
   const target = assertCacheChild(layout, targetPath, "directory");
-  if (!isStrictlyInside(layout.indexes, target) || !/^[a-f0-9]{64}$/iu.test(basename(target))) {
+  if (!isStrictlyInside(layout.indexes, target) || !/^[a-f0-9]{64}$/iu.test(basename2(target))) {
     throw new Error("Snapshot publication target is invalid");
   }
   if (!sameFilesystemPath(claim.path, publicationClaimPath(target))) throw new Error("Snapshot publication claim path is invalid");
@@ -17025,7 +17040,7 @@ async function publishOwnedBuildDirectory(layout, build, targetPath, claim, hook
 async function safeRemoveOwnedSnapshotDirectory(layout, identity, requirePresent = false) {
   if (identity.kind !== "directory") throw new Error("Owned snapshot identity must describe a directory");
   assertCacheChild(layout, identity.path, "directory");
-  if (!isStrictlyInside(layout.indexes, identity.path) || !/^[a-f0-9]{64}$/iu.test(basename(identity.path))) {
+  if (!isStrictlyInside(layout.indexes, identity.path) || !/^[a-f0-9]{64}$/iu.test(basename2(identity.path))) {
     throw new Error("Owned snapshot identity has an invalid snapshot-directory path");
   }
   if (!await optionalLstat(identity.path)) {
@@ -17038,7 +17053,7 @@ async function safeRemoveOwnedSnapshotDirectory(layout, identity, requirePresent
 async function safeRemoveOwnedBuildDirectory(layout, identity) {
   if (identity.kind !== "directory") throw new Error("Owned build identity must describe a directory");
   assertCacheChild(layout, identity.path, "directory");
-  if (!/^\.build-[a-f0-9-]{36}$/iu.test(basename(identity.path))) {
+  if (!/^\.build-[a-f0-9-]{36}$/iu.test(basename2(identity.path))) {
     throw new Error("Owned build identity has an invalid build-directory name");
   }
   const metadata = await optionalLstat(identity.path);
@@ -17274,7 +17289,7 @@ function scanView(value) {
 
 // src/scope/reader.ts
 import { createHash as createHash2 } from "node:crypto";
-import { lstat as lstat3, open as open3, realpath as realpath3 } from "node:fs/promises";
+import { lstat as lstat4, open as open3, realpath as realpath3 } from "node:fs/promises";
 import { resolve as resolve3 } from "node:path";
 var maximumLinePrefixBytes = 16 * 1024;
 function samePath(left, right) {
@@ -17320,7 +17335,7 @@ async function readIndexedFile(input, io = {}) {
   }
   let metadata;
   try {
-    metadata = await lstat3(lexicalPath, { bigint: true });
+    metadata = await lstat4(lexicalPath, { bigint: true });
   } catch {
     return budgetOmission(input, "unreadable");
   }
@@ -17518,7 +17533,7 @@ async function readIndexedFile(input, io = {}) {
     let finalCanonical;
     try {
       [finalPath, finalCanonical] = await Promise.all([
-        lstat3(lexicalPath, { bigint: true }),
+        lstat4(lexicalPath, { bigint: true }),
         realpath3(lexicalPath)
       ]);
     } catch {
@@ -17550,7 +17565,7 @@ async function readIndexedFile(input, io = {}) {
 
 // src/scope/store.ts
 import { createHash as createHash3, createHmac as createHmac2, randomBytes as randomBytes3, timingSafeEqual as timingSafeEqual2 } from "node:crypto";
-import { lstat as lstat4, open as open4, opendir as opendir3 } from "node:fs/promises";
+import { lstat as lstat5, open as open4, opendir as opendir3 } from "node:fs/promises";
 import { dirname as dirname3, join as join3, resolve as resolve4 } from "node:path";
 import { performance as performance3 } from "node:perf_hooks";
 function hashKey(value) {
@@ -17662,7 +17677,7 @@ async function readBoundedCacheFile(layout, path, maximumBytes, hooks = {}) {
   await validateCacheFile(layout, path, false);
   const identity = await captureSecurePathIdentity(layout, path, "file");
   await hooks.afterShardIdentity?.(identity);
-  const initialPath = await lstat4(path, { bigint: true });
+  const initialPath = await lstat5(path, { bigint: true });
   assertSecureOwnerFileMetadata(initialPath, path, 1n);
   if (initialPath.dev !== BigInt(identity.dev) || initialPath.ino !== BigInt(identity.ino)) {
     throw new Error("Scope cache file path identity changed before bounded read");
@@ -17688,7 +17703,7 @@ async function readBoundedCacheFile(layout, path, maximumBytes, hooks = {}) {
     await hooks.beforeShardFinalIdentity?.(identity);
     await validateSecurePathIdentity(layout, identity);
     const [finalPath, finalHandle] = await Promise.all([
-      lstat4(path, { bigint: true }),
+      lstat5(path, { bigint: true }),
       handle.stat({ bigint: true })
     ]);
     if (!samePublicationArtifactVersion(opened, finalPath) || !samePublicationArtifactVersion(opened, finalHandle)) {
@@ -18787,7 +18802,7 @@ var ScopeInventorySettlementRestart = class extends Error {
 async function validateBoundedPublicationArtifact(path, allowLinkedInitialization, hooks) {
   let metadata;
   try {
-    metadata = await lstat4(path, { bigint: true });
+    metadata = await lstat5(path, { bigint: true });
   } catch (error2) {
     if (missingPath(error2)) {
       throw new ScopeInventorySettlementRestart("Scope publication artifact settled during inventory", path, true);
@@ -18805,7 +18820,7 @@ async function validateBoundedPublicationArtifact(path, allowLinkedInitializatio
 async function validatePublicationArtifactFinalVersion(artifact) {
   let final;
   try {
-    final = await lstat4(artifact.path, { bigint: true });
+    final = await lstat5(artifact.path, { bigint: true });
   } catch (error2) {
     if (missingPath(error2)) {
       throw new ScopeInventorySettlementRestart(
@@ -18895,7 +18910,7 @@ async function sweepOrphanAccessRecords(layout, work, deadline, key, hooks, obse
         const target = join3(layout.indexes, "v3", "snapshots", project.name, scope3.name, match[1]);
         let targetExists = true;
         try {
-          await lstat4(target, { bigint: true });
+          await lstat5(target, { bigint: true });
         } catch (error2) {
           if (!missingPath(error2)) throw error2;
           targetExists = false;
@@ -19439,7 +19454,7 @@ function generatedPath(path) {
   return parts.some((part) => generatedDirectories.has(part)) || /\.(?:map|min\.js)$/iu.test(path);
 }
 function outputPath(scope3, file) {
-  if (file === scope3.root) return basename3(file);
+  if (file === scope3.root) return basename4(file);
   return repositoryPath2(relative3(scope3.root, file));
 }
 function pathIdentityKey(path) {
@@ -19481,7 +19496,7 @@ function addDiscoveredFile(state, candidate) {
 async function discoverRecursive(scope3, state) {
   let rootMetadata;
   try {
-    rootMetadata = await lstat5(scope3.target);
+    rootMetadata = await lstat6(scope3.target);
   } catch {
     recordDiscoveryOmission(state, outputPath(state.base, scope3.target), "unreadable");
     return;
@@ -19566,7 +19581,7 @@ async function discoverScope(scope3, state) {
   if (state.stopped) return;
   let metadata;
   try {
-    metadata = await lstat5(scope3.target);
+    metadata = await lstat6(scope3.target);
   } catch {
     recordDiscoveryOmission(state, outputPath(state.base, scope3.target), "unreadable");
     return;
@@ -19610,7 +19625,7 @@ async function indexScopes(base, scopes, options, budget = createScopeOperationB
     try {
       deadline.check();
       budget.repositoryFiles.consume();
-      metadata = await lstat5(candidate, { bigint: true });
+      metadata = await lstat6(candidate, { bigint: true });
     } catch (error2) {
       const message = String(error2.message);
       const reason = /deadline/iu.test(message) ? "deadline" : /files?.*exceed|exceed.*files?/iu.test(message) ? "file-limit" : "unreadable";
@@ -19802,7 +19817,7 @@ async function resolveSelectedScope(base, path, budget) {
   const lexicalTarget = resolve5(base.root, path);
   if (!isInside(base.root, lexicalTarget)) throw new Error(`Selected scope path escapes the supplied root: ${path}`);
   try {
-    await lstat5(lexicalTarget);
+    await lstat6(lexicalTarget);
   } catch (error2) {
     if (error2.code === "ENOENT") return void 0;
     throw error2;
@@ -20243,7 +20258,7 @@ async function readBoundedRepositoryMetadata(lexicalPath, allowedRoot, options, 
   let canonicalPath;
   try {
     [initial, canonicalPath] = await Promise.all([
-      lstat5(lexicalPath, { bigint: true }),
+      lstat6(lexicalPath, { bigint: true }),
       realpath4(lexicalPath)
     ]);
   } catch {
@@ -20285,7 +20300,7 @@ async function readBoundedRepositoryMetadata(lexicalPath, allowedRoot, options, 
     let finalCanonical;
     try {
       [finalPath, finalHandle, finalCanonical] = await Promise.all([
-        lstat5(lexicalPath, { bigint: true }),
+        lstat6(lexicalPath, { bigint: true }),
         handle.stat({ bigint: true }),
         realpath4(lexicalPath)
       ]);
@@ -20320,7 +20335,7 @@ async function safeManifestFile(packRoot, name) {
   if (!isInside(packRoot.lexical, lexicalPath)) return { kind: "unsafe" };
   let metadata;
   try {
-    metadata = await lstat5(lexicalPath);
+    metadata = await lstat6(lexicalPath);
   } catch (error2) {
     return error2.code === "ENOENT" ? { kind: "missing" } : { kind: "unsafe" };
   }
@@ -20938,13 +20953,13 @@ import { dirname as dirname6, isAbsolute as isAbsolute5, resolve as resolve6 } f
 
 // src/development/state.ts
 import { createHash as createHash6, randomUUID as randomUUID3 } from "node:crypto";
-import { lstat as lstat7, open as open7, realpath as realpath6, rename as rename3, unlink as unlink2 } from "node:fs/promises";
+import { lstat as lstat8, open as open7, realpath as realpath6, rename as rename3, unlink as unlink2 } from "node:fs/promises";
 import { homedir as homedir2 } from "node:os";
 import { dirname as dirname5, isAbsolute as isAbsolute4, join as join6, parse as parse2 } from "node:path";
 
 // src/security/process-lock.ts
 import { createHash as createHash5, randomBytes as randomBytes4, randomUUID as randomUUID2 } from "node:crypto";
-import { lstat as lstat6, open as open6, realpath as realpath5, rename as rename2, unlink } from "node:fs/promises";
+import { lstat as lstat7, open as open6, realpath as realpath5, rename as rename2, unlink } from "node:fs/promises";
 import { join as join5 } from "node:path";
 import { performance as performance5 } from "node:perf_hooks";
 var defaultTimeoutMs = 3e4;
@@ -21145,7 +21160,7 @@ function parseOwner(value, expectedProjectDigest) {
 async function optionalObservedLease(layout, path, projectDigest2, deadline, boundary = "operation", hooks = {}) {
   let metadata;
   try {
-    metadata = await withinDeadline(deadline, "lease-path metadata read", () => lstat6(path, { bigint: true }), { boundary });
+    metadata = await withinDeadline(deadline, "lease-path metadata read", () => lstat7(path, { bigint: true }), { boundary });
   } catch (error2) {
     if (error2.code === "ENOENT") return void 0;
     throw error2;
@@ -21256,8 +21271,8 @@ async function optionalObservedLease(layout, path, projectDigest2, deadline, bou
     deadline,
     "lease owner final path and parent validation",
     () => Promise.all([
-      lstat6(path, { bigint: true }),
-      lstat6(identity.parent, { bigint: true }),
+      lstat7(path, { bigint: true }),
+      lstat7(identity.parent, { bigint: true }),
       realpath5(path)
     ]),
     { boundary }
@@ -21438,7 +21453,7 @@ async function createLease(layout, path, owner, deadline, hooks) {
       const cleanupMetadata = await withinDeadline(
         deadline,
         "failed-create exact metadata validation",
-        () => lstat6(identity.path, { bigint: true }),
+        () => lstat7(identity.path, { bigint: true }),
         { boundary: "reconcile" }
       );
       assertSecureOwnerFileMetadata(cleanupMetadata, identity.path, 1n);
@@ -21478,7 +21493,7 @@ async function removeObservedLease(layout, path, expected, deadline, boundary = 
   }
   const quarantine = join5(layout.locks, `.task8-release-${randomUUID2()}.lock`);
   try {
-    await withinDeadline(deadline, "release quarantine absence check", () => lstat6(quarantine), { boundary });
+    await withinDeadline(deadline, "release quarantine absence check", () => lstat7(quarantine), { boundary });
     throw new Error("Project lease release quarantine was unexpectedly occupied");
   } catch (error2) {
     if (error2.code !== "ENOENT") throw error2;
@@ -21513,7 +21528,7 @@ async function removeObservedLease(layout, path, expected, deadline, boundary = 
     const cleanupMetadata = await withinDeadline(
       deadline,
       "released lease exact metadata validation",
-      () => lstat6(quarantine, { bigint: true }),
+      () => lstat7(quarantine, { bigint: true }),
       { boundary: cleanupBoundary }
     );
     assertSecureOwnerFileMetadata(cleanupMetadata, quarantine, 1n);
@@ -22276,7 +22291,7 @@ function developmentStore(cacheDirectory = join6(homedir2(), ".config", "project
   async function canonical2(input) {
     if (!isAbsolute4(input)) throw Error("\u8BF7\u4F7F\u7528\u5F00\u53D1\u5DE5\u7A0B\u7684\u7EDD\u5BF9\u76EE\u5F55\u3002");
     const root = await realpath6(input);
-    if (!(await lstat7(root)).isDirectory() || root === parse2(root).root || root === homedir2())
+    if (!(await lstat8(root)).isDirectory() || root === parse2(root).root || root === homedir2())
       throw Error("\u8BF7\u9009\u62E9\u5177\u4F53\u7684\u5DE5\u7A0B\u76EE\u5F55\u3002");
     return root;
   }
@@ -22284,7 +22299,7 @@ function developmentStore(cacheDirectory = join6(homedir2(), ".config", "project
     let root = await canonical2(input);
     while (root !== dirname5(root)) {
       try {
-        await lstat7(path(root));
+        await lstat8(path(root));
         return root;
       } catch (error2) {
         if (error2.code !== "ENOENT") throw error2;
@@ -22815,9 +22830,9 @@ function readContext(snapshot2, target, taskId) {
 
 // src/development/transport.ts
 import { createHash as createHash8 } from "node:crypto";
-import { lstat as lstat8, readFile as readFile3, realpath as realpath7 } from "node:fs/promises";
+import { lstat as lstat9, readFile as readFile3, realpath as realpath7 } from "node:fs/promises";
 import { homedir as homedir4 } from "node:os";
-import { basename as basename4, dirname as dirname7, isAbsolute as isAbsolute6, join as join7, resolve as resolve7 } from "node:path";
+import { basename as basename5, dirname as dirname7, isAbsolute as isAbsolute6, join as join7, resolve as resolve7 } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // node_modules/zod/v4/core/core.js
@@ -32339,7 +32354,7 @@ var releases = /* @__PURE__ */ new Map([
 async function installedEntry() {
   const selected2 = process.env.KEEPER_LUOJIAN_MCP;
   const here = dirname7(fileURLToPath(import.meta.url));
-  const plugin = resolve7(here, basename4(here) === "dist" ? ".." : "../..");
+  const plugin = resolve7(here, basename5(here) === "dist" ? ".." : "../..");
   const cache = join7(homedir4(), ".codex", "plugins", "cache", "project-design", "luojian-mcp");
   const candidates = selected2 !== void 0 ? [selected2] : [
     ...Array.from(releases.keys(), (version2) => join7(cache, version2, "dist", "server.cjs")),
@@ -32347,10 +32362,10 @@ async function installedEntry() {
     resolve7(plugin, "../../plugins/luojian-mcp/dist/server.cjs")
   ];
   for (const file of candidates) {
-    if (!isAbsolute6(file) || basename4(file) !== "server.cjs" || basename4(dirname7(file)) !== "dist") continue;
+    if (!isAbsolute6(file) || basename5(file) !== "server.cjs" || basename5(dirname7(file)) !== "dist") continue;
     try {
       const root = dirname7(dirname7(file));
-      const info = await lstat8(file);
+      const info = await lstat9(file);
       if (!info.isFile() || info.size > 16 * 1024 * 1024 || !info.size || await realpath7(file) !== join7(await realpath7(root), "dist", "server.cjs"))
         continue;
       const manifest2 = JSON.parse(await readFile3(join7(root, ".codex-plugin", "plugin.json"), "utf8"));
@@ -32499,7 +32514,7 @@ async function withLuojian(projectId, expected, operation) {
     stderr: "ignore",
     env
   });
-  const client = new Client({ name: "project-design-keeper", version: "1.2.0" });
+  const client = new Client({ name: "project-design-keeper", version: "1.2.1" });
   try {
     await client.connect(transport, { timeout: 2e4 }).catch(() => {
       throw new Error(unavailable);
@@ -32658,7 +32673,7 @@ import { promisify as promisify2 } from "node:util";
 
 // src/settings/store.ts
 import { randomUUID as randomUUID4 } from "node:crypto";
-import { lstat as lstat9, open as open8, rename as rename4, unlink as unlink3 } from "node:fs/promises";
+import { lstat as lstat10, open as open8, rename as rename4, unlink as unlink3 } from "node:fs/promises";
 import { homedir as homedir5 } from "node:os";
 import { join as join8 } from "node:path";
 var valuesSchema = external_exports.object({ easyMode: external_exports.boolean(), maxUpdateMiB: external_exports.number().int().min(1).max(64) }).strict();
@@ -32708,7 +32723,7 @@ function createSettingsStore(options = {}) {
     async read() {
       const root = resolveCacheDirectory(options, options.environment ?? process.env, options.homeDirectory ?? homedir5());
       try {
-        await lstat9(join8(root, "settings.json"));
+        await lstat10(join8(root, "settings.json"));
       } catch (error2) {
         if (error2.code === "ENOENT") return { ...defaults };
         throw error2;
@@ -35248,7 +35263,7 @@ function registerApplyTool(server, service) {
 }
 function createMcpServer(service) {
   const server = new McpServer(
-    { name: "project-design-keeper", version: "1.2.0" },
+    { name: "project-design-keeper", version: "1.2.1" },
     { instructions: serverInstructions }
   );
   registerTool(server, "scan_scope", "Scan a repository scope and return a bounded summary or cursor-paged files/evidence for an immutable snapshot.", scanInput, readOnlyAnnotations, scopedOperation(service.scanScope));
@@ -35321,14 +35336,14 @@ async function connectStdioServer(service) {
 
 // src/transactions.ts
 import { createHash as createHash12, randomUUID as randomUUID6 } from "node:crypto";
-import { lstat as lstat12, mkdir as mkdir2, open as open11, opendir as opendir6, readdir as readdir2, realpath as realpath9, rename as rename5, rmdir as rmdir2, unlink as unlink4 } from "node:fs/promises";
+import { lstat as lstat13, mkdir as mkdir2, open as open11, opendir as opendir6, readdir as readdir2, realpath as realpath9, rename as rename5, rmdir as rmdir2, unlink as unlink4 } from "node:fs/promises";
 import { homedir as homedir6 } from "node:os";
-import { basename as basename5, dirname as dirname8, isAbsolute as isAbsolute8, join as join10, relative as relative5, resolve as resolve9, win32 as win322 } from "node:path";
+import { basename as basename6, dirname as dirname8, isAbsolute as isAbsolute8, join as join10, relative as relative5, resolve as resolve9, win32 as win322 } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
 // src/knowledge/redundancy.ts
 import { createHash as createHash9, createHmac as createHmac3, randomBytes as randomBytes7, timingSafeEqual as timingSafeEqual4 } from "node:crypto";
-import { lstat as lstat10, open as open9, realpath as realpath8 } from "node:fs/promises";
+import { lstat as lstat11, open as open9, realpath as realpath8 } from "node:fs/promises";
 import { isAbsolute as isAbsolute7, relative as relative4, resolve as resolve8, sep as sep4 } from "node:path";
 import { performance as performance6 } from "node:perf_hooks";
 import { TextDecoder as TextDecoder4 } from "node:util";
@@ -35401,7 +35416,7 @@ function sameFileIdentity(left, right) {
 async function readBoundedRepositoryFile(root, repositoryPath3, budget, label, collectBytes) {
   consumeReadBudget(budget);
   const lexical = resolve8(root, ...repositoryPath3.split("/"));
-  const metadata = await lstat10(lexical, { bigint: true });
+  const metadata = await lstat11(lexical, { bigint: true });
   if (metadata.isSymbolicLink() || !metadata.isFile()) throw new Error(`${label} must be a regular file`);
   if (metadata.size > BigInt(budget.maxFileBytes)) {
     throw new RedundancyReadLimitError(`${label} exceeds the file byte limit of ${budget.maxFileBytes} bytes`);
@@ -35452,7 +35467,7 @@ async function readBoundedRepositoryFile(root, repositoryPath3, budget, label, c
       throw new Error(`${label} exceeded its validated byte length during bounded read`);
     }
     const [finalPath, finalCanonical, finalHandle] = await Promise.all([
-      lstat10(lexical, { bigint: true }),
+      lstat11(lexical, { bigint: true }),
       realpath8(lexical),
       handle.stat({ bigint: true })
     ]);
@@ -36593,7 +36608,7 @@ function createApplyApprovalAuthority(now) {
 
 // src/changesets/store.ts
 import { createHash as createHash11, createHmac as createHmac4, randomBytes as randomBytes8, timingSafeEqual as timingSafeEqual5 } from "node:crypto";
-import { lstat as lstat11, open as open10, opendir as opendir5 } from "node:fs/promises";
+import { lstat as lstat12, open as open10, opendir as opendir5 } from "node:fs/promises";
 import { join as join9 } from "node:path";
 
 // src/security/text-storage.ts
@@ -36812,7 +36827,7 @@ function assertIdentityEqual(expected, actual) {
 async function cacheFileMetadata(cache, path, label, maxBytes) {
   await validateCacheFile(cache, path, false);
   const identity = await captureSecurePathIdentity(cache, path, "file");
-  const metadata = await lstat11(path, { bigint: true });
+  const metadata = await lstat12(path, { bigint: true });
   if (metadata.dev !== identity.dev || metadata.ino !== identity.ino || !metadata.isFile() || metadata.isSymbolicLink()) {
     throw new Error(`${label} identity changed during validation`);
   }
@@ -36860,7 +36875,7 @@ async function readMetadataFile(cache, metadata, label, beforeFinalValidation = 
 async function optionalAuthenticationKey(cache, beforeFinalValidation) {
   const path = join9(cache.root, "changeset-hmac.key");
   try {
-    await lstat11(path);
+    await lstat12(path);
   } catch (error2) {
     if (error2.code === "ENOENT") return void 0;
     throw error2;
@@ -36950,7 +36965,7 @@ async function validatePairIdentities(cache, loaded) {
 }
 async function pathPresent(path) {
   try {
-    await lstat11(path);
+    await lstat12(path);
     return true;
   } catch (error2) {
     if (error2.code === "ENOENT") return false;
@@ -37426,7 +37441,7 @@ function canonicalRelativePath(requestedPath) {
 }
 async function optionalLstat2(path) {
   try {
-    return await lstat12(path);
+    return await lstat13(path);
   } catch (error2) {
     if (error2.code === "ENOENT") return void 0;
     throw error2;
@@ -38174,7 +38189,7 @@ async function readRecoverySnapshot(cache, path, name, canonicalRoot, activeChan
   try {
     await validateCacheFile(cache, path, false);
     const identity = await captureSecurePathIdentity(cache, path, "file");
-    const initial = await lstat12(path, { bigint: true });
+    const initial = await lstat13(path, { bigint: true });
     assertSecureOwnerFileMetadata(initial, path, 1n);
     if (initial.dev !== identity.dev || initial.ino !== identity.ino) {
       throw new Error("Recovery snapshot identity changed before open");
@@ -38191,7 +38206,7 @@ async function readRecoverySnapshot(cache, path, name, canonicalRoot, activeChan
     } finally {
       await handle.close();
     }
-    const finalMetadata = await lstat12(path, { bigint: true });
+    const finalMetadata = await lstat13(path, { bigint: true });
     assertSecureOwnerFileMetadata(finalMetadata, path, 1n);
     if (!sameProjectMetadata(initial, finalMetadata)) throw new Error("Recovery snapshot final pathname version changed");
     await validateSecurePathIdentity(cache, identity);
@@ -38354,7 +38369,7 @@ async function storeRecoverySnapshot(cache, changeset, now, hooks = {}) {
   for (const name of names) {
     inventoryDeadline.check();
     const snapshotPath = join10(directory, name);
-    recoveryInventoryBytes.consume(Number((await lstat12(snapshotPath)).size));
+    recoveryInventoryBytes.consume(Number((await lstat13(snapshotPath)).size));
     const isActive = recoverySnapshotNamePattern.exec(name)?.[2] === changeset.changesetId;
     const snapshot2 = await readRecoverySnapshot(
       cache,
@@ -38481,8 +38496,8 @@ async function captureProjectPathEvidence(root, path, kind, relativeLabel, optio
   }
   const parent = await realpath9(dirname8(canonicalPath));
   const [metadata, parentMetadata] = await Promise.all([
-    lstat12(path, { bigint: true }),
-    lstat12(parent, { bigint: true })
+    lstat13(path, { bigint: true }),
+    lstat13(parent, { bigint: true })
   ]);
   const reparsePoint = metadata.isSymbolicLink();
   if (reparsePoint || (kind === "directory" ? !metadata.isDirectory() : !metadata.isFile())) {
@@ -38496,8 +38511,8 @@ async function captureProjectPathEvidence(root, path, kind, relativeLabel, optio
   }
   if (kind === "directory") {
     const [settled2, settledParent2, settledCanonical2] = await Promise.all([
-      lstat12(path, { bigint: true }),
-      lstat12(parent, { bigint: true }),
+      lstat13(path, { bigint: true }),
+      lstat13(parent, { bigint: true }),
       realpath9(path)
     ]);
     if (!sameProjectMetadata(metadata, settled2) || !sameProjectMetadata(parentMetadata, settledParent2) || !sameFilesystemPath(canonicalPath, settledCanonical2)) {
@@ -38538,8 +38553,8 @@ async function captureProjectPathEvidence(root, path, kind, relativeLabel, optio
     if (!options.ownedHandle) await handle.close();
   }
   const [settled, settledParent, settledCanonical] = await Promise.all([
-    lstat12(path, { bigint: true }),
-    lstat12(parent, { bigint: true }),
+    lstat13(path, { bigint: true }),
+    lstat13(parent, { bigint: true }),
     realpath9(path)
   ]);
   if (!sameProjectMetadata(metadata, settled) || !sameProjectMetadata(parentMetadata, settledParent) || settled.nlink !== 1n || !sameFilesystemPath(canonicalPath, settledCanonical)) {
@@ -38603,7 +38618,7 @@ async function validateProjectPathIdentity(root, identity, relativeLabel) {
 async function optionalCapturedRegularFileState(root, path, parentIdentity, relativeLabel) {
   let first;
   try {
-    first = await lstat12(path, { bigint: true });
+    first = await lstat13(path, { bigint: true });
   } catch (error2) {
     if (error2.code === "ENOENT") return void 0;
     throw error2;
@@ -38664,7 +38679,7 @@ async function ensureParentDirectories(root, parent, created, relativeLabel, bef
       await afterOwnedParentMutation?.(parentBeforeCreation, parentAfterCreation);
     } catch (error2) {
       if (error2.code !== "EEXIST") throw error2;
-      const metadata = await lstat12(directory);
+      const metadata = await lstat13(directory);
       if (metadata.isSymbolicLink() || !metadata.isDirectory()) throw new Error(`Output parent is not an ordinary directory: ${directory}`);
     }
   }
@@ -38770,7 +38785,7 @@ async function atomicApply(changeset, verifyBeforeCommit, beforeCommit, beforeRe
         committed: false
       });
       else {
-        const temporary = join10(dirname8(target), `.${basename5(target)}.project-design-keeper-${randomUUID6()}.stage`);
+        const temporary = join10(dirname8(target), `.${basename6(target)}.project-design-keeper-${randomUUID6()}.stage`);
         staged.push({
           index: index2,
           change,
@@ -38841,7 +38856,7 @@ async function atomicApply(changeset, verifyBeforeCommit, beforeCommit, beforeRe
       const canonical2 = await canonicalOutput(changeset.root, item.change.path);
       if (canonical2.target !== item.target) throw new Error(`Output target changed during apply: ${item.change.path}`);
       if (item.targetIdentity) {
-        item.quarantine = join10(dirname8(item.target), `.${basename5(item.target)}.project-design-keeper-${randomUUID6()}.quarantine`);
+        item.quarantine = join10(dirname8(item.target), `.${basename6(item.target)}.project-design-keeper-${randomUUID6()}.quarantine`);
         if (await optionalLstat2(item.quarantine)) throw new Error(`Random quarantine name was already occupied: ${item.change.path}`);
         await assertMutationAuthority();
         await assertTargetState(changeset, item, "original");
@@ -38850,7 +38865,7 @@ async function atomicApply(changeset, verifyBeforeCommit, beforeCommit, beforeRe
         await rename5(item.target, item.quarantine);
         item.quarantineRenamed = true;
         await refreshParentAfterOwnedMutation(parentBeforeQuarantine, item.change.path);
-        await beforePostRenameIdentityCapture?.(item.change.path, "quarantine", basename5(item.quarantine));
+        await beforePostRenameIdentityCapture?.(item.change.path, "quarantine", basename6(item.quarantine));
         await validateProjectPathIdentity(changeset.root, item.parentIdentity, item.change.path);
         item.quarantineIdentity = await captureRenamedFile(
           changeset.root,
@@ -38859,7 +38874,7 @@ async function atomicApply(changeset, verifyBeforeCommit, beforeCommit, beforeRe
           item.targetIdentity,
           item.change.path
         );
-        await afterMutationRename?.(item.change.path, "quarantine", basename5(item.quarantine));
+        await afterMutationRename?.(item.change.path, "quarantine", basename6(item.quarantine));
         await assertMutationAuthority();
       } else {
         await assertTargetState(changeset, item, "missing");
@@ -38921,7 +38936,7 @@ async function atomicApply(changeset, verifyBeforeCommit, beforeCommit, beforeRe
           await assertMutationAuthority();
           await validateProjectPathIdentity(changeset.root, item.parentIdentity, item.change.path);
           await validateProjectPathIdentity(changeset.root, item.committedIdentity, item.change.path);
-          item.rollbackDiscard = join10(dirname8(item.target), `.${basename5(item.target)}.project-design-keeper-${randomUUID6()}.rollback`);
+          item.rollbackDiscard = join10(dirname8(item.target), `.${basename6(item.target)}.project-design-keeper-${randomUUID6()}.rollback`);
           if (await optionalLstat2(item.rollbackDiscard)) throw new Error(`Rollback quarantine name was occupied: ${item.change.path}`);
           const parentBeforeRollbackTarget = item.parentIdentity;
           await rename5(item.target, item.rollbackDiscard);
@@ -38931,7 +38946,7 @@ async function atomicApply(changeset, verifyBeforeCommit, beforeCommit, beforeRe
           await beforePostRenameIdentityCapture?.(
             item.change.path,
             "rollback-target",
-            basename5(item.rollbackDiscard)
+            basename6(item.rollbackDiscard)
           );
           await validateProjectPathIdentity(changeset.root, item.parentIdentity, item.change.path);
           item.rollbackDiscardIdentity = await captureRenamedFile(
@@ -38941,7 +38956,7 @@ async function atomicApply(changeset, verifyBeforeCommit, beforeCommit, beforeRe
             item.committedIdentity,
             item.change.path
           );
-          await afterMutationRename?.(item.change.path, "rollback-target", basename5(item.rollbackDiscard));
+          await afterMutationRename?.(item.change.path, "rollback-target", basename6(item.rollbackDiscard));
         }
         await assertTargetState(changeset, item, "missing");
         if (item.quarantine && item.quarantineIdentity) {
@@ -38973,7 +38988,7 @@ async function atomicApply(changeset, verifyBeforeCommit, beforeCommit, beforeRe
             item.parentIdentity,
             item.rollbackDiscardIdentity,
             item.change.path,
-            basename5(item.rollbackDiscard),
+            basename6(item.rollbackDiscard),
             "quarantine"
           );
           await refreshParentAfterOwnedMutation(parentBeforeRollbackCleanup, item.change.path, -1n);
@@ -38997,7 +39012,7 @@ async function atomicApply(changeset, verifyBeforeCommit, beforeCommit, beforeRe
           item.parentIdentity,
           item.temporaryIdentity,
           item.change.path,
-          basename5(item.temporary),
+          basename6(item.temporary),
           "temporary"
         );
         await refreshParentAfterOwnedMutation(parentBeforeTemporaryCleanup, item.change.path, -1n);
@@ -39046,8 +39061,8 @@ async function atomicApply(changeset, verifyBeforeCommit, beforeCommit, beforeRe
     const incomplete = [...rollbackErrors, ...stagingCleanupErrors];
     if (incomplete.length > 0) {
       const retainedQuarantines = staged.flatMap((item) => [
-        ...item.quarantineRenamed && item.quarantine ? [basename5(item.quarantine)] : [],
-        ...item.rollbackDiscardRenamed && item.rollbackDiscard ? [basename5(item.rollbackDiscard)] : []
+        ...item.quarantineRenamed && item.quarantine ? [basename6(item.quarantine)] : [],
+        ...item.rollbackDiscardRenamed && item.rollbackDiscard ? [basename6(item.rollbackDiscard)] : []
       ]);
       const retainedEvidence = retainedQuarantines.length > 0 ? `; retained quarantine evidence: ${retainedQuarantines.join(", ")}` : "";
       throw new AggregateError(
@@ -39062,7 +39077,7 @@ async function atomicApply(changeset, verifyBeforeCommit, beforeCommit, beforeRe
   for (const item of staged) {
     if (!item.quarantine || !item.quarantineIdentity) continue;
     try {
-      await beforeQuarantineCleanup?.(item.change.path, basename5(item.quarantine));
+      await beforeQuarantineCleanup?.(item.change.path, basename6(item.quarantine));
       await assertMutationAuthority();
       const parentBeforeQuarantineCleanup = item.parentIdentity;
       await removeProjectArtifact(
@@ -39070,7 +39085,7 @@ async function atomicApply(changeset, verifyBeforeCommit, beforeCommit, beforeRe
         item.parentIdentity,
         item.quarantineIdentity,
         item.change.path,
-        basename5(item.quarantine),
+        basename6(item.quarantine),
         "quarantine"
       );
       await refreshParentAfterOwnedMutation(parentBeforeQuarantineCleanup, item.change.path, -1n);
@@ -39710,7 +39725,7 @@ function responseChanges(changes) {
 
 // src/knowledge/history.ts
 import { createHash as createHash13 } from "node:crypto";
-import { lstat as lstat13, open as open12, realpath as realpath10 } from "node:fs/promises";
+import { lstat as lstat14, open as open12, realpath as realpath10 } from "node:fs/promises";
 import { isAbsolute as isAbsolute9, relative as relative6, resolve as resolve10, sep as sep5 } from "node:path";
 import { TextDecoder as TextDecoder6 } from "node:util";
 function sha2562(value) {
@@ -39733,7 +39748,7 @@ async function safeRead(root, path, budget, label, archiveOnly = false) {
   budget.files.consume();
   budget.deadline?.check();
   const lexical = resolve10(root, ...path.split("/"));
-  const metadata = await lstat13(lexical, { bigint: true });
+  const metadata = await lstat14(lexical, { bigint: true });
   if (metadata.isSymbolicLink() || !metadata.isFile()) throw new Error("History path must be a regular file");
   if (metadata.size > BigInt(budget.maxFileBytes)) {
     throw new Error(`${label} exceeds the history file limit of ${budget.maxFileBytes} bytes`);

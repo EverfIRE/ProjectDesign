@@ -1,5 +1,9 @@
 # Changelog
 
+## project-design-keeper 1.2.1
+
+- Windows 上读取正在清理的缓存临时文件时，对短暂拒绝访问进行有限重试。保留身份和链接校验，不重试写入。详见[版本说明](docs/releases/project-design-keeper-1.2.1.md)。
+
 ## luojian-mcp 1.0.4
 
 - 受保护工程支持在浏览器登录并授权本机 MCP。重启客户端后可复用有效授权，切换账号前可通过 `logout_project` 撤销。

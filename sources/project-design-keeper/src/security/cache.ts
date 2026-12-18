@@ -7,6 +7,7 @@ import { performance } from "node:perf_hooks";
 import { changesetLifetimeMs, type ServiceOptions } from "../types/schema.js";
 import {
   createPublicationClaimOwner,
+  lstatPublicationEntry,
   parsePublicationClaimOwner,
   PUBLICATION_CLAIM_LEASE_MS,
   type PublicationClaimOwner
@@ -182,7 +183,7 @@ function pathComponents(path: string): string[] {
 
 async function optionalLstat(path: string) {
   try {
-    return await lstat(path, { bigint: true });
+    return await lstatPublicationEntry(path);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
     throw error;
@@ -589,7 +590,7 @@ async function validateOwnedPublicationWindow(
       await hooks.beforeEnumeratedTemporaryStat?.(temporary, target);
       let metadata: Awaited<ReturnType<typeof lstat>>;
       try {
-        metadata = await lstat(temporary, { bigint: true });
+        metadata = await lstatPublicationEntry(temporary);
       } catch (error) {
         if (!isMissingPathError(error)) throw error;
         if (await targetConvergedToOneLink(target, targetIdentity)) {
@@ -633,7 +634,7 @@ async function validateOwnedPublicationWindow(
     try {
       [currentTarget, currentTemporary] = await Promise.all([
         lstat(target, { bigint: true }),
-        lstat(expectedTemporary, { bigint: true })
+        lstatPublicationEntry(expectedTemporary)
       ]);
     } catch (error) {
       if (isMissingPathError(error) && await targetConvergedToOneLink(target, targetIdentity)) return undefined;
@@ -845,7 +846,7 @@ async function capturePathIdentity(path: string, kind: "directory" | "file"): Pr
   if (!sameFilesystemPath(canonical, path)) throw new Error("Cache path identity is not canonical");
   const parent = await realpath(dirname(canonical));
   const [metadata, parentMetadata] = await Promise.all([
-    lstat(target, { bigint: true }),
+    lstatPublicationEntry(target),
     lstat(parent, { bigint: true })
   ]);
   if (metadata.isSymbolicLink() || (kind === "directory" ? !metadata.isDirectory() : !metadata.isFile())) {
@@ -1031,7 +1032,7 @@ async function capturePublicationClaim(
     }
     let initializationMetadata: Awaited<ReturnType<typeof lstat>>;
     try {
-      initializationMetadata = await lstat(initializationPath, { bigint: true });
+      initializationMetadata = await lstatPublicationEntry(initializationPath);
     } catch (error) {
       if (isMissingPathError(error)) {
         const settled = await lstat(claimPath, { bigint: true });

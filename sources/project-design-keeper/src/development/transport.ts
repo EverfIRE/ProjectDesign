@@ -280,7 +280,7 @@ export async function withLuojian<T>(
     stderr: "ignore",
     env
   });
-  const client = new Client({ name: "project-design-keeper", version: "1.2.0" });
+  const client = new Client({ name: "project-design-keeper", version: "1.2.1" });
   try {
     await client.connect(transport, { timeout: 20_000 }).catch(() => {
       throw new Error(unavailable);

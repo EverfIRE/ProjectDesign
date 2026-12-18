@@ -122,7 +122,7 @@ async function makeLayout(): Promise<ActivationLayout> {
     verifiedTemporaryParent("keeper-activation-project-parent-")
   ]);
   const packageRoot = join(packageParent, `package-${randomUUID()}`);
-  const installRoot = join(installParent, "1.2.0");
+  const installRoot = join(installParent, "1.2.1");
   const projectRoot = join(projectParent, `project-${randomUUID()}`);
   await Promise.all([
     mkdir(packageRoot, { recursive: false }),
@@ -1551,7 +1551,7 @@ describe("recoverable installed plugin activation", () => {
     const base = await makeLayout();
     await writePackage(base.packageRoot);
     const nestedParent = join(base.installParent, `nested-${randomUUID()}`);
-    const nestedInstall = join(nestedParent, "1.2.0");
+    const nestedInstall = join(nestedParent, "1.2.1");
     await mkdir(nestedParent);
     await mkdir(nestedInstall);
     await writePackage(nestedInstall, { previous: true });

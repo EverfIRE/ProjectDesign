@@ -32,7 +32,9 @@ For Luojian, see the [CLI install and local configuration guide](plugins/luojian
 
 You can then invoke a plugin skill directly, for example `$distill-project-design`, `$unreal-chaos-physics`, `$surveying-real-time-physics-research`, or `$reproducing-simulation-papers`.
 
-## Keeper 1.2.0 and Luojian MCP 1.0.4
+## Keeper 1.2.1 and Luojian MCP 1.0.4
+
+[Keeper 1.2.1](docs/releases/project-design-keeper-1.2.1.md) includes a fix for transient Windows access errors during concurrent cache reads.
 
 See [Luojian browser authorization](docs/releases/luojian-mcp-1.0.4.md) to sign in to an HTTPS server that supports project grants. The browser authorization belongs to the local user and project. Use `logout_project` before switching accounts.
 
