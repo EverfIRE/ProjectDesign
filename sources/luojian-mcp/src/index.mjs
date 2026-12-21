@@ -69,6 +69,7 @@ async function main() {
         }
         const runtime = await entry.pending;
         client = runtime.client;
+        if (name !== "connection") await client.config.prepareTLS?.();
         const result = await runtime.handlers.get(name)(input, signal);
         if (name === "connection") Object.assign(result, {
           scope: effective.scope, hookEnabled: effective.hookEnabled, hookScope: effective.hookScope,

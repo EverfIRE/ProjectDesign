@@ -5,7 +5,7 @@ description: Use when reading, editing, migrating or administering an authorized
 
 # 编辑络简服务器工程
 
-本机未指定连接时默认使用 `https://projectdoc.duckdns.org`。用户要修改配置时调用 Keeper 的 `open_settings`，传入当前项目绝对路径 `root`。用户指定仅当前项目或仅本会话时，分别用 `scope` 的 `project` 或 `session` 预选范围，由用户在本机浏览器保存。未运行提示 Hook 时，每次络简调用都传入相同的 `codexRoot`。配置变更后先核对目标并重新加入。
+本机未指定连接时默认使用 `https://127.0.0.1:3210`。用户要修改配置时调用 Keeper 的 `open_settings`，传入当前项目绝对路径 `root`。用户指定仅当前项目或仅本会话时，分别用 `scope` 的 `project` 或 `session` 预选范围，由用户在本机浏览器保存。未运行提示 Hook 时，每次络简调用都传入相同的 `codexRoot`。配置变更后先核对目标并重新加入。
 
 1. 用 `connection` 查看生效范围、服务地址和绑定的工程编号。按需用 `workspace` 确认目标，名称相同必须核对 ID。凭据由用户在本机配置。不要读取用户的配置文件、浏览器会话或在对话中索取密码。配置方式见 [使用说明](../../README.md)。
 2. 每个工程先调用一次 `join_project`。如返回 `MCP_LOGIN_PENDING`，将 `loginUrl` 交给用户在自己的浏览器打开，等待用户确认后再调用同一进程的 `join_project`。不得代用户批准授权。仅在用户明确要求退出或撤销本机授权时使用 `logout_project`。新建和恢复已返回会话。保留真实角色和昵称，遇到阅读权限、成员限制或登录失效时说明原因。不要自动换账号、改访问方式或在失败后重放写入。

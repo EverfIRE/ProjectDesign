@@ -1,3 +1,5 @@
+import { defaultUrl } from "../../../luojian-mcp/src/profiles.mjs";
+
 /** Self-contained local UI: no remote scripts, fonts, accounts, or telemetry. */
 export function settingsHtml(nonce: string, initialScope: "default" | "project" | "session" = "default"): string {
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Keeper 设置</title>
@@ -25,8 +27,9 @@ select,input[type=text]{width:100%}button{margin:14px 8px 0 0;font-weight:600}bu
 <select id="hook"><option value="">沿用上一级</option><option value="on">开启</option><option value="off">关闭</option></select>
 <p>默认开启。首次使用时请在 Codex 中检查并信任插件 Hook。以编辑身份加入工程后，未绑定的目录会自动建立研发记录。关闭可暂停同步，保留已有绑定和待发记录。</p>
 <label><input id="override" type="checkbox">单独指定络简连接</label>
+<button type="button" id="use-local">使用本机络简</button>
 <div id="target-fields" hidden>
-<div><label for="url">服务器根地址</label><input id="url" type="text" maxlength="2048" autocomplete="off" spellcheck="false" placeholder="https://projectdoc.duckdns.org"></div>
+<div><label for="url">服务器根地址</label><input id="url" type="text" maxlength="2048" autocomplete="off" spellcheck="false" placeholder="${defaultUrl}"></div>
 <div><label for="project-id">工程编号（可选）</label><input id="project-id" type="text" maxlength="64" autocomplete="off" spellcheck="false" placeholder="留空后手动选择"></div>
 </div>
 <p id="inherited"></p>
@@ -107,6 +110,13 @@ async function saveProfile(reset){
 }
 scope.addEventListener('change',selectScope);
 override.addEventListener('change',showTarget);
+el('use-local').addEventListener('click',()=>{
+  override.checked=true;
+  addr.value='${defaultUrl}';
+  pid.value='';
+  showTarget();
+  feedback('已填入本机地址。若络简使用其他端口，请修改后点击「保存此范围」。');
+});
 el('profiles').addEventListener('submit',event=>{event.preventDefault();if(event.isTrusted)void saveProfile(false);});
 el('inherit').addEventListener('click',event=>{if(event.isTrusted)void saveProfile(true);});
 if(token)request('GET',null,'/api/luojian').then(renderProfile).catch(error=>{el('connection').hidden=false;feedback(error.message,true);});

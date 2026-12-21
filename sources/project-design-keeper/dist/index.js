@@ -20961,7 +20961,7 @@ import { constants } from "node:fs";
 import { lstat as lstat7, mkdir as mkdir2, open as open6, readFile as readFile3, readdir as readdir2, realpath as realpath5, rename as rename2, unlink } from "node:fs/promises";
 import { homedir as homedir2 } from "node:os";
 import { dirname as dirname5, isAbsolute as isAbsolute4, join as join5 } from "node:path";
-var defaultUrl = "https://projectdoc.duckdns.org";
+var defaultUrl = "https://127.0.0.1:3210";
 var profileDirectory = () => join5(homedir2(), ".config", "luojian-mcp", "profiles");
 var digest = (value) => createHash5("sha256").update(JSON.stringify(value)).digest("hex");
 var owner = (stat2) => process.platform === "win32" || stat2.uid === process.getuid();
@@ -32124,6 +32124,7 @@ var denied = "\u8BF7\u5148\u5728\u672C\u673A\u7EDC\u7B80 MCP \u4E2D\u4EE5\u672C\
 var uncertain = "\u672A\u80FD\u6838\u5B9E\u7EDC\u7B80\u5199\u5165\u56DE\u6267\uFF0C\u8BF7\u5148\u6838\u5BF9\u5DE5\u7A0B\u4E2D\u7684\u4E8B\u4EF6\u8BB0\u5F55\uFF0C\u907F\u514D\u91CD\u590D\u63D0\u4EA4\u3002";
 var unavailable = "\u65E0\u6CD5\u8FDE\u63A5\u7EDC\u7B80 MCP\uFF0C\u8BF7\u68C0\u67E5\u672C\u673A\u914D\u7F6E\u3001\u670D\u52A1\u5730\u5740\u548C\u8BC1\u4E66\u3002";
 var releases = /* @__PURE__ */ new Map([
+  ["1.2.1", "80e12c1d764744922b978a0f53cd288a6283acfff95b4ee0d0435d54a5c2cc4a"],
   ["1.2.0", "fd9ef6e408f1351846148d33fa9e29620e3364abe1677f9bef83c5aa3864852a"],
   ["1.1.0", "aaf18a0fdd298ac98515d151fee85b78a75678386973bdf66970973c5ce55549"],
   ["1.0.4", "41a2e891bb9ed601905378c799f75c4a9504c5128fdb56d5640c3c3addb3e22d"],
@@ -32312,7 +32313,7 @@ async function withLuojian(projectId, expected, operation, selection) {
     stderr: "ignore",
     env
   });
-  const client = new Client({ name: "project-design-keeper", version: "1.5.0" });
+  const client = new Client({ name: "project-design-keeper", version: "1.5.1" });
   try {
     await client.connect(transport, { timeout: 2e4 }).catch(() => {
       throw new Error(unavailable);
@@ -33336,8 +33337,9 @@ select,input[type=text]{width:100%}button{margin:14px 8px 0 0;font-weight:600}bu
 <select id="hook"><option value="">\u6CBF\u7528\u4E0A\u4E00\u7EA7</option><option value="on">\u5F00\u542F</option><option value="off">\u5173\u95ED</option></select>
 <p>\u9ED8\u8BA4\u5F00\u542F\u3002\u9996\u6B21\u4F7F\u7528\u65F6\u8BF7\u5728 Codex \u4E2D\u68C0\u67E5\u5E76\u4FE1\u4EFB\u63D2\u4EF6 Hook\u3002\u4EE5\u7F16\u8F91\u8EAB\u4EFD\u52A0\u5165\u5DE5\u7A0B\u540E\uFF0C\u672A\u7ED1\u5B9A\u7684\u76EE\u5F55\u4F1A\u81EA\u52A8\u5EFA\u7ACB\u7814\u53D1\u8BB0\u5F55\u3002\u5173\u95ED\u53EF\u6682\u505C\u540C\u6B65\uFF0C\u4FDD\u7559\u5DF2\u6709\u7ED1\u5B9A\u548C\u5F85\u53D1\u8BB0\u5F55\u3002</p>
 <label><input id="override" type="checkbox">\u5355\u72EC\u6307\u5B9A\u7EDC\u7B80\u8FDE\u63A5</label>
+<button type="button" id="use-local">\u4F7F\u7528\u672C\u673A\u7EDC\u7B80</button>
 <div id="target-fields" hidden>
-<div><label for="url">\u670D\u52A1\u5668\u6839\u5730\u5740</label><input id="url" type="text" maxlength="2048" autocomplete="off" spellcheck="false" placeholder="https://projectdoc.duckdns.org"></div>
+<div><label for="url">\u670D\u52A1\u5668\u6839\u5730\u5740</label><input id="url" type="text" maxlength="2048" autocomplete="off" spellcheck="false" placeholder="${defaultUrl}"></div>
 <div><label for="project-id">\u5DE5\u7A0B\u7F16\u53F7\uFF08\u53EF\u9009\uFF09</label><input id="project-id" type="text" maxlength="64" autocomplete="off" spellcheck="false" placeholder="\u7559\u7A7A\u540E\u624B\u52A8\u9009\u62E9"></div>
 </div>
 <p id="inherited"></p>
@@ -33418,6 +33420,13 @@ async function saveProfile(reset){
 }
 scope.addEventListener('change',selectScope);
 override.addEventListener('change',showTarget);
+el('use-local').addEventListener('click',()=>{
+  override.checked=true;
+  addr.value='${defaultUrl}';
+  pid.value='';
+  showTarget();
+  feedback('\u5DF2\u586B\u5165\u672C\u673A\u5730\u5740\u3002\u82E5\u7EDC\u7B80\u4F7F\u7528\u5176\u4ED6\u7AEF\u53E3\uFF0C\u8BF7\u4FEE\u6539\u540E\u70B9\u51FB\u300C\u4FDD\u5B58\u6B64\u8303\u56F4\u300D\u3002');
+});
 el('profiles').addEventListener('submit',event=>{event.preventDefault();if(event.isTrusted)void saveProfile(false);});
 el('inherit').addEventListener('click',event=>{if(event.isTrusted)void saveProfile(true);});
 if(token)request('GET',null,'/api/luojian').then(renderProfile).catch(error=>{el('connection').hidden=false;feedback(error.message,true);});
@@ -36108,7 +36117,7 @@ function registerApplyTool(server, service) {
 }
 function createMcpServer(service) {
   const server = new McpServer(
-    { name: "project-design-keeper", version: "1.5.0" },
+    { name: "project-design-keeper", version: "1.5.1" },
     { instructions: serverInstructions }
   );
   registerTool(server, "scan_scope", "Scan a repository scope and return a bounded summary or cursor-paged files/evidence for an immutable snapshot.", scanInput, readOnlyAnnotations, scopedOperation(service.scanScope));

@@ -32,9 +32,9 @@ For Luojian, see the [CLI install and local configuration guide](plugins/luojian
 
 You can then invoke a plugin skill directly, for example `$distill-project-design`, `$unreal-chaos-physics`, `$surveying-real-time-physics-research`, or `$reproducing-simulation-papers`.
 
-## Luojian MCP 1.2.0 and Keeper 1.5.0
+## Luojian MCP 1.2.1 and Keeper 1.5.1
 
-Both plugins default to `https://projectdoc.duckdns.org`. Keeper enables its background workflow by default. Review the bundled hooks in Codex, then join the intended project as an editor. The server URL alone never selects a project. The first verified editor join can bind an unbound directory and create or reuse its development page and tracking table. Explicitly detached directories stay detached.
+Both plugins default to `https://127.0.0.1:3210`. To switch an existing installation to the local server, open Keeper settings, choose the scope, select “使用本机络简” and save. Explicit server settings are preserved. Keeper enables its background workflow by default. Review the bundled hooks in Codex, then join the intended project as an editor. The server URL alone never selects a project. The first verified editor join can bind an unbound directory and create or reuse its development page and tracking table. Explicitly detached directories stay detached.
 
 Ask “打开 Keeper 设置” to change the default connection, optional Luojian project ID, or background sync switch. Ask “只配置当前项目” or “仅配置本次会话” to start on a narrower scope. Session settings take priority over the Codex project, then your local defaults. Each connection keeps its own bindings and pending work. The Easy switch and local knowledge pack limits stay independent. See the [setup guide](plugins/luojian-mcp/README.md) for details.
 

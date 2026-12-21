@@ -6,7 +6,8 @@ import { dirname, isAbsolute, join } from "node:path";
 
 // Shared by the two independently bundled plugins. Never discover settings in
 // the working tree. Only the user's local panel can publish profile overrides.
-export const defaultUrl = "https://projectdoc.duckdns.org";
+// Luojian's first local HTTPS origin with its standard host and port.
+export const defaultUrl = "https://127.0.0.1:3210";
 export const profileDirectory = () => join(homedir(), ".config", "luojian-mcp", "profiles");
 const digest = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const owner = stat => process.platform === "win32" || stat.uid === process.getuid();
@@ -142,8 +143,8 @@ async function base(env) {
     }
   }
   checkKeys(raw, fields);
-  // A legacy profile with implicit localhost credentials must never send
-  // them (or local files) to a new public default.
+  // Preserve the exact origin of old credentials, file roots and CA pins.
+  // localhost and 127.0.0.1 are distinct authorization scopes.
   if (raw.url === undefined && Object.keys(raw).some(k => !["nickname", "role", "projectId"].includes(k))) {
     raw.url = "https://localhost:3210";
   }

@@ -253,11 +253,12 @@ test("exchange directory rejects links, out-of-scope paths, overwrites and parti
   assert.equal(await readFile(path.join(fileRoot, "test.txt"), "utf8"), "verified");
 });
 
-test("fresh install uses the public default without a project, a session or a network login", async t => {
+test("fresh install reports Luojian's local HTTPS address without starting a connection", async t => {
   const home = await temp(t);
   const { call } = await connect(t, { HOME: home, USERPROFILE: home });
   const status = await call("connection");
-  assert.equal(status.url, "https://projectdoc.duckdns.org");
+  assert.equal(status.url, "https://127.0.0.1:3210");
+  assert.equal(configuration({}).url, status.url);
   assert.equal(status.scope, "builtin");
   assert.equal(status.hookEnabled, true);
   assert.equal(status.projectId, undefined);

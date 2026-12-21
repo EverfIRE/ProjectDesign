@@ -45,7 +45,7 @@ test("default on, separate target and hook inheritance, git boundaries and reset
   const ctx = { root, sessionId };
   const panel = await open(ctx);
   const original = await panel.read();
-  expect(original.effective).toEqual({ url: "https://projectdoc.duckdns.org", hookEnabled: true, scope: "builtin", hookScope: "builtin" });
+  expect(original.effective).toEqual({ url: "https://127.0.0.1:3210", hookEnabled: true, scope: "builtin", hookScope: "builtin" });
   expect((await panel.save("default", { target: { url: "https://\u200bdefault.example.org/" }, hookEnabled: false })).status).toBe(200);
   expect((await panel.save("project", null, original.revision)).status).toBe(409);
   expect((await panel.save("project", { target: { url: "https://project.example.org", projectId: "game" } })).status).toBe(200);
@@ -69,6 +69,25 @@ test("default on, separate target and hook inheritance, git boundaries and reset
   for (const scope of ["project", "default"]) expect((await panel.save(scope, null)).status).toBe(200);
   expect((await panel.read()).effective).toEqual(original.effective);
   expect((await createSettingsStore({ cacheDirectory: join(home, "settings") }).read()).easyMode).toBe(false);
+});
+
+test("a local default overrides an explicit server without replacing the saved connection", async () => {
+  const config = join(home, "config.json");
+  const saved = JSON.stringify({ url: "https://remote.example.org", projectId: "Remote" });
+  await writeFile(config, saved);
+  vi.stubEnv("LUOJIAN_CONFIG", config);
+  const panel = await open({ root, sessionId: "active" });
+  expect((await panel.read()).effective).toMatchObject({ scope: "local", projectId: "Remote" });
+  const html = await (await fetch(new URL("/", panel.url))).text();
+  expect(html).toContain("使用本机络简");
+  expect(html).toContain('placeholder="https://127.0.0.1:3210"');
+  expect((await panel.save("default", { target: { url: "https://127.0.0.1:3210" } })).status).toBe(200);
+  const active = (await panel.read()).effective;
+  expect(active.url).toBe("https://127.0.0.1:3210");
+  expect(active.projectId).toBeUndefined();
+  expect((await panel.save("default", null)).status).toBe(200);
+  expect((await panel.read()).effective.url).toBe("https://remote.example.org");
+  expect(await readFile(config, "utf8")).toBe(saved);
 });
 
 test("only an authenticated panel can select a known scope, with no path or credentials in the payload", async () => {

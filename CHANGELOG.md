@@ -1,5 +1,11 @@
 # Changelog
 
+## luojian-mcp 1.2.1 与 project-design-keeper 1.5.1
+
+- 未指定连接时，两个插件都使用本机络简的默认地址 `https://127.0.0.1:3210`。已有的本机、项目和会话配置保持不变。
+- Keeper 设置新增「使用本机络简」。选择范围后可一键填入本机地址，按需修改端口并保存。
+- 在本机服务尚未启动时也可查看默认连接。首次访问本机服务时核对并缓存络简证书。
+
 ## [luojian-mcp 1.2.0](docs/releases/luojian-mcp-1.2.0.md) 与 [project-design-keeper 1.5.0](docs/releases/project-design-keeper-1.5.0.md)
 
 - 新安装默认使用 `https://projectdoc.duckdns.org`。在「打开 Keeper 设置」中可调整连接、工程编号和后台同步开关。会话设置优先于 Codex 项目和本机默认值，各项均可恢复继承。
