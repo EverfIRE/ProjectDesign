@@ -262,7 +262,11 @@ test("fresh install uses the public default without a project, a session or a ne
   assert.equal(status.hookEnabled, true);
   assert.equal(status.projectId, undefined);
   assert.deepEqual(status.joined, []);
-  assert.deepEqual(await readdir(home), []);
+  // Windows can initialize AppData while resolving the desktop nickname.
+  // Reading connection status must not initialize plugin state or downloads.
+  for (const folder of [path.join(home, ".config", "luojian-mcp"), path.join(home, "Downloads", "Luojian")]) {
+    await assert.rejects(readdir(folder), { code: "ENOENT" });
+  }
 });
 
 test("a new target cannot borrow legacy credentials, private files, cookies or issuer", async t => {
