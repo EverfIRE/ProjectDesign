@@ -312,3 +312,41 @@ describe("candidate project-design pack preview", () => {
     expect(JSON.stringify(result)).toContain("required_document_missing");
   });
 });
+
+test("previews and applies a misdirected managed block to its unique manifest owner only", async () => {
+  const { createTrustedTestKeeper } = await import("./keeper.js");
+  const api = createTrustedTestKeeper({ cacheDirectory });
+  const root = project().repository;
+  const draft = await candidate();
+  const initial = await api.previewUpdate({ root, ...draft });
+  await api.applyUpdate({ root, changesetId: initial.changesetId });
+  const requested = "docs/project-design/modules/example-copy.md";
+  const original = "docs/project-design/modules/example.md";
+  draft.pack.maintenanceRevision = 1;
+  const preview = await api.previewUpdate({ root, pack: draft.pack, changes: [
+    { path: requested, managedBlock: { recordId: "module.example.contract", content: "Revised module contract.\n" } },
+    { path: "docs/project-design/manifest.json", content: JSON.stringify(draft.pack) }
+  ] });
+  expect(preview).toMatchObject({ applicable: true, changes: [{ path: original }, { path: "docs/project-design/manifest.json" }] });
+  await api.applyUpdate({ root, changesetId: preview.changesetId });
+  expect(await readFile(join(root, original), "utf8")).toContain("Revised module contract.");
+  await expect(readFile(join(root, requested))).rejects.toMatchObject({ code: "ENOENT" });
+});
+
+test("blocks new backup modules by default and gives an explicit project path list precedence", async () => {
+  const draft = await candidate();
+  const original = "docs/project-design/modules/example.md";
+  const copy = "docs/project-design/modules/example-v2.md";
+  const docs = draft.pack.documents as { id: string; path: string }[];
+  docs.push({ id: "doc.example.next", path: copy });
+  draft.changes.splice(-1, 0, { path: copy, content: derivedBlock("doc.example.next", "# Module two\n") });
+  contentChange(draft, -1).content = JSON.stringify(draft.pack);
+  expect(JSON.stringify(await preview(draft))).toContain("redundant_module_copy");
+  draft.pack.writePolicy = { modulePaths: [original] };
+  contentChange(draft, -1).content = JSON.stringify(draft.pack);
+  expect(JSON.stringify(await preview(draft))).toContain("module_path_forbidden");
+  draft.pack.writePolicy = { modulePaths: [original, copy] };
+  contentChange(draft, -1).content = JSON.stringify(draft.pack);
+  const approved = await preview(draft);
+  expect(approved, JSON.stringify(approved.validation)).toMatchObject({ applicable: true });
+});

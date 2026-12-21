@@ -342,6 +342,69 @@ function parseCandidateManifest(contents: Buffer): Record<string, unknown> | und
   }
 }
 
+// The current manifest is part of the signed preview baseline. Never redirect
+// deletes, cross-root writes, migrations or ambiguous ownership claims.
+function routeManagedUpdates(
+  changes: RequestedChange[], current: Record<string, unknown>, candidate: Record<string, unknown>
+): void {
+  if (current.schemaVersion !== candidate.schemaVersion || !Array.isArray(current.documents) ||
+      !Array.isArray(current.records) || !Array.isArray(candidate.documents) || !Array.isArray(candidate.records)) return;
+  const owners = (pack: Record<string, unknown>) => {
+    const paths = new Map<string, string | undefined>();
+    const records = new Map<string, string | undefined>();
+    for (const document of pack.documents as any[]) {
+      if (typeof document?.id !== "string" || typeof document.path !== "string") continue;
+      paths.set(document.id, paths.has(document.id) ? undefined : document.path);
+    }
+    for (const record of pack.records as any[]) {
+      if (typeof record?.id !== "string" || typeof record.ownerDocument !== "string") continue;
+      records.set(record.id, records.has(record.id) ? undefined : paths.get(record.ownerDocument));
+    }
+    return records;
+  };
+  const before = owners(current);
+  const after = owners(candidate);
+  const declared = new Set([...current.documents, ...candidate.documents]
+    .filter(d => typeof d?.path === "string").map(d => windowsRepositoryPathKey(d.path)));
+  for (const change of changes) {
+    const block = change.managedBlock;
+    if (!block || "delete" in block) continue;
+    const output = canonicalRelativePath(change.path);
+    if (output.managedRoot !== "docs/project-design" || !output.path.endsWith(".md") || declared.has(output.key)) continue;
+    const owner = before.get(block.recordId);
+    if (owner && owner === after.get(block.recordId) && safeRepositoryPath(owner, true) &&
+        owner.startsWith("docs/project-design/") && owner.endsWith(".md")) change.path = owner;
+  }
+}
+
+function checkDocumentNames(current: Record<string, unknown> | undefined, candidate: Record<string, unknown>) {
+  if (current && !isDeepStrictEqual(current.writePolicy, candidate.writePolicy))
+    return [{ code: "write_policy_changed", path: "writePolicy", message: "Preserve the project's existing writePolicy." }];
+  const policy = (current ?? candidate).writePolicy as { modulePaths?: unknown } | undefined;
+  const allowed = Array.isArray(policy?.modulePaths) ? new Set(policy.modulePaths) : undefined;
+  const paths = (pack?: Record<string, unknown>) => Array.isArray(pack?.documents)
+    ? pack.documents.flatMap(d => typeof d?.path === "string" ? [d.path as string] : []) : [];
+  const existing = new Set(paths(current));
+  const modules = paths(candidate).filter(path => path.startsWith("docs/project-design/modules/"));
+  const stem = (path: string) => windowsRepositoryPathKey(path.normalize("NFKC"))
+    .replace(/(?:[ ._-]+(?:copy|backup|old|bak|副本|备份|旧版|v\d+(?:\.\d+)*|20\d\d[-_]?[01]\d[-_]?[0-3]\d)|\s*\(\d+\))\.md$/u, ".md");
+  const names = new Map<string, string>();
+  for (const path of [...modules, ...existing]) {
+    const key = stem(path);
+    if (!names.has(key) || existing.has(path) || key === windowsRepositoryPathKey(path)) names.set(key, path);
+  }
+  return modules.flatMap(path => {
+    if (existing.has(path)) return [];
+    if (allowed) return allowed.has(path) ? [] : [{
+      code: "module_path_forbidden", path, message: "Use a module path declared by the project's writePolicy.modulePaths."
+    }];
+    const original = names.get(stem(path));
+    return original && original !== path ? [{
+      code: "redundant_module_copy", path, message: "Update the existing module in place: " + original
+    }] : [];
+  });
+}
+
 function conflictValidation(conflicts: string[]): Record<string, unknown> {
   return {
     valid: false,
@@ -2423,6 +2486,7 @@ export function createTransactionService(options: ServiceOptions = {}, sharedApp
       previewReads
     );
     const currentPackAtPreview = currentManifestBytesAtPreview ? parseCandidateManifest(currentManifestBytesAtPreview) : undefined;
+    if (currentPackAtPreview && candidatePack) routeManagedUpdates(changes, currentPackAtPreview, candidatePack);
     if (options.afterCurrentManifestRead) await options.afterCurrentManifestRead(scope.root);
     const allowSchemaMigrationRegrouping = candidatePack?.schemaVersion === "3.0" &&
       (currentPackAtPreview?.schemaVersion === "1.0" || currentPackAtPreview?.schemaVersion === "2.0");
@@ -2612,6 +2676,7 @@ export function createTransactionService(options: ServiceOptions = {}, sharedApp
       });
       const validationErrors = [
         ...(Array.isArray(validation.errors) ? [...validation.errors] as Array<Record<string, unknown>> : []),
+        ...checkDocumentNames(currentPackForChangeset, candidatePack),
         ...actionFileErrors
       ];
       if (currentPackForChangeset) {

@@ -8,7 +8,8 @@ import {
   stableId,
   strictHistoryKnowledgeRecordSchema,
   tombstoneSchema,
-  windowsRepositoryPathKey
+  windowsRepositoryPathKey,
+  writePolicySchema
 } from "../types/schema.js";
 import { decodeCanonicalJsonLines } from "./jsonl.js";
 
@@ -37,6 +38,7 @@ const strictHistoryPackSchema = z.object({
   managedBy: z.literal("project-design-keeper"),
   schemaVersion: z.literal("3.0"),
   maintenanceRevision: safeHistoryIntegerSchema,
+  writePolicy: writePolicySchema.optional(),
   scope: z.object({
     root: z.literal("."),
     paths: z.array(historyPathSchema).nonempty().max(keeperLimits.scan.maxFiles).optional()

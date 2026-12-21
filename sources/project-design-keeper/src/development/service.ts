@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { assertAutomaticTarget, setupPlan, progressPlan, readContext } from "./plan.js";
+import { assertAutomaticTarget, setupPlan, progressPlan, readContext, resolveTarget } from "./plan.js";
 import { withLuojian } from "./transport.js";
 import { report } from "./report.js";
 import { createReview } from "./review.js";
@@ -91,18 +91,18 @@ const fields = (root: string, b: Binding) => ({
   智能表格: b.resourceId,
   写入身份: b.actor.nickname + " · " + b.actor.authProvider + (b.actor.userId ? " · " + b.actor.userId : "（仅署名）")
 });
-const receipt = (state: State, p: Pending, revision: number, result: "saved" | "discarded") => {
+const receipt = (state: State, p: Pending, revision: number, result: "saved" | "discarded", duplicateOf?: string) => {
   const { at, id, ...content } = p.event;
   state.pending = state.pending.filter((i) => i.event.id !== id);
-  state.receipts.push({ id, contentHash: hash(content), turn: p.turn, key: p.key, revision, result });
-  return { eventId: id, status: result, revision };
+  state.receipts.push({ id, contentHash: hash(content), turn: p.turn, key: p.key, revision, result, duplicateOf });
+  return { eventId: duplicateOf ?? id, status: result, revision };
 };
 const revisionOf = (s: Snapshot) => s.project.revision;
 function checkPreview(snapshot: Snapshot, steps: unknown, expected: string) {
   if (hash([revisionOf(snapshot), steps]) !== expected) throw Error("工程已变化，请重新预览。");
 }
 
-type Mode = { easyMode: boolean; revision: string };
+export type Mode = { easyMode: boolean; revision: string; hookEnabled?: boolean };
 export type JoinedProject = {
   projectId: string;
   name: string;
@@ -110,6 +110,8 @@ export type JoinedProject = {
   authProvider: "local" | "wps";
   revision: number;
   userId?: string;
+  origin?: string;
+  profileRevision?: string;
 };
 export function createDevelopment(
   store = developmentStore(),
@@ -117,11 +119,10 @@ export function createDevelopment(
   review = createReview(),
   readMode: () => Promise<Mode> = async () => ({ easyMode: false, revision: "normal" })
 ) {
-  async function requireEasy(revision?: string) {
+  async function requireMode(prior: Mode) {
     const policy = await readMode();
-    if (policy.easyMode !== true || (revision !== undefined && policy.revision !== revision))
-      throw Error("Easy 模式已关闭或设置已变化，自动同步已暂停。");
-    return policy.revision;
+    if (policy.hookEnabled === false || policy.revision !== prior.revision || policy.easyMode !== prior.easyMode)
+      throw Error("后台同步已关闭或设置已变化，自动同步已暂停。");
   }
   async function boundRoot(input: string) {
     const root = await store.find(input);
@@ -134,7 +135,9 @@ export function createDevelopment(
     const custom = Boolean(input.pageId || input.resourceId || parentPageId);
     if (background && (input.detach || custom)) throw Error("MCP 自动激活不能更改绑定或指定现有页面。");
     const mode = input.detach ? undefined : await readMode();
-    const automatic = mode?.easyMode === true && !custom;
+    // Only a verified editor PostToolUse receipt can activate by default.
+    // Tool-supplied activation metadata retains its Easy-mode requirement.
+    const automatic = !!mode && mode.hookEnabled !== false && !custom && (!!joined || mode.easyMode);
     if (background && !automatic) return { status: "skipped", reason: "normal_mode" };
     const existing = automatic ? await store.find(input.root) : undefined;
     const root = input.detach ? await boundRoot(input.root) : (existing ?? (await store.canonical(input.root)));
@@ -172,14 +175,14 @@ export function createDevelopment(
       });
     }
     checkText(input.module);
-    const target: Target = {
+    const requested: Target = {
       projectId,
       module,
       parentPageId,
       pageId: input.pageId ?? old?.pageId ?? "pdk_feature_" + hash([projectId, module]).slice(0, 20),
       resourceId: input.resourceId ?? old?.resourceId ?? "pdk_development"
     };
-    if (old && (old.projectId !== projectId || old.resourceId !== target.resourceId || old.pageId !== target.pageId))
+    if (old && (old.projectId !== projectId || old.resourceId !== requested.resourceId || old.pageId !== requested.pageId))
       throw Error("该模块已有绑定。请先解除原绑定。");
     return online(projectId, old, async ({ snapshot }) => {
       const { actor, origin, workspaceId, project } = snapshot;
@@ -194,6 +197,7 @@ export function createDevelopment(
       if (
         joined &&
         (joined.projectId !== project.id ||
+          (joined.origin !== undefined && joined.origin !== origin) ||
           joined.name !== project.name ||
           joined.revision > project.revision ||
           joined.nickname !== actor.nickname ||
@@ -213,6 +217,10 @@ export function createDevelopment(
         )
       )
         throw Error("已有绑定与当前络简身份或工作空间不符。");
+      const resolve = (current: Snapshot) => resolveTarget(current, requested, {
+        pageId: input.pageId, resourceId: input.resourceId, bound: Boolean(old), joined: Boolean(joined)
+      });
+      const target = resolve(snapshot);
       const binding: Binding = {
         ...target,
         ...(automatic ? { automatic: true } : {}),
@@ -226,7 +234,7 @@ export function createDevelopment(
       const plan = setupPlan(snapshot, target);
       const digest = hash([revisionOf(snapshot), plan.steps]);
       const checkMode = async () => {
-        await requireEasy(mode!.revision);
+        await requireMode(mode!);
       };
       const activate = async () =>
         store.access(
@@ -234,9 +242,10 @@ export function createDevelopment(
           async (state) => {
             if (hash(state.bindings) !== hash(before.bindings) || state.autoBindDisabled !== before.autoBindDisabled)
               throw Error("绑定已变化。");
-            if (state.bindings.some((b) => b.key === binding.key && b.module !== module))
+            if (state.bindings.some((b) => b.key === binding.key && b.module !== target.module))
               throw Error("页面已绑定至其他模块。");
             const revision = await online(projectId, binding, async (client) => {
+              if (hash(resolve(client.snapshot)) !== hash(target)) throw Error("已有目标已变化，请重新预览。");
               if (automatic) assertAutomaticTarget(client.snapshot, target);
               const next = setupPlan(client.snapshot, target);
               checkPreview(client.snapshot, next.steps, digest);
@@ -245,7 +254,7 @@ export function createDevelopment(
                 ? client.commit(next.steps, "bind_" + digest.slice(0, 30), automatic ? checkMode : undefined)
                 : revisionOf(client.snapshot);
             });
-            state.bindings = state.bindings.filter((b) => b.module !== module).concat(binding);
+            state.bindings = state.bindings.filter((b) => b.module !== target.module).concat(binding);
             delete state.autoBindDisabled;
             return revision;
           },
@@ -259,7 +268,7 @@ export function createDevelopment(
           status: "bound",
           root,
           projectId,
-          module,
+          module: target.module,
           pageId: target.pageId,
           resourceId: target.resourceId,
           revision
@@ -307,10 +316,9 @@ export function createDevelopment(
         module: byKey(state, p.key).module,
         reasons: p.reasons
       })),
-      recent: state.receipts.slice(-8).map(({ id, revision, result }) => ({ id, revision, result }))
+      recent: state.receipts.slice(-8).map(({ id, duplicateOf, revision, result }) => ({ id: duplicateOf ?? id, revision, result }))
     };
-    const selected = state.bindings.filter((b) => !input.module || input.module === b.module);
-    if (selected.length && selected.every((b) => b.automatic) && !(await readMode()).easyMode)
+    if ((await readMode()).hookEnabled === false)
       return { ...local, paused: true };
     if (input.localOnly || !state.bindings.length || (!input.module && state.bindings.length > 1)) return local;
     const b = choose(state, input.module);
@@ -323,7 +331,7 @@ export function createDevelopment(
         const p = state.pending.find((x) => x.event.id === eventId);
         if (!p) {
           const prior = state.receipts.find((r) => r.id === eventId);
-          return prior ? { eventId, status: prior.result, revision: prior.revision } : { eventId, status: "not_found" };
+          return prior ? { eventId: prior.duplicateOf ?? eventId, status: prior.result, revision: prior.revision } : { eventId, status: "not_found" };
         }
         const b = byKey(state, p.key);
         if (!p.reasons.length) {
@@ -331,25 +339,21 @@ export function createDevelopment(
             // Re-evaluate on retry. A protected item queued under Easy must
             // not go out silently after the user switches to normal mode.
             const policy = await readMode();
-            if (b.automatic && !policy.easyMode) throw Error("Easy 模式已关闭，自动同步已暂停。");
+            if (policy.hookEnabled === false) throw Error("后台同步已关闭。");
             p.reasons = reviewReasons(p.event, p.review, policy.easyMode);
             if (p.reasons.length) return { eventId, status: "review_required", reasons: p.reasons };
-            const guard = policy.easyMode
-              ? async () => {
-                  await requireEasy(policy.revision);
-                }
-              : undefined;
+            const guard = () => requireMode(policy);
             return await online(b.projectId, b, async (client) => {
               const plan = progressPlan(client.snapshot, b, p.event, false);
               if (plan.reasons.length && !plan.duplicate) {
                 p.reasons = plan.reasons;
                 return { eventId, status: "review_required", reasons: p.reasons };
               }
-              await guard?.();
+              await guard();
               const rev = plan.duplicate
                 ? revisionOf(client.snapshot)
                 : await client.commit(plan.steps, eventId, guard);
-              return receipt(state, p, rev, "saved");
+              return receipt(state, p, rev, "saved", plan.duplicateOf);
             });
           } catch (error) {
             return { eventId, status: "queued", message: error instanceof Error ? error.message : "同步失败。" };
@@ -372,7 +376,7 @@ export function createDevelopment(
       async (state) => {
         const b = choose(state, input.module);
         const policy = await readMode();
-        if (b.automatic && !policy.easyMode) throw Error("Easy 模式已关闭，自动同步已暂停。");
+        if (policy.hookEnabled === false) throw Error("后台同步已关闭。");
         const id =
           "dev_" +
           hash([b.key, b.actor.userId || b.actor.nickname, progress.taskId, milestone || turn || hash(progress)]).slice(
@@ -382,7 +386,7 @@ export function createDevelopment(
         const prior = state.receipts.find((r) => r.id === id);
         if (prior) {
           if (prior.contentHash !== hash(progress)) throw Error("同一阶段已提交其他内容，请明确新阶段或追加更正。");
-          return { id, status: prior.result, revision: prior.revision };
+          return { id: prior.duplicateOf ?? id, status: prior.result, revision: prior.revision };
         }
         const existing = state.pending.find((p) => p.event.id === id);
         if (existing) {
@@ -427,7 +431,7 @@ export function createDevelopment(
         async (state) => {
           const p = state.pending.find((p) => p.event.id === event.id);
           if (!p || hash(p) !== hash(pending)) throw Error("记录已变化。");
-          return receipt(state, p, preview.revision, "saved");
+          return receipt(state, p, preview.revision, "saved", preview.plan.duplicateOf);
         },
         true
       );

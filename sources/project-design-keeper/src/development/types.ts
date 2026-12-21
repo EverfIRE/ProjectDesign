@@ -33,4 +33,4 @@ export type Progress = {
   artifacts: { name: string; version: string; reference: string }[];
   corrects?: string;
 };
-export type Plan = { steps: Step[]; reasons: string[]; duplicate?: boolean };
+export type Plan = { steps: Step[]; reasons: string[]; duplicate?: boolean; duplicateOf?: string };

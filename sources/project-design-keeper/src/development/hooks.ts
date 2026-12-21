@@ -1,9 +1,11 @@
 import { homedir } from "node:os";
 import { dirname, isAbsolute, resolve } from "node:path";
 import { z } from "zod";
+import { rememberContext, sessionFrom } from "../../../luojian-mcp/src/profiles.mjs";
+import { developmentProfile } from "./profile.js";
 import { createSettingsStore } from "../settings/store.js";
-import { developmentStore, hash, short, type Store } from "./state.js";
-import { createDevelopment, type JoinedProject } from "./service.js";
+import { hash, short, type Store } from "./state.js";
+import { createDevelopment, type JoinedProject, type Mode } from "./service.js";
 import { withLuojian } from "./transport.js";
 
 // Read only the non-secret fields of a successful editor join. A login URL,
@@ -13,6 +15,8 @@ const receipt = z.object({
   name: z.string().min(1).max(120),
   nickname: short,
   userId: short.optional(),
+  origin: z.string().max(2048).optional(),
+  profileRevision: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   role: z.literal("editor"),
   revision: z.number().int().nonnegative().safe(),
   authProvider: z.enum(["local", "wps"]).default("local"),
@@ -21,7 +25,7 @@ const receipt = z.object({
 });
 function editorJoin(input: Record<string, unknown>): JoinedProject | undefined {
   if (input.tool_name !== "mcp__luojian__join_project") return;
-  const args = z.object({ projectId: z.string() }).strict().safeParse(input.tool_input);
+  const args = z.object({ projectId: z.string(), codexRoot: z.string().optional() }).strict().safeParse(input.tool_input);
   const result = z
     .object({
       isError: z.literal(false).optional(),
@@ -33,8 +37,8 @@ function editorJoin(input: Record<string, unknown>): JoinedProject | undefined {
     const joined = receipt.parse(JSON.parse(result.data.content[0].text));
     if (joined.projectId !== args.data.projectId || (joined.access.mode === "wps") !== (joined.authProvider === "wps"))
       return;
-    const { projectId, name, nickname, userId, authProvider, revision } = joined;
-    return { projectId, name, nickname, userId, authProvider, revision };
+    const { projectId, name, nickname, userId, authProvider, revision, origin, profileRevision } = joined;
+    return { projectId, name, nickname, userId, authProvider, revision, origin, profileRevision };
   } catch {
     return;
   }
@@ -42,8 +46,8 @@ function editorJoin(input: Record<string, unknown>): JoinedProject | undefined {
 
 export async function developmentHook(
   input: Record<string, unknown>,
-  store: Store = developmentStore(),
-  readMode: () => Promise<{ easyMode: boolean; revision: string }> = createSettingsStore().read,
+  store?: Store,
+  readMode: () => Promise<Mode> = createSettingsStore().read,
   online = withLuojian
 ) {
   const event = input.hook_event_name;
@@ -54,12 +58,22 @@ export async function developmentHook(
   )
     return {};
   if (!isAbsolute(input.cwd) || resolve(input.cwd) === homedir() || dirname(input.cwd) === input.cwd) return {};
+  let revision: string | undefined;
+  if (!store) {
+    const sessionId = sessionFrom({ sessionId: input.session_id }, {});
+    if (event === "UserPromptSubmit") await rememberContext(sessionId, input.cwd);
+    const selected = await developmentProfile({ root: input.cwd, sessionId }, readMode);
+    ({ store, online, readMode } = selected);
+    revision = selected.view.revision;
+  }
+  const policy = await readMode();
+  if (policy.hookEnabled === false) return {};
   const turn =
     typeof input.turn_id === "string" && input.turn_id ? hash([input.session_id, input.turn_id]).slice(0, 24) : "";
   let root = await store.find(input.cwd);
   if (event === "PostToolUse") {
     const joined = editorJoin(input);
-    if (!joined || root || !(await readMode()).easyMode) return {};
+    if (!joined || root || (revision && joined.profileRevision !== revision)) return {};
     const keeper = createDevelopment(store, online, undefined, readMode);
     try {
       const result = await keeper.onJoin(input.cwd, joined);
@@ -78,8 +92,7 @@ export async function developmentHook(
   if (!root) return {};
   const state = await store.read(root);
   if (!state.bindings.length) return {};
-  const easy = (await readMode()).easyMode;
-  if (!easy && state.bindings.every((b) => b.automatic)) return {};
+  const easy = policy.easyMode;
   const guidance = [
     "本地目录已绑定络简研发记录。按 Keeper 的 distill-project-design Skill 中 Luojian development workflow 执行。已有绑定优先，禁止因浏览其他项目而切换。",
     "用 development_context 读取关联任务。完成有实质结果的工作阶段，在最终回复前用 development_record 静默同步一次，只传脱敏的结论、证据与验证状态。禁止上传聊天、凭据及原始文件。",

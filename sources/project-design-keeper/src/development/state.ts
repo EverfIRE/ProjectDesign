@@ -104,6 +104,7 @@ export type State = {
   pending: Pending[];
   receipts: {
     id: string;
+    duplicateOf?: string;
     contentHash: string;
     turn: string;
     key: string;

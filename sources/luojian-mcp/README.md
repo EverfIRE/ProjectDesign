@@ -4,7 +4,7 @@
 
 ## 安装
 
-连接公司内网，用有权限的 GitLab 账号打开桌面端「插件 → 添加 → 添加插件市场」，填写 `https://gitlab-cd.seasungame.com/qiupeng/aitoolset.git`，分支选择 `main`。从 **AiToolSet** 安装 **络简 MCP**。
+连接公司内网，用有权限的 GitLab 账号打开桌面端「插件 → 添加 → 添加插件市场」，填写 `https://gitlab-cd.seasungame.com/qiupeng/aitoolset.git`，分支选择 `main`，然后从 AiToolSet 安装 **络简 MCP**。
 
 也可以使用 CLI。已添加 AiToolSet 市场时，更新一次目录。
 
@@ -24,7 +24,7 @@ codex plugin marketplace add https://gitlab-cd.seasungame.com/qiupeng/aitoolset.
 codex plugin add luojian-mcp@aitoolset
 ```
 
-完成下面的配置后，新建任务并使用 `@luojian-mcp` 或 `$edit-luojian-project`。可先请 AI “列出我有权限的服务器工程首页内容和当前修订，先不修改”。
+安装后可直接新建任务并使用 `@luojian-mcp` 或 `$edit-luojian-project`。可先请 AI “列出我有权限的服务器工程首页内容和当前修订，先不修改”。
 
 其他 MCP 客户端可将仓库安装目录下的入口注册为 stdio 服务。把示例路径换成本机绝对路径。
 
@@ -39,7 +39,26 @@ codex plugin add luojian-mcp@aitoolset
 }
 ```
 
-## 只配置服务器地址
+## 默认连接和后台同步
+
+新安装默认连接 `https://projectdoc.duckdns.org`，无需创建配置文件。该地址是服务器入口。用 `connection` 查看当前地址、工程编号、配置范围和后台同步开关，用 `workspace` 核实目标。没有工程编号时，先确认要加入的工程。不会根据唯一可见工程或同名目录代选。
+
+配合 Project Design Keeper 1.5.0 使用时，后台同步默认开启。首次使用请在 Codex 中检查并信任 Keeper 的三个 [插件 Hook](https://developers.openai.com/plugins/build/plugins)。成功以编辑身份加入工程后，未绑定的开发目录会自动关联研发页和共享跟踪表。已有绑定、明确解绑和只读权限都会受到尊重。普通进展可以静默同步。Easy 模式默认关闭，本地知识包仍需确认，决策、验收和更正也保留复核。
+
+在 Codex 中说“打开 Keeper 设置”，在本机浏览器的「络简连接与后台同步」选择范围。勾选「单独指定络简连接」，填写 HTTPS 根地址和可选工程编号，点击「保存此范围」。也可以只更改后台开关。新配置在下次调用生效。切换后先核对 `connection` 并重新加入工程。
+
+| 想要的效果 | 设置范围 |
+| --- | --- |
+| 给所有项目换一个默认地址 | 本机默认 |
+| 指定当前 Git 工作树或独立开发目录使用的工程 | 当前 Codex 项目 |
+| 在同一项目的另一个会话里使用不同工程或暂停同步 | 仅当前会话 |
+| 取消单独配置 | 选择对应范围，点击「恢复继承」 |
+
+连接和开关分别按会话、项目、本机默认的顺序查找。服务器和工程编号一起切换，留空编号表示手动选择。单独指定的连接会隔离研发绑定、待发队列和回执。暂停后台同步会保留已有记录。恢复继承后可以继续使用原绑定。独立配置保存在用户目录的 `~/.config/luojian-mcp/profiles`，不会写入代码仓库。会话按 Codex 标识匹配，恢复同一会话仍有效。Hook 只缓存本地工作目录和时间，不保存对话内容，超过 90 天未使用的目录映射会清理。
+
+Codex 未运行提示 Hook 时，调用 `open_settings` 或 `get_settings` 可传当前项目的绝对路径 `root`。络简工具也支持在每次调用中传相同的 `codexRoot`。客户端不提供会话标识时，面板会停用会话选项。单独安装 MCP 的用户也可沿用下方配置文件和环境变量。
+
+## 其他服务器的手动配置
 
 使用 Node.js 24 和络简 1.24.4 或更高版本。最小配置只需填写服务器地址，也可直接设置环境变量 `LUOJIAN_URL`。
 
@@ -92,7 +111,7 @@ WPS 项目使用服务器确认的 WPS 账号名。使用现有工程会话时�
 - 将地址、工程编号、署名和凭据换成自己的。使用带密码或会话的配置前，先完成地址配对。旧服务器可用 `caFile` 指定经核实的公开证书，和指纹配对二选一。不要关闭证书验证。
 - `projectId` 从项目链接或工作空间获取。密码和项目会话必须绑定单个工程。已绑定时只能加入该工程，以及本进程自己创建、打开示例或恢复的工程。工作空间列表仍由服务器提供。新建、导入、示例属于工作空间操作。
 - `fileRoot` 可选。先创建一个专用空目录，按需放入待上传文件。仅支持该目录下的普通文件名，禁止子目录、链接、覆盖写入。未设置时仍能编辑内容和下载文件。
-- 默认连接 `https://localhost:3210`。可用 `LUOJIAN_CONFIG` 指定独立配置文件。也可完全通过环境变量配置，须同时设置 `LUOJIAN_URL`，字段按大写下划线映射，如 `LUOJIAN_PROJECT_ID`、`LUOJIAN_SESSION_TOKEN`、`LUOJIAN_FILE_ROOT`。优先级依次为指定文件、环境变量、默认文件。不同来源不会合并。
+- 未在设置页指定连接时沿用已有本机配置。可用 `LUOJIAN_CONFIG` 指定独立配置文件。也可完全通过环境变量配置，须同时设置 `LUOJIAN_URL`，字段按大写下划线映射，如 `LUOJIAN_PROJECT_ID`、`LUOJIAN_SESSION_TOKEN`、`LUOJIAN_FILE_ROOT`。优先级依次为指定文件、环境变量、默认文件。不同来源不会合并。旧配置如果保存了凭据或文件目录但未写地址，保留原有本机地址，避免把这些信息发往公共服务。更换服务器或工程时不会复制旧密码、票据或文件交换目录。
 
 | 访问方式 | 本机配置 |
 | --- | --- |
@@ -111,19 +130,31 @@ MCP 使用普通项目会话，可执行该会话获准的敏感修改。仅将�
 1. 调用 `connection` 确认目标服务和配置方式，`workspace` 查看工作空间。`join_project` 提交 `{"projectId":"P0123456789AB"}`，记录当前角色和 revision。新建、恢复、改权限后直接使用返回的会话。
 2. 用 `read_project` 查看 overview、layout、search、page、resource 或 document。页面的共享内容按 resourceId 读取。大响应按 `nextOffset` 续读，使用原 `revision` 作为 `atRevision`。`pointer` 可以只取某个字段，例如 `/resource/board/elements/0`。
 3. `catalog` 列出服务端当前支持的命令、操作和限制。`{"name":"page.create"}` 查询一项参数。大字段按 `expandWithPointer` 展开，在 `section: "schema"` 下按名称解析定义。`section: "openapi"` 查看具体接口。
-4. 用 `preview_changes` 试运行下面的示例，替换工程编号和修订号。检查结果后给 `apply_changes` 发送同一份输入。再次读取页面，核对返回的修订和内容。
+4. 用 `plan_page` 定位要维护的页面。将结果中的 `projectId`、`expectedRevision`、`action`、`args` 和本次编辑的 `requestId` 交给 `preview_changes`。检查预演后给 `apply_changes` 发送同一份输入。再次读取页面，核对修订和内容。
+
+### 按项目规则组织页面
+
+例如，用下面的参数调用只读工具 `plan_page`。第一次会生成创建计划，以后沿用页面和正文块的 ID。返回 `outcome: unchanged` 时跳过提交。
 
 ```json
 {
   "projectId": "P0123456789AB",
-  "expectedRevision": 12,
-  "requestId": "reference-page-001",
-  "action": "page.create",
-  "args": { "id": "reference_page", "title": "设计参考", "summary": "整理镜头和素材" }
+  "title": "设计参考",
+  "summary": "整理镜头和素材",
+  "blockId": "camera",
+  "markdown": "镜头采用固定视角。"
 }
 ```
 
+项目的 `AI_RULES.json` 优先。工具从当前修订读取允许的顶层、目录、前缀、层级和摘要要求。按真实父子关系复用目录，只补齐目标路径缺少的层级。项目指定多条可选路径时，可用 `parentId` 指定已有上级，或用 `directory: ["设计", "方案"]` 选择路径。规则中的说明仅供参考，不会执行脚本或扩大权限。
+
+无对应规则时，新正文页默认归入「项目文档」，智能表格和电子表格页归入「表格」，白板页归入「白板」。传 `parentId: null` 可明确选择顶层。已有页面保留原位置、手写区及未指定的摘要。优先传已有 `pageId`，省略时按标题和指定范围查找。专用页按 `resourceId` 或唯一同名且同类型的资料复用原件。多个候选、已归档或规则冲突时先核对原件。
+
 批量编辑可用 `project.batch` 和 `args.steps`，或用 `ops` 提交原子操作。也可将 `{"action":"…","args":{}}` 或 `{"ops":[…]}` 存为交换目录内 JSON，用工具参数 `file` 代替内联内容，工程编号、修订和请求 ID 仍由调用方传入。预演可指定 `inspect`，例如 `/project/pages/0/title`。
+
+直接提交底层操作会保留调用方指定的结构。工具在提交前检查整批结果中的同级重名页、同名资料和图表，以及常见备份和版本后缀。遇到 `EXISTING_TARGET` 请按返回的候选 ID 更新。导入预演带有 `blocked` 时只能核对内容，不能提交重复导入。确实需要保留独立副本时，使用项目允许的复制操作并指定新 ID。工具不会自动清理历史文件。
+
+上传同名附件时，工具核对长度和 SHA-256，相同则返回已有附件。内容不同或无法核实会返回 `EXISTING_ASSET`。核对共享引用和修订后，用 `replace_asset` 替换原件。
 
 每次新编辑生成唯一 requestId。同一会话发生传输异常时先查实际状态，仅对完全相同的内容复用原 ID。遇到 409 要重读并合并差异，遇到 401 或 403 要检查会话和成员权限。工具不会自动提高修订、重发修改或切换身份。
 

@@ -18,6 +18,7 @@ export function apply(snapshot: Snapshot, plan: Plan) {
       case "smartTable.create":
         resources.push({
           id: args.id,
+          name: args.name,
           type: "smartTable",
           smartTable: {
             activeTableId: args.tableId,

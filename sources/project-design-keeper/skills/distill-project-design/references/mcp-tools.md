@@ -13,7 +13,7 @@ Use these tools. Pass a repository root/path and repository-relative evidence pa
 | `preview_update` | Validate and stage proposed managed changes in Keeper cache | Diff, conflicts, `changesetId`, creation/expiry time; no project write |
 | `apply_update` | Commit one confirmed changeset | Applied paths and recovery snapshot metadata, or a stale/conflict error |
 | `validate_pack` | Check schema and repository-backed integrity | Valid flag, errors, and warnings for links, IDs, records, evidence, ownership |
-| `get_settings` | Read saved policy | Easy mode, aggregate limit in MiB, settings revision |
+| `get_settings` | Read saved policy | Easy mode, aggregate limit in MiB, settings revision and effective Luojian profile for the optional project root |
 | `open_settings` | Open clickable settings when requested | Local browser panel; save credentials are not returned to the model |
 | `read_preview` | Page an authenticated full diff | Diff text, digest, `nextCursor`, `complete`, total bytes |
 

@@ -1,3 +1,5 @@
+import { resolveProfile, saveProfile } from "../../luojian-mcp/src/profiles.mjs";
+import { developmentProfile } from "../src/development/profile.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { once } from "node:events";
@@ -68,7 +70,7 @@ async function fixture(failure = "") {
     }
     if (path === "/api/v1/catalog")
       return send({
-        actions: ["project.batch", "page.create", "page.remove"].map((name) => ({ name })),
+        actions: ["project.batch", "page.create", "page.remove", "smartTable.create", "block.add", "block.update", "smartTable.edit"].map((name) => ({ name })),
         operations: []
       });
     if (path === "/api/v1/projects/" + projectId) {
@@ -87,6 +89,7 @@ async function fixture(failure = "") {
       return send({
         projectId,
         requestId: parsed.requestId,
+        project,
         dryRun: parsed.dryRun,
         revision: parsed.dryRun ? 7 : failure === "receipt" ? 10 : 8,
         applied: !parsed.dryRun
@@ -194,8 +197,8 @@ mcpTest.each([
 it("finds the pinned AiToolSet sibling in a relocated versioned cache and rejects changed bytes", async () => {
   vi.stubEnv("KEEPER_LUOJIAN_MCP", undefined);
   const market = join(home, "custom cache", "aitoolset");
-  const here = join(market, "project-design-keeper", "1.3.0", "dist");
-  const root = join(market, "luojian-mcp", "1.0.4");
+  const here = join(market, "project-design-keeper", "1.5.0", "dist");
+  const root = join(market, "luojian-mcp", "1.2.0");
   const server = join(root, "dist", "server.cjs");
   await mkdir(here, { recursive: true });
   await mkdir(join(root, "dist"), { recursive: true });
@@ -480,3 +483,106 @@ it.skipIf(!tools || major < 24)(
   },
   30000
 );
+
+it.skipIf(!tools || major < 24)(
+  "organizes Keeper pages and shared resource under real project policy without cloning across checkouts",
+  async () => {
+    const entry = (file: string) => pathToFileURL(join(tools!, file)).href;
+    const { createApp } = await import(/* @vite-ignore */ entry("server/app.js"));
+    const { saveRulesFromWorkspace, projectRules } = await import(/* @vite-ignore */ entry("tests/helpers/ai-rules-fixture.js"));
+    const app = await createApp({ dataDir: join(home, "rules"), host: "127.0.0.1", port: 0, tls: {}, automationTickMs: 0 });
+    const store = developmentStore(join(home, "bindings"));
+    const keeper = createDevelopment(store, withLuojian, undefined, async () => ({ easyMode: true, revision: "test" }));
+    try {
+      const url = "https://127.0.0.1:" + app.port;
+      const ca = await readFile(app.caPath);
+      const password = "fixture-only-password";
+      const owner = await new Promise<any>((resolve, reject) => {
+        const req = request(url + "/api/projects", { method: "POST", ca, headers: { "content-type": "application/json" } }, res => {
+          let result = "";
+          res.on("data", chunk => result += chunk).on("end", () => resolve(JSON.parse(result)));
+        });
+        req.on("error", reject).end(JSON.stringify({ name: "测试组织", nickname: actor.nickname, password, pages: [] }));
+      });
+      const projectId = owner.project.id;
+      await saveRulesFromWorkspace(app, owner, {
+        ...projectRules, requireSummary: true, uniqueTitles: true, maxDepth: 3,
+        placements: [{ kind: "document", path: "设计/迭代", prefix: "文档-" },
+          { kind: "resource", path: "设计/迭代", prefix: "资料-" }]
+      });
+      await writeFile(join(home, "config.json"), JSON.stringify({ url, caFile: app.caPath, projectId, password, nickname: actor.nickname }));
+      for (const checkout of ["first", "second"]) {
+        const root = join(home, checkout);
+        await mkdir(root);
+        await expect(keeper.development_bind({ root, module: "评审", projectId })).resolves.toMatchObject({
+          status: "bound", revision: 2
+        });
+      }
+      const snapshot = await withLuojian(projectId, undefined, async client => client.snapshot);
+      expect(snapshot.project.pages.map(p => p.title)).toEqual(["设计", "迭代", "文档-评审"]);
+      expect(snapshot.project.pages[2].parentId).toBe(snapshot.project.pages[1].id);
+      expect(snapshot.project.resources.map(r => r.name)).toEqual(["资料-开发跟踪"]);
+      expect(snapshot.project.pages[2].summary).toContain("评审");
+    } finally {
+      keeper.close();
+      await app.close();
+    }
+  },
+  30000
+);
+
+mcpTest("shared MCP sessions use the hook's project and isolate a second server, join and queue", async context => {
+  const first = await fixture();
+  const second = await fixture();
+  context.onTestFinished(first.close);
+  context.onTestFinished(second.close);
+  const root = join(home, "work");
+  await mkdir(root);
+  const settings = async () => ({ easyMode: false, revision: "normal" });
+  const one = { root, sessionId: "one" }, two = { root, sessionId: "two" };
+  const prompt = (session_id: string) => developmentHook({ hook_event_name: "UserPromptSubmit", cwd: root, session_id });
+  await Promise.all([prompt("one"), prompt("two")]);
+  const firstProfile = { target: { url: first.expected.origin, projectId } };
+  const secondProfile = { target: { url: second.expected.origin, projectId } };
+  const beforeRename = async () => {};
+  await saveProfile(one, "project", firstProfile, (await resolveProfile(one)).view.revision, beforeRename);
+  await saveProfile(two, "session", secondProfile, (await resolveProfile(two)).view.revision, beforeRename);
+  const client = new Client({ name: "scoped-fixture", version: "1" });
+  context.onTestFinished(() => client.close());
+  await client.connect(new StdioClientTransport({
+    command: process.execPath, args: [plugin], cwd: home,
+    env: { LUOJIAN_CONFIG: join(home, "config.json"), LUOJIAN_MCP_BROWSER: "manual" }
+  }));
+  const tool = (sessionId: string, name = "connection") =>
+    client.callTool({ name, arguments: name === "connection" ? {} : { projectId }, _meta: { sessionId } });
+  const status = async (id: string) => {
+    const response = await tool(id);
+    expect(response.isError).toBeFalsy();
+    return JSON.parse((response.content as { text: string }[])[0].text);
+  };
+  const [a, b] = await Promise.all([status("one"), status("two")]);
+  expect(a).toMatchObject({ url: first.expected.origin, scope: "project", hookEnabled: true });
+  expect(b).toMatchObject({ url: second.expected.origin, scope: "session", hookEnabled: true });
+  const joined = await tool("one", "join_project");
+  expect(joined.isError).toBeFalsy();
+  expect((await status("two")).joined).toEqual([]);
+  expect((await status("one")).joined).toEqual([projectId]);
+  const post = { hook_event_name: "PostToolUse", tool_name: "mcp__luojian__join_project",
+    tool_input: { projectId }, tool_response: joined, cwd: root, session_id: "one" };
+  expect(await developmentHook({ ...post, session_id: "two" })).toEqual({});
+  expect(second.requests).toEqual([]);
+  expect(await developmentHook(post)).toMatchObject({ hookSpecificOutput: { hookEventName: "PostToolUse" } });
+  expect(first.edits).toHaveLength(2);
+  expect(second.edits).toHaveLength(0);
+  const selected = await developmentProfile(one, settings);
+  expect(await selected.store.find(root)).toBe(root);
+  expect(await (await developmentProfile(two, settings)).store.find(root)).toBeUndefined();
+  const current = (await resolveProfile(one)).view;
+  await saveProfile(one, "session", { hookEnabled: false }, current.revision, beforeRename);
+  expect(await prompt("one")).toEqual({});
+  await expect(selected.readMode()).rejects.toThrow("配置已变化");
+  expect((await status("one")).hookEnabled).toBe(false);
+  expect((await status("two")).hookEnabled).toBe(true);
+  await saveProfile(two, "session", null, (await resolveProfile(two)).view.revision, beforeRename);
+  expect(await status("two")).toMatchObject({ scope: "project", url: first.expected.origin, joined: [] });
+});

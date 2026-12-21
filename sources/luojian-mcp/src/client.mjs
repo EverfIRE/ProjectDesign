@@ -47,7 +47,7 @@ export class Luojian {
     const timeout = AbortSignal.timeout(binary || raw ? 600_000 : 120_000);
     try {
       const response = await fetch(url, {
-        method, headers: h, redirect: "error", cache: "no-store",
+        method, headers: h, dispatcher: this.config.dispatcher, redirect: "error", cache: "no-store",
         signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
         body: binary ?? JSON.stringify(body), ...(binary && { duplex: "half" })
       });

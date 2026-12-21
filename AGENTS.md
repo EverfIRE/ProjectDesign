@@ -21,6 +21,7 @@
 - 新插件不得在仓库根目录另建 `<id>-plugin/`、独立市场或嵌套一套仓库目录。其他宿主的适配器和打包脚本放入对应的 `sources/<id>/`。
 - 发布目录必须能独立运行。插件清单引用的本地资源和 MCP 启动文件必须随包提供，不得依赖仓库内的 `sources/` 或开发机路径。禁止提交个人配置、凭据、缓存、`node_modules/` 和个人安装包。
 - NextGame 材质助手已迁入根市场。维护 `sources/nextgame-materials/` 和 `plugins/nextgame-materials/` 时，保留 GameBuddy、Codex 和 stdio 入口的兼容性。同步 GitHub 插件时必须保留 GitLab 独立开发的插件及其市场条目。
+- Keeper 与络简 MCP 的研发记录联动依赖两者的兼容版本。升级其中一个时必须一起同步、构建和验证另一个，不能只更新单个发布目录。
 
 ## 变更与发布验收
 

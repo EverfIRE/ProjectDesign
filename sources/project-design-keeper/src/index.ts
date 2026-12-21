@@ -19,6 +19,7 @@ import { queryHistory } from "./knowledge/history.js";
 import { analyzeRedundancy } from "./knowledge/redundancy.js";
 import { createApplyApprovalAuthority } from "./security/approval.js";
 import { createSettingsStore } from "./settings/store.js";
+import type { ProfileContext, ProfileScope } from "../../luojian-mcp/src/profiles.mjs";
 import { openSettingsPanel, type SettingsPanel } from "./settings/panel.js";
 import { freezeRuntimePolicy } from "./settings/policy.js";
 
@@ -39,7 +40,7 @@ export function createProjectDesignKeeper(options: ServiceOptions = {}) {
   const panels = new Set<SettingsPanel>();
   let openingPanels = 0;
   let settingsGeneration = 0;
-  const openSettings = async () => {
+  const openSettings = async (context: ProfileContext = {}, scope?: ProfileScope) => {
     const generation = settingsGeneration;
     for (const panel of panels) {
       if (Date.parse(panel.expiresAt) <= Date.now()) { await panel.close(); panels.delete(panel); }
@@ -47,14 +48,14 @@ export function createProjectDesignKeeper(options: ServiceOptions = {}) {
     if (panels.size + openingPanels >= 4) throw new Error("最多同时打开四个设置面板；请等待已有会话过期后重试。");
     openingPanels += 1;
     try {
-      const panel = await openSettingsPanel(settings);
+      const panel = await openSettingsPanel(settings, { context, scope });
       if (generation !== settingsGeneration) {
         await panel.close();
         throw new Error("设置会话已关闭，请重新打开。");
       }
       panels.add(panel);
       return { url: panel.url, expiresAt: panel.expiresAt, opened: true,
-        message: "Keeper 设置已在本地浏览器打开。保存后下一次操作生效。设置作用于本机当前用户的 Keeper 安装。" };
+        message: "Keeper 设置已在本地浏览器打开。保存后下一次操作生效。可为本机、当前项目或当前会话设置络简连接和后台同步。" };
     } finally { openingPanels -= 1; }
   };
   const closeSettings = async () => {

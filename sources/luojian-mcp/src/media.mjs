@@ -2,6 +2,7 @@ import { z } from "zod";
 import { key, Problem } from "./config.mjs";
 import { markdownMetadata, markdownPath, markdownTarget, object, project, revision, part, slice } from "./content.mjs";
 import { saveFile, withInput } from "./files.mjs";
+import { normalized } from "./organization.mjs";
 
 const assetId = z.string().regex(/^a_[a-f0-9]{32}$/);
 const file = z.string().min(1).describe("Plain filename in the configured fileRoot");
@@ -12,10 +13,29 @@ export function registerMedia(tool, client) {
     ...upload, name: z.string().optional(), mime: z.string().optional()
   }, async ({ projectId, file, requestId, name, mime }, signal) => {
     client.session(projectId, true);
-    return withInput(client.config, file, f => client.project(projectId, "/assets", {
-      write: true, method: "POST", binary: f.stream(), query: { name: name ?? file }, signal,
-      headers: { "content-type": mime ?? "application/octet-stream", "content-length": String(f.size), "idempotency-key": requestId }
-    }));
+    return withInput(client.config, file, async f => {
+      const filename = name ?? file;
+      const { assets } = await client.project(projectId, "/assets", { signal });
+      const matches = assets.filter(item => normalized(item.name) === normalized(filename));
+      if (matches.length) {
+        const [asset] = matches;
+        if (matches.length === 1 && asset.name === filename && asset.size === f.size &&
+            (!mime || mime === asset.mime) && assetId.safeParse(asset.id).success) {
+          // Older uploads expose the digest only as a strong ETag.
+          const digest = await f.digest();
+          const etag = asset.sha256 ? '"' + asset.sha256 + '"' :
+            (await client.project(projectId, "/assets/" + asset.id, { method: "HEAD", raw: true, signal })).headers.get("etag");
+          if (etag === '"' + digest + '"') return { asset, deduplicated: true };
+        }
+        throw new Problem("EXISTING_ASSET", "已有同名附件，请核对引用后用 replace_asset 原位更新。", {
+          assetIds: matches.slice(0, 8).map(item => item.id)
+        });
+      }
+      return client.project(projectId, "/assets", {
+        write: true, method: "POST", binary: f.stream(), query: { name: filename }, signal,
+        headers: { "content-type": mime ?? "application/octet-stream", "content-length": String(f.size), "idempotency-key": requestId }
+      });
+    });
   }, "write");
   tool("replace_asset", "Replace an existing asset in place. Sends the expected project revision and SHA-256 of the new bytes.", {
     ...upload, assetId, expectedRevision: revision, mime: z.string().optional()
