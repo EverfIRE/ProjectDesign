@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { normalized, placement, stem, titleVariants } from "../../../luojian-mcp/src/organization.mjs";
 import type { Actor, Plan, Progress, Snapshot, Step, Target } from "./types.js";
 
 export type Row = { id: string; values: Record<string, any> };
@@ -127,7 +128,7 @@ function locate(snapshot: Snapshot, target: Target) {
     throw new Error("功能页已归档或不是普通文档，无法写入。");
   }
   const resource = project.resources.find((item) => item.id === target.resourceId);
-  if (resource && (resource.type !== "smartTable" || !Array.isArray(resource.smartTable?.tables))) {
+  if (resource && (resource.archived || resource.type !== "smartTable" || !Array.isArray(resource.smartTable?.tables))) {
     throw new Error("绑定的资料不是智能表格。");
   }
   const tables: Table[] = resource?.smartTable.tables ?? [];
@@ -165,20 +166,96 @@ function template(target: Target): Block[] {
 
 const trackingName = "开发跟踪";
 
+function routeFor(snapshot: Snapshot, target: Target) {
+  const { page, resource, blocks } = locate(snapshot, target);
+  const route = placement(snapshot.project, {
+    title: target.module,
+    kinds: blocks.some(b => b.type === "diagram") ? ["document", "graph"] : ["document"],
+    page, parentId: target.parentPageId, tracker: trackingName, resource, development: true,
+    defaultDirectory: target.pageId.startsWith("pdk_feature_") ? "研发记录" : undefined
+  });
+  if (route.summaryRequired && page && !page.summary?.trim())
+    throw Error("项目 AI 写入规则要求摘要，请先为已有功能页补充摘要。");
+  return route;
+}
+
+// Resolve identities before planning. Reuse by name is limited to Keeper
+// templates. An interactive, explicit ID is required for other documents.
+export function resolveTarget(
+  snapshot: Snapshot, requested: Target,
+  options: { pageId?: string; resourceId?: string; bound: boolean; joined: boolean }
+): Target {
+  const { project } = snapshot;
+  const target = { ...requested };
+  const pageNames = titleVariants(project, target.module, ["page", "document"]);
+  const matches = project.pages.filter(p => p.id === target.pageId || pageNames.has(normalized(p.title)));
+  if (!matches.length && options.joined) {
+    // Project renames must not leave a new default feature per project name.
+    for (const p of project.pages) {
+      if (!p.blocks?.some((b: Block) => b.id === "pdk_tracking")) continue;
+      const prefixes = (project.aiRules?.placements ?? []).map((r: any) => r.prefix).filter(Boolean);
+      for (const prefix of ["", ...prefixes]) {
+        if (!p.title.startsWith(prefix)) continue;
+        const module = p.title.slice(prefix.length);
+        if (module.endsWith(" 研发记录") && p.id === "pdk_feature_" + hash(project.id, module).slice(0, 20)) {
+          matches.push(p);
+          target.module = module;
+          break;
+        }
+      }
+    }
+  }
+  if (matches.length > 1) throw Error("已有同名或多个候选功能页，请先核对原页面。");
+  const [page] = matches;
+  if (!page && project.pages.some(p => [...pageNames].some(title => stem(title) === stem(p.title))))
+    throw Error("已有疑似同一模块的功能页，请核对原件，避免另建版本或备份页。");
+  if (options.bound && (!page || page.id !== target.pageId)) throw Error("已绑定的功能页不存在，请核对原件。");
+  const tracking = page?.blocks?.find((b: Block) => b.id === "pdk_tracking");
+  if (page && page.id !== target.pageId) {
+    if (options.pageId || !tracking?.resourceId)
+      throw Error("已有同名页面，请使用原页面 ID 核对绑定，不能另建副本。");
+    target.pageId = page.id;
+  }
+  const trackerNames = titleVariants(project, trackingName, ["resource"]);
+  const embedded = new Set(project.pages.flatMap(p => (p.blocks ?? [])
+    .filter((b: Block) => b.id === "pdk_tracking" && b.type === "smartTable" && b.resourceId)
+    .map((b: Block) => b.resourceId)));
+  const wanted = options.resourceId ?? (options.bound ? target.resourceId : tracking?.resourceId);
+  const resources = project.resources.filter(r => r.id === (wanted ?? target.resourceId) ||
+    trackerNames.has(normalized(r.name)) || (!wanted && embedded.has(r.id)));
+  if (resources.length > 1 || (wanted && resources.length && resources[0].id !== wanted))
+    throw Error("已有同名或多个候选开发跟踪表，请核对原资料 ID。");
+  const [resource] = resources;
+  if (!resource && (options.bound || tracking || (!wanted && embedded.size)))
+    throw Error("原开发跟踪表不存在，请检查已有引用。");
+  if (resource) {
+    if (!options.resourceId && !options.bound && !embedded.has(resource.id))
+      throw Error("已有同名资料，无法确认属于 Keeper，请核对原资料 ID。");
+    target.resourceId = resource.id;
+  }
+  // A discovered target must pass exactly the same ownership checks as
+  // unattended setup, even if the caller is using interactive mode.
+  if (target.pageId !== requested.pageId || (!options.resourceId && resource && !options.bound && !options.pageId))
+    assertAutomaticTarget(snapshot, target);
+  return target;
+}
+
 // Unlike interactive setup, unattended setup must never repair an existing
 // document or attach a tracker to a page with an ambiguous owner.
 export function assertAutomaticTarget(snapshot: Snapshot, target: Target): void {
   const { page, resource, tables } = locate(snapshot, target);
   const { pages, resources } = snapshot.project;
-  const name = (text: unknown) => String(text ?? "").normalize("NFKC").trim().replace(/\s+/gu, " ").toLowerCase();
-  const names = new Set([name(trackingName), name(resource?.name)].filter(Boolean));
+  const name = normalized;
+  const pageNames = titleVariants(snapshot.project, target.module, ["page", "document"]);
+  const names = titleVariants(snapshot.project, trackingName, ["resource"]);
+  if (resource?.name) names.add(name(resource.name));
   if (
-    pages.some((p) => p !== page && (p.id === target.pageId || name(p.title) === name(target.module))) ||
+    pages.some((p) => p !== page && (p.id === target.pageId || pageNames.has(name(p.title)))) ||
     resources.some((r) => r !== resource && (r.id === target.resourceId || names.has(name(r.name))))
   ) {
     throw Error("已有同名或重复编号的页面或资料，无法自动绑定。");
   }
-  if (page && (page.title !== target.module || (target.parentPageId && page.parentId !== target.parentPageId))) {
+  if (page && (!pageNames.has(name(page.title)) || (target.parentPageId && page.parentId !== target.parentPageId))) {
     throw Error("已有功能页名称或上级页面不符，无法自动绑定。");
   }
   const ancestors = new Set([target.pageId]);
@@ -250,7 +327,8 @@ export function assertAutomaticTarget(snapshot: Snapshot, target: Target): void 
 
 export function setupPlan(snapshot: Snapshot, target: Target): Plan {
   const { page, blocks, resource, tables } = locate(snapshot, target);
-  const steps: Step[] = [];
+  const route = routeFor(snapshot, target);
+  const steps: Step[] = [...route.steps];
   const missing = structuredClone(definitions.filter((spec) => !tables.some((item) => item.id === spec.id)));
   if (!resource) {
     const first = missing.shift()!;
@@ -258,7 +336,7 @@ export function setupPlan(snapshot: Snapshot, target: Target): Plan {
       action: "smartTable.create",
       args: {
         id: target.resourceId,
-        name: trackingName,
+        name: route.name,
         tableId: first.id,
         tableTitle: first.title,
         fields: first.fields,
@@ -282,8 +360,9 @@ export function setupPlan(snapshot: Snapshot, target: Target): Plan {
       action: "page.create",
       args: {
         id: target.pageId,
-        title: target.module,
-        parentId: target.parentPageId ?? null,
+        title: route.title,
+        parentId: route.parentId,
+        ...(route.summaryRequired && { summary: target.module + "的当前实现、任务和开发历程。" }),
         blocks: template(target)
       }
     });
@@ -407,6 +486,7 @@ function taskStatus(event: Progress, prior?: string): string {
 }
 
 export function progressPlan(snapshot: Snapshot, target: Target, event: Progress, confirmed: boolean): Plan {
+  routeFor(snapshot, target);
   const { page, blocks, current, tasks, events, artifacts } = trackingData(snapshot, target);
   const { actor } = snapshot;
   const { module, pageId, resourceId } = target;
@@ -415,11 +495,11 @@ export function progressPlan(snapshot: Snapshot, target: Target, event: Progress
   const { id, at, kind, task, taskId, summary, details, verification, evidence, next, blocker, corrects } = event;
   const eventRowId = stable("event", id);
   // The same milestone may be retried on another machine with a fresh local timestamp.
-  const digest = hash(
+  const fingerprint = (eventId: string) => hash(
     pageId,
     actor.authProvider,
     actor.userId || actor.nickname,
-    id,
+    eventId,
     kind,
     task,
     taskId,
@@ -433,6 +513,7 @@ export function progressPlan(snapshot: Snapshot, target: Target, event: Progress
     corrects ?? "",
     event.artifacts.map((item) => [item.name, item.version, item.reference])
   );
+  const digest = fingerprint(id);
   const existing = events.filter((row) => row.id === eventRowId || row.values.eventId === id);
   if (existing.length) {
     if (existing.length !== 1 || existing[0].id !== eventRowId || existing[0].values.digest !== digest) {
@@ -454,6 +535,17 @@ export function progressPlan(snapshot: Snapshot, target: Target, event: Progress
   );
   if (matches.length > 1) throw new Error("功能模块内存在重复任务号，请先核对任务。");
   const prior = matches[0];
+  // Do not grow the ledger, history blocks and artifact table just because
+  // an agent reported the exact latest task state again in another turn.
+  const last = local.find(row => row.values.taskId === taskId);
+  const previous = last?.values;
+  if (prior && last && previous && !corrects && !["decision", "acceptance"].includes(kind) &&
+      typeof previous.eventId === "string" && last.id === stable("event", previous.eventId) &&
+      previous.taskLink?.length === 1 && previous.taskLink[0] === prior.id &&
+      sameActor(actor, previous.actor, previous.actorId) && previous.provider === actor.authProvider &&
+      (!event.current || current === event.current) && previous.digest === fingerprint(previous.eventId)) {
+    return { steps, reasons, duplicate: true, duplicateOf: previous.eventId };
+  }
   const taskRowId = prior?.id ?? stable("task", pageId, taskId);
   if (!prior && tasks.some((row) => row.id === taskRowId)) throw new Error("任务号已被手动修改，请核对现有任务。");
   if (corrects) {

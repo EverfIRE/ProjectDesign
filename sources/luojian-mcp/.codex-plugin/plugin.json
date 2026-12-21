@@ -1,6 +1,6 @@
 {
   "name": "luojian-mcp",
-  "version": "1.0.4",
+  "version": "1.1.0",
   "description": "Connect a local AI client to Luojian (络简) server projects with the user's project permissions.",
   "author": { "name": "EverfIRE", "url": "https://github.com/EverfIRE" },
   "license": "UNLICENSED",
@@ -11,7 +11,7 @@
   "interface": {
     "displayName": "络简 MCP",
     "shortDescription": "在本地通过 AI 读取和编辑有权限的络简服务器工程。",
-    "longDescription": "连接指定服务器，按当前身份操作项目首页、页面、白板、图表、表格和附件。支持 Markdown 读取与下载、预演、版本冲突检测、备份与权限管理。",
+    "longDescription": "连接指定服务器，按当前身份操作项目首页、页面、白板、图表、表格和附件。按项目规则组织目录，复用已有页面和资料，检查重复写入。支持 Markdown 读取与下载、预演、版本冲突检测、备份与权限管理。",
     "developerName": "EverfIRE",
     "category": "Developer Tools",
     "capabilities": ["Read", "Write"],

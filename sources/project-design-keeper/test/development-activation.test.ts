@@ -77,7 +77,8 @@ test.each([true, false])("an editor join activates once and returns only guidanc
   expect((await store.read(root)).bindings).toMatchObject([
     { projectId: "demo", automatic: true, actor: snap.actor }
   ]);
-  expect(snap.project.pages).toHaveLength(1);
+  expect(snap.project.pages).toHaveLength(2);
+  expect(snap.project.pages[1].parentId).toBe(snap.project.pages[0].id);
   expect(snap.project.resources).toHaveLength(1);
   attempts.length = 0;
   expect(await run()).toEqual({});

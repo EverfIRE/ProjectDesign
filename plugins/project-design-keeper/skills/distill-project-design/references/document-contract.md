@@ -23,6 +23,10 @@
 
 Use one stable document ID per mapped file. Add one `modules/<slug>.md` per material module; derive a lowercase, filesystem-safe slug and preserve it across refreshes.
 
+For existing records, keep the current manifest's `ownerDocument` and stable document path. If an update names an undeclared Markdown file but both manifests agree on the record's owner, the preview routes the managed block to that owner. Review the actual destination in the diff. Deletions and schema migrations keep their explicit paths.
+
+The project may define `writePolicy.modulePaths` in `docs/project-design/manifest.json` as a list of permitted new module paths, for example `["docs/project-design/modules/rendering.md"]`. Preserve that list during refreshes. An empty list prevents creating new modules. Explicit paths take precedence over the default check for backup, date and version suffixes. Existing documents remain editable. Ownership, evidence, archive and write-scope checks still apply.
+
 ## Common Markdown shape
 
 Render canonical sections inside stable managed record blocks. Every record declares one compatible `ownerDocument`. Schema 3.0 documents carry a derived header; index, evidence-map, and archive index contain derived navigation/provenance only. New files must be fully Keeper-owned. After initialization, preserve human spans outside managed blocks.

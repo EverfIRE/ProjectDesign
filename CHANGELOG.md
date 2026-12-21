@@ -1,5 +1,15 @@
 # Changelog
 
+## luojian-mcp 1.1.0
+
+- 新增只读工具 `plan_page`，根据项目的目录、前缀、层级和摘要要求生成写入计划，复用原页面、正文块与共享资料。
+- 预演和提交时检查同级重名、常见副本及重复导入。同名同内容的附件可以直接复用。详见[版本说明](docs/releases/luojian-mcp-1.1.0.md)。
+
+## project-design-keeper 1.4.0
+
+- 按络简项目规则组织研发页和共享跟踪表，在不同工作目录中复用已有模板，避免重复提交相同的日常进展。
+- 本地受管记录按清单中的归属更新，支持用 `writePolicy.modulePaths` 限定新模块路径。详见[版本说明](docs/releases/project-design-keeper-1.4.0.md)。
+
 ## project-design-keeper 1.3.0
 
 - Easy 模式下，以编辑身份加入络简工程后自动绑定当前未绑定目录。已有绑定优先，解绑后不会自动重绑。

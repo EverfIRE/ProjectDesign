@@ -3492,49 +3492,49 @@ var require_schemes = __commonJS({
       wsComponent.fragment = void 0;
       return wsComponent;
     }
-    function urnParse(urnComponent, options) {
+    function urnParse(urnComponent, options2) {
       if (!urnComponent.path) {
         urnComponent.error = "URN can not be parsed";
         return urnComponent;
       }
       const matches = urnComponent.path.match(URN_REG);
       if (matches) {
-        const scheme = options.scheme || urnComponent.scheme || "urn";
+        const scheme = options2.scheme || urnComponent.scheme || "urn";
         urnComponent.nid = matches[1].toLowerCase();
         urnComponent.nss = matches[2];
-        const urnScheme = `${scheme}:${options.nid || urnComponent.nid}`;
+        const urnScheme = `${scheme}:${options2.nid || urnComponent.nid}`;
         const schemeHandler = getSchemeHandler(urnScheme);
         urnComponent.path = void 0;
         if (schemeHandler) {
-          urnComponent = schemeHandler.parse(urnComponent, options);
+          urnComponent = schemeHandler.parse(urnComponent, options2);
         }
       } else {
         urnComponent.error = urnComponent.error || "URN can not be parsed.";
       }
       return urnComponent;
     }
-    function urnSerialize(urnComponent, options) {
+    function urnSerialize(urnComponent, options2) {
       if (urnComponent.nid === void 0) {
         throw new Error("URN without nid cannot be serialized");
       }
-      const scheme = options.scheme || urnComponent.scheme || "urn";
+      const scheme = options2.scheme || urnComponent.scheme || "urn";
       const nid = urnComponent.nid.toLowerCase();
-      const urnScheme = `${scheme}:${options.nid || nid}`;
+      const urnScheme = `${scheme}:${options2.nid || nid}`;
       const schemeHandler = getSchemeHandler(urnScheme);
       if (schemeHandler) {
-        urnComponent = schemeHandler.serialize(urnComponent, options);
+        urnComponent = schemeHandler.serialize(urnComponent, options2);
       }
       const uriComponent = urnComponent;
       const nss = urnComponent.nss;
-      uriComponent.path = `${nid || options.nid}:${nss}`;
-      options.skipEscape = true;
+      uriComponent.path = `${nid || options2.nid}:${nss}`;
+      options2.skipEscape = true;
       return uriComponent;
     }
-    function urnuuidParse(urnComponent, options) {
+    function urnuuidParse(urnComponent, options2) {
       const uuidComponent = urnComponent;
       uuidComponent.uuid = uuidComponent.nss;
       uuidComponent.nss = void 0;
-      if (!options.tolerant && (!uuidComponent.uuid || !isUUID(uuidComponent.uuid))) {
+      if (!options2.tolerant && (!uuidComponent.uuid || !isUUID(uuidComponent.uuid))) {
         uuidComponent.error = uuidComponent.error || "UUID is not valid.";
       }
       return uuidComponent;
@@ -3634,18 +3634,18 @@ var require_fast_uri = __commonJS({
     "use strict";
     var { normalizeIPv6, removeDotSegments, recomposeAuthority, normalizePercentEncoding, normalizePathEncoding, escapePreservingEscapes, reescapeHostDelimiters, isIPv4, nonSimpleDomain } = require_utils();
     var { SCHEMES, getSchemeHandler } = require_schemes();
-    function normalize(uri, options) {
+    function normalize(uri, options2) {
       if (typeof uri === "string") {
         uri = /** @type {T} */
-        normalizeString(uri, options);
+        normalizeString(uri, options2);
       } else if (typeof uri === "object") {
         uri = /** @type {T} */
-        parse5(serialize(uri, options), options);
+        parse5(serialize(uri, options2), options2);
       }
       return uri;
     }
-    function resolve12(baseURI, relativeURI, options) {
-      const schemelessOptions = options ? Object.assign({ scheme: "null" }, options) : { scheme: "null" };
+    function resolve12(baseURI, relativeURI, options2) {
+      const schemelessOptions = options2 ? Object.assign({ scheme: "null" }, options2) : { scheme: "null" };
       const { parsed: baseParsed, malformedAuthorityOrPort: baseMalformed } = parseWithStatus(baseURI, schemelessOptions);
       const { parsed: relativeParsed, malformedAuthorityOrPort: relativeMalformed } = parseWithStatus(relativeURI, schemelessOptions);
       if (baseMalformed || relativeMalformed) {
@@ -3655,14 +3655,14 @@ var require_fast_uri = __commonJS({
       schemelessOptions.skipEscape = true;
       return serialize(resolved, schemelessOptions);
     }
-    function resolveComponent(base, relative7, options, skipNormalization) {
+    function resolveComponent(base, relative7, options2, skipNormalization) {
       const target = {};
       if (!skipNormalization) {
-        base = parse5(serialize(base, options), options);
-        relative7 = parse5(serialize(relative7, options), options);
+        base = parse5(serialize(base, options2), options2);
+        relative7 = parse5(serialize(relative7, options2), options2);
       }
-      options = options || {};
-      if (!options.tolerant && relative7.scheme) {
+      options2 = options2 || {};
+      if (!options2.tolerant && relative7.scheme) {
         target.scheme = relative7.scheme;
         target.userinfo = relative7.userinfo;
         target.host = relative7.host;
@@ -3708,9 +3708,9 @@ var require_fast_uri = __commonJS({
       target.fragment = relative7.fragment;
       return target;
     }
-    function equal(uriA, uriB, options) {
-      const normalizedA = normalizeComparableURI(uriA, options);
-      const normalizedB = normalizeComparableURI(uriB, options);
+    function equal(uriA, uriB, options2) {
+      const normalizedA = normalizeComparableURI(uriA, options2);
+      const normalizedB = normalizeComparableURI(uriB, options2);
       return normalizedA !== void 0 && normalizedB !== void 0 && normalizedA.toLowerCase() === normalizedB.toLowerCase();
     }
     function serialize(cmpts, opts) {
@@ -3730,12 +3730,12 @@ var require_fast_uri = __commonJS({
         secure: cmpts.secure,
         error: ""
       };
-      const options = Object.assign({}, opts);
+      const options2 = Object.assign({}, opts);
       const uriTokens = [];
-      const schemeHandler = getSchemeHandler(options.scheme || component.scheme);
-      if (schemeHandler && schemeHandler.serialize) schemeHandler.serialize(component, options);
+      const schemeHandler = getSchemeHandler(options2.scheme || component.scheme);
+      if (schemeHandler && schemeHandler.serialize) schemeHandler.serialize(component, options2);
       if (component.path !== void 0) {
-        if (!options.skipEscape) {
+        if (!options2.skipEscape) {
           component.path = escapePreservingEscapes(component.path);
           if (component.scheme !== void 0) {
             component.path = component.path.split("%3A").join(":");
@@ -3744,12 +3744,12 @@ var require_fast_uri = __commonJS({
           component.path = normalizePercentEncoding(component.path);
         }
       }
-      if (options.reference !== "suffix" && component.scheme) {
+      if (options2.reference !== "suffix" && component.scheme) {
         uriTokens.push(component.scheme, ":");
       }
       const authority = recomposeAuthority(component);
       if (authority !== void 0) {
-        if (options.reference !== "suffix") {
+        if (options2.reference !== "suffix") {
           uriTokens.push("//");
         }
         uriTokens.push(authority);
@@ -3759,7 +3759,7 @@ var require_fast_uri = __commonJS({
       }
       if (component.path !== void 0) {
         let s = component.path;
-        if (!options.absolutePath && (!schemeHandler || !schemeHandler.absolutePath)) {
+        if (!options2.absolutePath && (!schemeHandler || !schemeHandler.absolutePath)) {
           s = removeDotSegments(s);
         }
         if (authority === void 0 && s[0] === "/" && s[1] === "/") {
@@ -3788,7 +3788,7 @@ var require_fast_uri = __commonJS({
       return void 0;
     }
     function parseWithStatus(uri, opts) {
-      const options = Object.assign({}, opts);
+      const options2 = Object.assign({}, opts);
       const parsed = {
         scheme: void 0,
         userinfo: void 0,
@@ -3800,9 +3800,9 @@ var require_fast_uri = __commonJS({
       };
       let malformedAuthorityOrPort = false;
       let isIP = false;
-      if (options.reference === "suffix") {
-        if (options.scheme) {
-          uri = options.scheme + ":" + uri;
+      if (options2.reference === "suffix") {
+        if (options2.scheme) {
+          uri = options2.scheme + ":" + uri;
         } else {
           uri = "//" + uri;
         }
@@ -3862,12 +3862,12 @@ var require_fast_uri = __commonJS({
         } else {
           parsed.reference = "uri";
         }
-        if (options.reference && options.reference !== "suffix" && options.reference !== parsed.reference) {
-          parsed.error = parsed.error || "URI is not a " + options.reference + " reference.";
+        if (options2.reference && options2.reference !== "suffix" && options2.reference !== parsed.reference) {
+          parsed.error = parsed.error || "URI is not a " + options2.reference + " reference.";
         }
-        const schemeHandler = getSchemeHandler(options.scheme || parsed.scheme);
-        if (!options.unicodeSupport && (!schemeHandler || !schemeHandler.unicodeSupport)) {
-          if (parsed.host && (options.domainHost || schemeHandler && schemeHandler.domainHost) && isIP === false && nonSimpleDomain(parsed.host)) {
+        const schemeHandler = getSchemeHandler(options2.scheme || parsed.scheme);
+        if (!options2.unicodeSupport && (!schemeHandler || !schemeHandler.unicodeSupport)) {
+          if (parsed.host && (options2.domainHost || schemeHandler && schemeHandler.domainHost) && isIP === false && nonSimpleDomain(parsed.host)) {
             try {
               parsed.host = new URL("http://" + parsed.host).hostname;
             } catch (e) {
@@ -3896,7 +3896,7 @@ var require_fast_uri = __commonJS({
           }
         }
         if (schemeHandler && schemeHandler.parse) {
-          schemeHandler.parse(parsed, options);
+          schemeHandler.parse(parsed, options2);
         }
       } else {
         parsed.error = parsed.error || "URI can not be parsed.";
@@ -3918,8 +3918,8 @@ var require_fast_uri = __commonJS({
     }
     function normalizeComparableURI(uri, opts) {
       if (typeof uri === "string") {
-        const { normalized: normalized3, malformedAuthorityOrPort } = normalizeStringWithStatus(uri, opts);
-        return malformedAuthorityOrPort ? void 0 : normalized3;
+        const { normalized: normalized4, malformedAuthorityOrPort } = normalizeStringWithStatus(uri, opts);
+        return malformedAuthorityOrPort ? void 0 : normalized4;
       }
       if (typeof uri === "object") {
         return serialize(uri, opts);
@@ -4432,10 +4432,10 @@ var require_core = __commonJS({
     Ajv2.ValidationError = validation_error_1.default;
     Ajv2.MissingRefError = ref_error_1.default;
     exports.default = Ajv2;
-    function checkOptions(checkOpts, options, msg, log = "error") {
+    function checkOptions(checkOpts, options2, msg, log = "error") {
       for (const key in checkOpts) {
         const opt = key;
-        if (opt in options)
+        if (opt in options2)
           this.logger[log](`${msg}: option ${key}. ${checkOpts[opt]}`);
       }
     }
@@ -6923,8 +6923,8 @@ var require_windows = __commonJS({
     module.exports = isexe;
     isexe.sync = sync;
     var fs = __require("fs");
-    function checkPathExt(path, options) {
-      var pathext = options.pathExt !== void 0 ? options.pathExt : process.env.PATHEXT;
+    function checkPathExt(path, options2) {
+      var pathext = options2.pathExt !== void 0 ? options2.pathExt : process.env.PATHEXT;
       if (!pathext) {
         return true;
       }
@@ -6940,19 +6940,19 @@ var require_windows = __commonJS({
       }
       return false;
     }
-    function checkStat(stat2, path, options) {
+    function checkStat(stat2, path, options2) {
       if (!stat2.isSymbolicLink() && !stat2.isFile()) {
         return false;
       }
-      return checkPathExt(path, options);
+      return checkPathExt(path, options2);
     }
-    function isexe(path, options, cb) {
+    function isexe(path, options2, cb) {
       fs.stat(path, function(er, stat2) {
-        cb(er, er ? false : checkStat(stat2, path, options));
+        cb(er, er ? false : checkStat(stat2, path, options2));
       });
     }
-    function sync(path, options) {
-      return checkStat(fs.statSync(path), path, options);
+    function sync(path, options2) {
+      return checkStat(fs.statSync(path), path, options2);
     }
   }
 });
@@ -6963,23 +6963,23 @@ var require_mode = __commonJS({
     module.exports = isexe;
     isexe.sync = sync;
     var fs = __require("fs");
-    function isexe(path, options, cb) {
+    function isexe(path, options2, cb) {
       fs.stat(path, function(er, stat2) {
-        cb(er, er ? false : checkStat(stat2, options));
+        cb(er, er ? false : checkStat(stat2, options2));
       });
     }
-    function sync(path, options) {
-      return checkStat(fs.statSync(path), options);
+    function sync(path, options2) {
+      return checkStat(fs.statSync(path), options2);
     }
-    function checkStat(stat2, options) {
-      return stat2.isFile() && checkMode(stat2, options);
+    function checkStat(stat2, options2) {
+      return stat2.isFile() && checkMode(stat2, options2);
     }
-    function checkMode(stat2, options) {
+    function checkMode(stat2, options2) {
       var mod = stat2.mode;
       var uid = stat2.uid;
       var gid = stat2.gid;
-      var myUid = options.uid !== void 0 ? options.uid : process.getuid && process.getuid();
-      var myGid = options.gid !== void 0 ? options.gid : process.getgid && process.getgid();
+      var myUid = options2.uid !== void 0 ? options2.uid : process.getuid && process.getuid();
+      var myGid = options2.gid !== void 0 ? options2.gid : process.getgid && process.getgid();
       var u = parseInt("100", 8);
       var g = parseInt("010", 8);
       var o = parseInt("001", 8);
@@ -7002,17 +7002,17 @@ var require_isexe = __commonJS({
     }
     module.exports = isexe;
     isexe.sync = sync;
-    function isexe(path, options, cb) {
-      if (typeof options === "function") {
-        cb = options;
-        options = {};
+    function isexe(path, options2, cb) {
+      if (typeof options2 === "function") {
+        cb = options2;
+        options2 = {};
       }
       if (!cb) {
         if (typeof Promise !== "function") {
           throw new TypeError("callback not provided");
         }
         return new Promise(function(resolve12, reject) {
-          isexe(path, options || {}, function(er, is) {
+          isexe(path, options2 || {}, function(er, is) {
             if (er) {
               reject(er);
             } else {
@@ -7021,9 +7021,9 @@ var require_isexe = __commonJS({
           });
         });
       }
-      core(path, options || {}, function(er, is) {
+      core(path, options2 || {}, function(er, is) {
         if (er) {
-          if (er.code === "EACCES" || options && options.ignoreErrors) {
+          if (er.code === "EACCES" || options2 && options2.ignoreErrors) {
             er = null;
             is = false;
           }
@@ -7031,11 +7031,11 @@ var require_isexe = __commonJS({
         cb(er, is);
       });
     }
-    function sync(path, options) {
+    function sync(path, options2) {
       try {
-        return core.sync(path, options || {});
+        return core.sync(path, options2 || {});
       } catch (er) {
-        if (options && options.ignoreErrors || er.code === "EACCES") {
+        if (options2 && options2.ignoreErrors || er.code === "EACCES") {
           return false;
         } else {
           throw er;
@@ -7145,9 +7145,9 @@ var require_which = __commonJS({
 var require_path_key = __commonJS({
   "node_modules/path-key/index.js"(exports, module) {
     "use strict";
-    var pathKey2 = (options = {}) => {
-      const environment = options.env || process.env;
-      const platform = options.platform || process.platform;
+    var pathKey2 = (options2 = {}) => {
+      const environment = options2.env || process.env;
+      const platform = options2.platform || process.platform;
       if (platform !== "win32") {
         return "PATH";
       }
@@ -7314,24 +7314,24 @@ var require_parse = __commonJS({
       }
       return parsed;
     }
-    function parse5(command, args, options) {
+    function parse5(command, args, options2) {
       if (args && !Array.isArray(args)) {
-        options = args;
+        options2 = args;
         args = null;
       }
       args = args ? args.slice(0) : [];
-      options = Object.assign({}, options);
+      options2 = Object.assign({}, options2);
       const parsed = {
         command,
         args,
-        options,
+        options: options2,
         file: void 0,
         original: {
           command,
           args
         }
       };
-      return options.shell ? parsed : parseNonShell(parsed);
+      return options2.shell ? parsed : parseNonShell(parsed);
     }
     module.exports = parse5;
   }
@@ -7394,14 +7394,14 @@ var require_cross_spawn = __commonJS({
     var cp = __require("child_process");
     var parse5 = require_parse();
     var enoent = require_enoent();
-    function spawn2(command, args, options) {
-      const parsed = parse5(command, args, options);
+    function spawn2(command, args, options2) {
+      const parsed = parse5(command, args, options2);
       const spawned = cp.spawn(parsed.command, parsed.args, parsed.options);
       enoent.hookChildProcess(spawned, parsed);
       return spawned;
     }
-    function spawnSync(command, args, options) {
-      const parsed = parse5(command, args, options);
+    function spawnSync(command, args, options2) {
+      const parsed = parse5(command, args, options2);
       const result = cp.spawnSync(parsed.command, parsed.args, parsed.options);
       result.error = result.error || enoent.verifyENOENTSync(result.status, parsed);
       return result;
@@ -8788,48 +8788,48 @@ var ZodString = class _ZodString2 extends ZodType {
       ...errorUtil.errToObj(message)
     });
   }
-  jwt(options) {
-    return this._addCheck({ kind: "jwt", ...errorUtil.errToObj(options) });
+  jwt(options2) {
+    return this._addCheck({ kind: "jwt", ...errorUtil.errToObj(options2) });
   }
-  ip(options) {
-    return this._addCheck({ kind: "ip", ...errorUtil.errToObj(options) });
+  ip(options2) {
+    return this._addCheck({ kind: "ip", ...errorUtil.errToObj(options2) });
   }
-  cidr(options) {
-    return this._addCheck({ kind: "cidr", ...errorUtil.errToObj(options) });
+  cidr(options2) {
+    return this._addCheck({ kind: "cidr", ...errorUtil.errToObj(options2) });
   }
-  datetime(options) {
-    if (typeof options === "string") {
+  datetime(options2) {
+    if (typeof options2 === "string") {
       return this._addCheck({
         kind: "datetime",
         precision: null,
         offset: false,
         local: false,
-        message: options
+        message: options2
       });
     }
     return this._addCheck({
       kind: "datetime",
-      precision: typeof options?.precision === "undefined" ? null : options?.precision,
-      offset: options?.offset ?? false,
-      local: options?.local ?? false,
-      ...errorUtil.errToObj(options?.message)
+      precision: typeof options2?.precision === "undefined" ? null : options2?.precision,
+      offset: options2?.offset ?? false,
+      local: options2?.local ?? false,
+      ...errorUtil.errToObj(options2?.message)
     });
   }
   date(message) {
     return this._addCheck({ kind: "date", message });
   }
-  time(options) {
-    if (typeof options === "string") {
+  time(options2) {
+    if (typeof options2 === "string") {
       return this._addCheck({
         kind: "time",
         precision: null,
-        message: options
+        message: options2
       });
     }
     return this._addCheck({
       kind: "time",
-      precision: typeof options?.precision === "undefined" ? null : options?.precision,
-      ...errorUtil.errToObj(options?.message)
+      precision: typeof options2?.precision === "undefined" ? null : options2?.precision,
+      ...errorUtil.errToObj(options2?.message)
     });
   }
   duration(message) {
@@ -8842,12 +8842,12 @@ var ZodString = class _ZodString2 extends ZodType {
       ...errorUtil.errToObj(message)
     });
   }
-  includes(value, options) {
+  includes(value, options2) {
     return this._addCheck({
       kind: "includes",
       value,
-      position: options?.position,
-      ...errorUtil.errToObj(options?.message)
+      position: options2?.position,
+      ...errorUtil.errToObj(options2?.message)
     });
   }
   startsWith(value, message) {
@@ -10131,7 +10131,7 @@ ZodObject.lazycreate = (shape, params) => {
 var ZodUnion = class extends ZodType {
   _parse(input) {
     const { ctx } = this._processInputParams(input);
-    const options = this._def.options;
+    const options2 = this._def.options;
     function handleResults(results) {
       for (const result of results) {
         if (result.result.status === "valid") {
@@ -10152,7 +10152,7 @@ var ZodUnion = class extends ZodType {
       return INVALID;
     }
     if (ctx.common.async) {
-      return Promise.all(options.map(async (option) => {
+      return Promise.all(options2.map(async (option) => {
         const childCtx = {
           ...ctx,
           common: {
@@ -10173,7 +10173,7 @@ var ZodUnion = class extends ZodType {
     } else {
       let dirty = void 0;
       const issues = [];
-      for (const option of options) {
+      for (const option of options2) {
         const childCtx = {
           ...ctx,
           common: {
@@ -10303,9 +10303,9 @@ var ZodDiscriminatedUnion = class _ZodDiscriminatedUnion extends ZodType {
    * @param types an array of object schemas
    * @param params
    */
-  static create(discriminator, options, params) {
+  static create(discriminator, options2, params) {
     const optionsMap = /* @__PURE__ */ new Map();
-    for (const type of options) {
+    for (const type of options2) {
       const discriminatorValues = getDiscriminator(type.shape[discriminator]);
       if (!discriminatorValues.length) {
         throw new Error(`A discriminator value for key \`${discriminator}\` could not be extracted from all schema options`);
@@ -10320,7 +10320,7 @@ var ZodDiscriminatedUnion = class _ZodDiscriminatedUnion extends ZodType {
     return new _ZodDiscriminatedUnion({
       typeName: ZodFirstPartyTypeKind.ZodDiscriminatedUnion,
       discriminator,
-      options,
+      options: options2,
       optionsMap,
       ...processCreateParams(params)
     });
@@ -11707,9 +11707,9 @@ var CanonicalJsonLinesError = class extends Error {
     this.name = "CanonicalJsonLinesError";
   }
 };
-function decodeCanonicalJsonLines(bytes, label, options = {}) {
-  const maxBytes = options.maxBytes ?? managedReadLimits.maxFileBytes;
-  const maxLines = options.maxLines ?? keeperLimits.pack.maxRecords;
+function decodeCanonicalJsonLines(bytes, label, options2 = {}) {
+  const maxBytes = options2.maxBytes ?? managedReadLimits.maxFileBytes;
+  const maxLines = options2.maxLines ?? keeperLimits.pack.maxRecords;
   if (!Number.isSafeInteger(maxBytes) || maxBytes < 0 || maxBytes > managedReadLimits.maxFileBytes) {
     throw new CanonicalJsonLinesError("size", `${label} byte limit is invalid`);
   }
@@ -11755,8 +11755,8 @@ function decodeCanonicalJsonLines(bytes, label, options = {}) {
   if (lines.length > maxLines) {
     throw new CanonicalJsonLinesError("count", `${label} exceeds the JSONL line limit of ${maxLines}`);
   }
-  if (options.expectedCount !== void 0) {
-    const expected = options.expectedCount;
+  if (options2.expectedCount !== void 0) {
+    const expected = options2.expectedCount;
     if (!Number.isSafeInteger(expected) || Number(expected) < 0 || Number(expected) > maxLines) {
       throw new CanonicalJsonLinesError("count", `${label} expected line count is invalid`);
     }
@@ -11960,8 +11960,8 @@ var reservedWindowsName = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/iu;
 var invalidWindowsCharacters = /[\u0000-\u001f<>:"|?*]/u;
 function safeRepositoryPath(path, managedOnly = false) {
   if (!path || path.includes("\\") || /^[A-Za-z]:|^\//u.test(path)) return false;
-  const parts = path.split("/");
-  if (parts.some((part) => !part || part === "." || part === ".." || /[. ]$/u.test(part) || invalidWindowsCharacters.test(part) || reservedWindowsName.test(part))) return false;
+  const parts2 = path.split("/");
+  if (parts2.some((part) => !part || part === "." || part === ".." || /[. ]$/u.test(part) || invalidWindowsCharacters.test(part) || reservedWindowsName.test(part))) return false;
   return !managedOnly || path.startsWith("docs/project-design/") || path.startsWith(".agents/skills/project-design-context/");
 }
 function windowsRepositoryPathKey(path) {
@@ -11973,6 +11973,9 @@ var manifestDocumentPath = external_exports.string().refine(
   (path) => safeRepositoryPath(path) && path.startsWith("docs/project-design/") && path.endsWith(".md"),
   "must be a canonical Markdown path under docs/project-design"
 );
+var writePolicySchema = external_exports.object({
+  modulePaths: external_exports.array(manifestDocumentPath.refine((path) => path.startsWith("docs/project-design/modules/"))).max(keeperLimits.pack.maxDocuments)
+}).strict();
 var requiredDocumentPaths = [
   "docs/project-design/index.md",
   "docs/project-design/intent.md",
@@ -12145,6 +12148,7 @@ var canonicalPackSchema = external_exports.object({
     files: external_exports.record(repositoryPath, sha256Hash).refine((files) => Object.keys(files).length > 0, "must contain source files")
   }).passthrough(),
   documents: external_exports.array(external_exports.object({ id: stableId, path: manifestDocumentPath }).passthrough()),
+  writePolicy: writePolicySchema.optional(),
   records: external_exports.array(knowledgeRecordSchema),
   maintenanceRevision: external_exports.number().int().nonnegative().optional(),
   archive: external_exports.object({
@@ -12509,9 +12513,9 @@ function currentKnowledgeMarkdown(markdown, terminalRecordIds) {
 function normalizedStatement(statement) {
   return statement.normalize("NFKC").toLocaleLowerCase("en-US").replace(/[\p{P}\p{S}\s]+/gu, "");
 }
-function createPackValidationBudget(options) {
-  const limits = resolveKeeperLimits(options.limits, options.runtimePolicy);
-  const externalBudget = options.resourceBudget;
+function createPackValidationBudget(options2) {
+  const limits = resolveKeeperLimits(options2.limits, options2.runtimePolicy);
+  const externalBudget = options2.resourceBudget;
   if (externalBudget && (!Number.isSafeInteger(externalBudget.maxFileBytes) || externalBudget.maxFileBytes < 0)) {
     throw new Error("Pack validation shared file byte limit must be a non-negative integer");
   }
@@ -12558,13 +12562,13 @@ function createPackValidationBudget(options) {
     } : localDeadline
   };
 }
-function assertPackValidationInputBounds(pack, options = {}) {
-  const budget = createPackValidationBudget(options);
+function assertPackValidationInputBounds(pack, options2 = {}) {
+  const budget = createPackValidationBudget(options2);
   assertPackInputLimits(pack, budget);
   budget.deadline.check();
 }
-async function validatePack(input, options = {}) {
-  const budget = createPackValidationBudget(options);
+async function validatePack(input, options2 = {}) {
+  const budget = createPackValidationBudget(options2);
   const { limits } = budget;
   const pack = input.pack;
   assertPackInputLimits(pack, budget);
@@ -12583,7 +12587,7 @@ async function validatePack(input, options = {}) {
     };
   }
   const canonicalPack = schemaResult.data;
-  const aliasErrors = repositoryPathAliasDiagnostics(canonicalPack, options.overlay, () => {
+  const aliasErrors = repositoryPathAliasDiagnostics(canonicalPack, options2.overlay, () => {
     budget.deadline.check();
     budget.work.consume();
     budget.deadline.check();
@@ -12602,14 +12606,14 @@ async function validatePack(input, options = {}) {
     return { valid: false, errors: [validationDiagnostic("root_invalid", "root", "The repository root cannot be resolved")], warnings: [] };
   }
   const overlay = /* @__PURE__ */ new Map();
-  const managedFileBytes = options.runtimePolicy ? Math.min(
+  const managedFileBytes = options2.runtimePolicy ? Math.min(
     managedReadLimits.maxFileBytes,
-    options.resourceBudget?.maxFileBytes ?? managedReadLimits.maxFileBytes,
-    options.limits?.scan?.maxFileBytes ?? Infinity
+    options2.resourceBudget?.maxFileBytes ?? managedReadLimits.maxFileBytes,
+    options2.limits?.scan?.maxFileBytes ?? Infinity
   ) : budget.maxFileBytes;
   const overlayPaths = /* @__PURE__ */ new Map();
   const preaccountedOverlay = new Set(
-    [...options.preaccountedOverlay ?? []].map(windowsRepositoryPathKey)
+    [...options2.preaccountedOverlay ?? []].map(windowsRepositoryPathKey)
   );
   const accountedFiles = /* @__PURE__ */ new Set();
   const accountFile = (key) => {
@@ -12621,7 +12625,7 @@ async function validatePack(input, options = {}) {
     budget.externalFiles.consume();
     budget.externalAccountedFiles?.add(key);
   };
-  for (const [path, contents] of options.overlay ?? []) {
+  for (const [path, contents] of options2.overlay ?? []) {
     budget.deadline.check();
     if (!safeRepositoryPath(path, true)) {
       return {
@@ -12644,8 +12648,8 @@ async function validatePack(input, options = {}) {
   }
   const finalPathEvidence = /* @__PURE__ */ new Map();
   const finalEvidenceKey = (path) => {
-    const normalized3 = resolve(path);
-    return process.platform === "win32" ? normalized3.toLocaleLowerCase("en-US") : normalized3;
+    const normalized4 = resolve(path);
+    return process.platform === "win32" ? normalized4.toLocaleLowerCase("en-US") : normalized4;
   };
   const rememberFinalEvidence = (evidence) => {
     const key = finalEvidenceKey(evidence.lexical);
@@ -12779,7 +12783,7 @@ async function validatePack(input, options = {}) {
       if (!sameFileVersion(metadata, opened)) {
         throw new Error(`Pack validation file ${path} identity changed before bounded read`);
       }
-      await options.io?.afterProjectFileOpen?.(path);
+      await options2.io?.afterProjectFileOpen?.(path);
       budget.deadline.check();
       const contents = Buffer.allocUnsafe(size);
       let offset = 0;
@@ -12795,7 +12799,7 @@ async function validatePack(input, options = {}) {
       if ((await handle.read(overflow, 0, 1, size)).bytesRead !== 0) {
         throw new Error(`Pack validation file ${path} exceeded its validated byte length during bounded read`);
       }
-      await options.io?.beforeProjectFileFinalIdentityCheck?.(path);
+      await options2.io?.beforeProjectFileFinalIdentityCheck?.(path);
       budget.deadline.check();
       const finalHandle = await handle.stat({ bigint: true });
       const finalPath = await optionalMetadata(lexical);
@@ -12928,7 +12932,7 @@ async function validatePack(input, options = {}) {
       budget.deadline.check();
       const lexical = resolve(directory, name);
       const relativePath = relative(root, lexical).replaceAll(sep, "/");
-      await options.io?.beforeManagedDirectoryEntry?.(relativePath, depth);
+      await options2.io?.beforeManagedDirectoryEntry?.(relativePath, depth);
       budget.deadline.check();
       const metadata = await optionalMetadata(lexical);
       if (!metadata) {
@@ -13198,12 +13202,12 @@ async function validatePack(input, options = {}) {
     if (!mappedRecordIds.has(record2.id)) {
       errors.push(validationDiagnostic("record_orphan", `records.${index2}.id`, `Record is not mapped by any declared document: ${record2.id}`));
     }
-    const normalized3 = normalizedStatement(record2.statement);
-    const prior = statementIds.get(normalized3);
+    const normalized4 = normalizedStatement(record2.statement);
+    const prior = statementIds.get(normalized4);
     if (prior && prior !== record2.id) {
       errors.push(validationDiagnostic("record_statement_duplicate", `records.${index2}.statement`, `Statement duplicates record ${prior}`));
     } else {
-      statementIds.set(normalized3, record2.id);
+      statementIds.set(normalized4, record2.id);
     }
     if (record2.evidence.length === 0) {
       warnings.push(validationDiagnostic("record_evidence_empty", `records.${index2}.evidence`, `Record has no source evidence: ${record2.id}`));
@@ -13501,7 +13505,7 @@ async function validatePack(input, options = {}) {
   }
   await assertFinalPathEvidence();
   await assertRootIdentity();
-  if (errors.length === 0 && options.onValidationDependencyDigest) {
+  if (errors.length === 0 && options2.onValidationDependencyDigest) {
     const dependencyHash = createHash("sha256");
     const updateField = (value) => {
       const text = value ?? "";
@@ -13529,7 +13533,7 @@ async function validatePack(input, options = {}) {
       updateField(state);
     }
     budget.deadline.check();
-    options.onValidationDependencyDigest(`sha256:${dependencyHash.digest("hex")}`);
+    options2.onValidationDependencyDigest(`sha256:${dependencyHash.digest("hex")}`);
   }
   return {
     valid: errors.length === 0,
@@ -13818,8 +13822,8 @@ function probeProcessLiveness(pid) {
 
 // src/security/cache.ts
 var PUBLICATION_CLAIM_WAIT_MS = 3e4;
-function resolveCacheDirectory(options = {}, environment = process.env, homeDirectory = homedir()) {
-  if (options.cacheDirectory) return resolve2(options.cacheDirectory);
+function resolveCacheDirectory(options2 = {}, environment = process.env, homeDirectory = homedir()) {
+  if (options2.cacheDirectory) return resolve2(options2.cacheDirectory);
   if (environment.PLUGIN_DATA) return resolve2(environment.PLUGIN_DATA);
   if (environment.LOCALAPPDATA) return resolve2(environment.LOCALAPPDATA, "project-design-keeper");
   if (environment.XDG_CACHE_HOME) return resolve2(environment.XDG_CACHE_HOME, "project-design-keeper");
@@ -13839,9 +13843,9 @@ function isInsideOrSame(root, candidate) {
 function pathComponents(path) {
   const absolute = resolve2(path);
   const root = parse(absolute).root;
-  const parts = relative2(root, absolute).split(sep2).filter(Boolean);
+  const parts2 = relative2(root, absolute).split(sep2).filter(Boolean);
   const paths = [root];
-  for (const part of parts) paths.push(join(paths.at(-1), part));
+  for (const part of parts2) paths.push(join(paths.at(-1), part));
   return paths;
 }
 async function optionalLstat(path) {
@@ -14063,11 +14067,11 @@ async function createSecureCacheDirectory(layout, path) {
   }
   return canonical2;
 }
-async function prepareSecureCache(options = {}, projectRoot) {
+async function prepareSecureCache(options2 = {}, projectRoot) {
   const root = resolveCacheDirectory(
-    options,
-    options.environment ?? process.env,
-    options.homeDirectory ?? homedir()
+    options2,
+    options2.environment ?? process.env,
+    options2.homeDirectory ?? homedir()
   );
   const lexicalProject = projectRoot === void 0 ? void 0 : resolve2(projectRoot);
   const project = lexicalProject === void 0 ? void 0 : await realpath2(lexicalProject);
@@ -17072,25 +17076,25 @@ var base64Url = /^[A-Za-z0-9_-]+$/u;
 function malformedCursor() {
   return new Error("Cursor is malformed or tampered");
 }
-function canonicalValue(value, ancestors) {
+function canonicalValue(value, ancestors2) {
   if (value === null || typeof value === "string" || typeof value === "boolean") return value;
   if (typeof value === "number") {
     if (!Number.isFinite(value)) throw malformedCursor();
     return value;
   }
   if (Array.isArray(value)) {
-    if (ancestors.has(value)) throw malformedCursor();
-    ancestors.add(value);
-    const normalized3 = value.map((item) => canonicalValue(item, ancestors));
-    ancestors.delete(value);
-    return normalized3;
+    if (ancestors2.has(value)) throw malformedCursor();
+    ancestors2.add(value);
+    const normalized4 = value.map((item) => canonicalValue(item, ancestors2));
+    ancestors2.delete(value);
+    return normalized4;
   }
   if (typeof value === "object") {
-    if (ancestors.has(value)) throw malformedCursor();
-    ancestors.add(value);
-    const normalized3 = Object.fromEntries(Object.entries(value).sort(([left], [right]) => left.localeCompare(right, "en-US")).map(([key, nested]) => [key, canonicalValue(nested, ancestors)]));
-    ancestors.delete(value);
-    return normalized3;
+    if (ancestors2.has(value)) throw malformedCursor();
+    ancestors2.add(value);
+    const normalized4 = Object.fromEntries(Object.entries(value).sort(([left], [right]) => left.localeCompare(right, "en-US")).map(([key, nested]) => [key, canonicalValue(nested, ancestors2)]));
+    ancestors2.delete(value);
+    return normalized4;
   }
   throw malformedCursor();
 }
@@ -17203,9 +17207,9 @@ function hmacCursorCodec(key) {
     decode(token, parse5) {
       try {
         if (typeof token !== "string" || Buffer2.byteLength(token, "utf8") > cursorTokenBytes) throw malformedCursor();
-        const parts = token.split(".");
-        if (parts.length !== 2) throw malformedCursor();
-        const [body2, encodedMac] = parts;
+        const parts2 = token.split(".");
+        if (parts2.length !== 2) throw malformedCursor();
+        const [body2, encodedMac] = parts2;
         if (encodedMac.length !== encodedHmacBytes) throw malformedCursor();
         const supplied = decodeBase64Url(encodedMac, hmacBytes);
         if (supplied.byteLength !== hmacBytes) throw malformedCursor();
@@ -17222,8 +17226,8 @@ function hmacCursorCodec(key) {
     }
   };
 }
-async function createCursorCodec(options = {}, projectRoot) {
-  const layout = await prepareSecureCache(options, projectRoot);
+async function createCursorCodec(options2 = {}, projectRoot) {
+  const layout = await prepareSecureCache(options2, projectRoot);
   return hmacCursorCodec(await loadOrCreateCursorKey(layout));
 }
 
@@ -17624,12 +17628,12 @@ function scopeSnapshotIdForContent(input) {
   ]);
 }
 function candidateModuleRoot(path) {
-  const normalized3 = path.replaceAll("\\", "/");
-  const parts = normalized3.split("/");
-  if (parts.length === 1) return { id: "root", path: "." };
-  const first = parts[0];
+  const normalized4 = path.replaceAll("\\", "/");
+  const parts2 = normalized4.split("/");
+  if (parts2.length === 1) return { id: "root", path: "." };
+  const first = parts2[0];
   const nestedRoots = /* @__PURE__ */ new Set(["apps", "features", "lib", "modules", "packages", "plugins", "source", "src"]);
-  const rootParts = nestedRoots.has(first.toLocaleLowerCase("en-US")) && parts.length > 2 ? [first, parts[1]] : [first];
+  const rootParts = nestedRoots.has(first.toLocaleLowerCase("en-US")) && parts2.length > 2 ? [first, parts2[1]] : [first];
   const root = rootParts.join("/");
   const idParts = rootParts.map((part) => part.normalize("NFKD").toLocaleLowerCase("en-US").replace(/[^a-z0-9_-]+/gu, "-").replace(/^-+|-+$/gu, "")).filter(Boolean);
   const fallback = createHash3("sha256").update(root).digest("hex").slice(0, 8);
@@ -17657,8 +17661,8 @@ function scopeCandidateModulesForFiles(files) {
 }
 var nodeScopeStoreIo = {};
 var ScopeSnapshotRestartError = class extends Error {
-  constructor(reason, options) {
-    super(`Scope snapshot is ${reason}; restart pagination from the first page`, options);
+  constructor(reason, options2) {
+    super(`Scope snapshot is ${reason}; restart pagination from the first page`, options2);
     this.reason = reason;
     this.name = "ScopeSnapshotRestartError";
   }
@@ -19269,8 +19273,8 @@ async function pruneScopeIndexes(layout, protectedSnapshot, overrides = {}, hook
 // src/scope/index.ts
 var execFile = promisify(execFileCallback);
 var generatedDirectories = /* @__PURE__ */ new Set([".git", ".cache", ".next", "build", "coverage", "dist", "generated", "node_modules"]);
-function createScopeOperationBudget(options) {
-  const resolvedLimits = resolveKeeperLimits(options.limits);
+function createScopeOperationBudget(options2) {
+  const resolvedLimits = resolveKeeperLimits(options2.limits);
   const limits = resolvedLimits.scan;
   const startedAt = performance4.now();
   return {
@@ -19287,10 +19291,10 @@ function createScopeOperationBudget(options) {
     )
   };
 }
-function consumeSelectorWork(budget, options, kind, items = 1) {
+function consumeSelectorWork(budget, options2, kind, items = 1) {
   budget.selectorWork.consume(items);
   budget.deadline.check();
-  options.scopeIo?.onSelectorWork?.(kind);
+  options2.scopeIo?.onSelectorWork?.(kind);
 }
 function remainingOperationMs(budget) {
   budget.deadline.check();
@@ -19298,8 +19302,8 @@ function remainingOperationMs(budget) {
   if (remaining <= 0) budget.deadline.check();
   return Math.max(1, remaining);
 }
-async function runBeforeGitHook(options, args, budget) {
-  const hook = options.scopeIo?.beforeGitCommand;
+async function runBeforeGitHook(options2, args, budget) {
+  const hook = options2.scopeIo?.beforeGitCommand;
   if (!hook) return;
   let timer;
   try {
@@ -19314,8 +19318,8 @@ async function runBeforeGitHook(options, args, budget) {
   }
   budget.deadline.check();
 }
-async function runBeforeRepositoryContentHook(options, path, budget) {
-  const hook = options.scopeIo?.beforeRepositoryContentRead;
+async function runBeforeRepositoryContentHook(options2, path, budget) {
+  const hook = options2.scopeIo?.beforeRepositoryContentRead;
   if (!hook) return;
   let timer;
   try {
@@ -19333,8 +19337,8 @@ async function runBeforeRepositoryContentHook(options, path, budget) {
   }
   budget.deadline.check();
 }
-async function runBeforeRepositoryStatHook(options, path, budget) {
-  const hook = options.scopeIo?.beforeRepositoryFileStat;
+async function runBeforeRepositoryStatHook(options2, path, budget) {
+  const hook = options2.scopeIo?.beforeRepositoryFileStat;
   if (!hook) return;
   let timer;
   try {
@@ -19352,8 +19356,8 @@ async function runBeforeRepositoryStatHook(options, path, budget) {
   }
   budget.deadline.check();
 }
-async function runBeforeRepositoryDiscoveryHook(options, path, budget) {
-  const hook = options.scopeIo?.beforeRepositoryDiscovery;
+async function runBeforeRepositoryDiscoveryHook(options2, path, budget) {
+  const hook = options2.scopeIo?.beforeRepositoryDiscovery;
   if (!hook) return;
   let timer;
   try {
@@ -19371,8 +19375,8 @@ async function runBeforeRepositoryDiscoveryHook(options, path, budget) {
   }
   budget.deadline.check();
 }
-async function gitText(args, options, budget) {
-  await runBeforeGitHook(options, args, budget);
+async function gitText(args, options2, budget) {
+  await runBeforeGitHook(options2, args, budget);
   const result = await execFile("git", args, {
     encoding: "utf8",
     timeout: remainingOperationMs(budget),
@@ -19381,8 +19385,8 @@ async function gitText(args, options, budget) {
   budget.deadline.check();
   return result.stdout;
 }
-async function gitBytes(args, maximumBytes, options, budget) {
-  await runBeforeGitHook(options, args, budget);
+async function gitBytes(args, maximumBytes, options2, budget) {
+  await runBeforeGitHook(options2, args, budget);
   const result = await execFile("git", args, {
     encoding: "buffer",
     timeout: remainingOperationMs(budget),
@@ -19398,22 +19402,22 @@ function isInside(root, target) {
   const difference = relative3(root, target);
   return difference === "" || !difference.startsWith(`..${sep3}`) && difference !== ".." && !isAbsolute3(difference);
 }
-async function gitRoot(path, options, budget) {
+async function gitRoot(path, options2, budget) {
   try {
     budget.deadline.check();
     const location = (await stat(path)).isDirectory() ? path : dirname4(path);
-    const stdout = await gitText(["-C", location, "rev-parse", "--show-toplevel"], options, budget);
+    const stdout = await gitText(["-C", location, "rev-parse", "--show-toplevel"], options2, budget);
     return await realpath4(stdout.trim());
   } catch {
     return void 0;
   }
 }
-async function gitMetadata(repositoryRoot, options, budget) {
+async function gitMetadata(repositoryRoot, options2, budget) {
   if (!repositoryRoot) return void 0;
   try {
     const [head, branch] = await Promise.all([
-      gitText(["-C", repositoryRoot, "rev-parse", "HEAD"], options, budget),
-      gitText(["-C", repositoryRoot, "branch", "--show-current"], options, budget)
+      gitText(["-C", repositoryRoot, "rev-parse", "HEAD"], options2, budget),
+      gitText(["-C", repositoryRoot, "branch", "--show-current"], options2, budget)
     ]);
     const currentBranch = branch.trim();
     return { root: repositoryRoot, head: head.trim(), ...currentBranch ? { branch: currentBranch } : {} };
@@ -19428,7 +19432,7 @@ async function canonical(path) {
     throw new Error(`Cannot resolve scope path: ${path}`, { cause: error2 });
   }
 }
-async function resolveScope(input, options = {}, budget = createScopeOperationBudget(options)) {
+async function resolveScope(input, options2 = {}, budget = createScopeOperationBudget(options2)) {
   if (!input.path && !input.root) throw new Error("A scope path or root is required");
   if (input.root) {
     const root = await canonical(input.root);
@@ -19438,20 +19442,20 @@ async function resolveScope(input, options = {}, budget = createScopeOperationBu
     if (!isInside(root, lexicalTarget)) throw new Error("Scope path escapes the supplied root");
     const target2 = await canonical(lexicalTarget);
     if (!isInside(root, target2)) throw new Error("Scope path resolves outside the supplied root");
-    const repositoryRoot2 = await gitRoot(target2, options, budget);
+    const repositoryRoot2 = await gitRoot(target2, options2, budget);
     return { root, target: target2, isGitRepository: Boolean(repositoryRoot2), repositoryRoot: repositoryRoot2 };
   }
   const target = await canonical(input.path);
-  const repositoryRoot = await gitRoot(target, options, budget);
+  const repositoryRoot = await gitRoot(target, options2, budget);
   return { root: target, target, isGitRepository: Boolean(repositoryRoot), repositoryRoot };
 }
 function generatedPath(path) {
-  const normalized3 = path.replaceAll("\\", "/").replace(/^\.\//u, "");
-  if (normalized3 === "docs/project-design" || normalized3.startsWith("docs/project-design/") || normalized3 === ".agents/skills/project-design-context" || normalized3.startsWith(".agents/skills/project-design-context/")) {
+  const normalized4 = path.replaceAll("\\", "/").replace(/^\.\//u, "");
+  if (normalized4 === "docs/project-design" || normalized4.startsWith("docs/project-design/") || normalized4 === ".agents/skills/project-design-context" || normalized4.startsWith(".agents/skills/project-design-context/")) {
     return true;
   }
-  const parts = normalized3.split("/");
-  return parts.some((part) => generatedDirectories.has(part)) || /\.(?:map|min\.js)$/iu.test(path);
+  const parts2 = normalized4.split("/");
+  return parts2.some((part) => generatedDirectories.has(part)) || /\.(?:map|min\.js)$/iu.test(path);
 }
 function outputPath(scope3, file) {
   if (file === scope3.root) return basename4(file);
@@ -19509,7 +19513,7 @@ async function discoverRecursive(scope3, state) {
   while (pending.length > 0 && !state.stopped) {
     const directory = pending.pop();
     if (!checkDiscoveryBudget(state, outputPath(state.base, directory))) break;
-    const directories = [];
+    const directories2 = [];
     const files = [];
     try {
       const handle = await opendir4(directory, { bufferSize: 32 });
@@ -19517,7 +19521,7 @@ async function discoverRecursive(scope3, state) {
         const fullPath = join4(directory, entry.name);
         if (!checkDiscoveryBudget(state, outputPath(state.base, fullPath))) break;
         if (generatedPath(relative3(scope3.target, fullPath))) continue;
-        if (entry.isDirectory()) directories.push(fullPath);
+        if (entry.isDirectory()) directories2.push(fullPath);
         else if (entry.isFile() || entry.isSymbolicLink()) files.push(fullPath);
       }
     } catch {
@@ -19528,8 +19532,8 @@ async function discoverRecursive(scope3, state) {
     for (const file of files) {
       if (!addDiscoveredFile(state, file)) break;
     }
-    directories.sort((left, right) => right.localeCompare(left, "en-US"));
-    pending.push(...directories);
+    directories2.sort((left, right) => right.localeCompare(left, "en-US"));
+    pending.push(...directories2);
   }
 }
 async function discoverTracked(scope3, state) {
@@ -19596,14 +19600,14 @@ async function discoverScope(scope3, state) {
   }
   await discoverRecursive(scope3, state);
 }
-async function indexScopes(base, scopes, options, budget = createScopeOperationBudget(options)) {
-  const limits = resolveKeeperLimits(options.limits).scan;
+async function indexScopes(base, scopes, options2, budget = createScopeOperationBudget(options2)) {
+  const limits = resolveKeeperLimits(options2.limits).scan;
   const deadline = budget.deadline;
   const state = {
     base,
     deadline,
     budget,
-    options,
+    options: options2,
     maxFiles: limits.maxFiles,
     maxWork: Math.max(limits.maxFiles, Math.min(4e5, limits.maxFiles * 4)),
     files: [],
@@ -19614,7 +19618,7 @@ async function indexScopes(base, scopes, options, budget = createScopeOperationB
   };
   const orderedScopes = [...scopes].sort((left, right) => left.target.localeCompare(right.target, "en-US"));
   for (const scope3 of orderedScopes) {
-    await runBeforeRepositoryDiscoveryHook(options, scope3.target, budget);
+    await runBeforeRepositoryDiscoveryHook(options2, scope3.target, budget);
     await discoverScope(scope3, state);
   }
   const candidates = state.files.sort((left, right) => outputPath(base, left).localeCompare(outputPath(base, right), "en-US"));
@@ -19682,8 +19686,8 @@ async function indexScopes(base, scopes, options, budget = createScopeOperationB
       deadline,
       maxFileBytes: limits.maxFileBytes
     }, {
-      beforeStat: async (path) => runBeforeRepositoryStatHook(options, path, budget),
-      beforeOpen: async (path) => runBeforeRepositoryContentHook(options, path, budget)
+      beforeStat: async (path) => runBeforeRepositoryStatHook(options2, path, budget),
+      beforeOpen: async (path) => runBeforeRepositoryContentHook(options2, path, budget)
     })));
     let deadlineReached = false;
     for (const result of results) {
@@ -19708,8 +19712,8 @@ async function indexScopes(base, scopes, options, budget = createScopeOperationB
     omissions: state.omissions.sort((left, right) => left.path.localeCompare(right.path, "en-US") || left.reason.localeCompare(right.reason, "en-US"))
   };
 }
-async function index(scope3, options, budget) {
-  return indexScopes(scope3, [scope3], options, budget);
+async function index(scope3, options2, budget) {
+  return indexScopes(scope3, [scope3], options2, budget);
 }
 function repositoryPath2(path) {
   return path.replaceAll("\\", "/");
@@ -19733,11 +19737,11 @@ function differences(current, previous, budget) {
   const deleted = [...priorByKey.entries()].flatMap(([key, value]) => currentByKey.has(key) ? [] : [value.path]).sort();
   return { changed, new: fresh, deleted };
 }
-async function finalizeScan(scope3, indexed, chunks, omissions, scopePaths, previousSnapshot, options, persistIndex = true, budget = createScopeOperationBudget(options)) {
+async function finalizeScan(scope3, indexed, chunks, omissions, scopePaths, previousSnapshot, options2, persistIndex = true, budget = createScopeOperationBudget(options2)) {
   const fingerprints = Object.fromEntries(indexed.map((file) => [file.path, file.fingerprint]));
   const changeSet = differences(fingerprints, previousSnapshot, budget);
   const snapshot2 = { ...scope3, files: fingerprints, ...changeSet };
-  const repository = await gitMetadata(scope3.repositoryRoot, options, budget);
+  const repository = await gitMetadata(scope3.repositoryRoot, options2, budget);
   const scopeKey = scopePathsKey(scopePaths);
   const cursorScopeKey = scopeCursorKey(scope3.root, scopeKey);
   const modules = scopeCandidateModulesForFiles(indexed);
@@ -19748,11 +19752,11 @@ async function finalizeScan(scope3, indexed, chunks, omissions, scopePaths, prev
     candidateModules: modules,
     omissions
   });
-  const now = options.now?.() ?? Date.now();
+  const now = options2.now?.() ?? Date.now();
   let snapshotExpiresAt = now + cursorMaximumLifetimeMs;
   if (persistIndex) {
     const persisted = await persistScopeIndex({
-      options,
+      options: options2,
       projectRoot: scope3.root,
       scopePaths,
       snapshotId,
@@ -19782,9 +19786,9 @@ async function finalizeScan(scope3, indexed, chunks, omissions, scopePaths, prev
     cursorScopeKey
   };
 }
-async function scan(input, options = {}, persistIndex = true, budget = createScopeOperationBudget(options)) {
-  const scope3 = await resolveScope(input, options, budget);
-  const indexedResult = await index(scope3, options, budget);
+async function scan(input, options2 = {}, persistIndex = true, budget = createScopeOperationBudget(options2)) {
+  const scope3 = await resolveScope(input, options2, budget);
+  const indexedResult = await index(scope3, options2, budget);
   return finalizeScan(
     scope3,
     indexedResult.files,
@@ -19792,14 +19796,14 @@ async function scan(input, options = {}, persistIndex = true, budget = createSco
     indexedResult.omissions,
     [input.root ? repositoryPath2(input.path ?? ".") : "."],
     input.previousSnapshot,
-    options,
+    options2,
     persistIndex,
     budget
   );
 }
-async function snapshotForFingerprint(input, options = {}, budget = createScopeOperationBudget(options)) {
-  const scope3 = await resolveScope(input, options, budget);
-  const indexedResult = await index(scope3, options, budget);
+async function snapshotForFingerprint(input, options2 = {}, budget = createScopeOperationBudget(options2)) {
+  const scope3 = await resolveScope(input, options2, budget);
+  const indexedResult = await index(scope3, options2, budget);
   return (await finalizeScan(
     scope3,
     indexedResult.files,
@@ -19807,7 +19811,7 @@ async function snapshotForFingerprint(input, options = {}, budget = createScopeO
     indexedResult.omissions,
     [input.path ?? "."],
     void 0,
-    options,
+    options2,
     false,
     budget
   )).snapshot;
@@ -19827,24 +19831,24 @@ async function resolveSelectedScope(base, path, budget) {
   if (!isInside(base.root, target)) throw new Error(`Selected scope path resolves outside the supplied root: ${path}`);
   return { ...base, target };
 }
-async function scanSelectedPaths(root, requestedPaths, previousSnapshot, options, persistIndex = true, budget = createScopeOperationBudget(options)) {
+async function scanSelectedPaths(root, requestedPaths, previousSnapshot, options2, persistIndex = true, budget = createScopeOperationBudget(options2)) {
   budget.deadline.check();
   if (requestedPaths.length > budget.maxFiles) {
     throw new Error(`Selected scope paths exceed the file limit of ${budget.maxFiles}`);
   }
   const paths = [...new Set(requestedPaths.map(repositoryPath2))].sort((left, right) => left.localeCompare(right));
-  if (paths.length === 0 || paths.includes(".")) return scan({ root, previousSnapshot }, options, persistIndex, budget);
+  if (paths.length === 0 || paths.includes(".")) return scan({ root, previousSnapshot }, options2, persistIndex, budget);
   for (const path of paths) {
     if (!safeRepositoryPath(path)) throw new Error(`Selected scope path is not a safe repository path: ${path}`);
   }
-  const base = await resolveScope({ root }, options, budget);
+  const base = await resolveScope({ root }, options2, budget);
   const selectedScopes = [];
   for (let start = 0; start < paths.length; start += 8) {
     budget.deadline.check();
     const batch = await Promise.all(paths.slice(start, start + 8).map((path) => resolveSelectedScope(base, path, budget)));
     selectedScopes.push(...batch.filter((scope3) => Boolean(scope3)));
   }
-  const indexed = await indexScopes(base, selectedScopes, options, budget);
+  const indexed = await indexScopes(base, selectedScopes, options2, budget);
   return finalizeScan(
     base,
     indexed.files,
@@ -19852,7 +19856,7 @@ async function scanSelectedPaths(root, requestedPaths, previousSnapshot, options
     indexed.omissions,
     paths,
     previousSnapshot,
-    options,
+    options2,
     persistIndex,
     budget
   );
@@ -19873,24 +19877,24 @@ function boundedInteger(value, fallback, maximum, name) {
   }
   return Number(value);
 }
-async function manifestFor(scope3, options, budget) {
+async function manifestFor(scope3, options2, budget) {
   const packRoot = await safePackRoot(scope3);
   if (!packRoot) return void 0;
   for (const name of ["manifest.json", "project-design-manifest.json"]) {
     const candidate = await safeManifestFile(packRoot, name);
     if (candidate.kind === "missing") continue;
     if (candidate.kind === "unsafe") return void 0;
-    const bytes = await readBoundedRepositoryMetadata(candidate.path, packRoot.canonical, options, budget);
+    const bytes = await readBoundedRepositoryMetadata(candidate.path, packRoot.canonical, options2, budget);
     if (!bytes) return void 0;
     try {
       const parsed = JSON.parse(decodeFatalUtf8(bytes));
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return void 0;
       const raw = parsed;
-      const limits = resolveKeeperLimits(options.limits).pack;
+      const limits = resolveKeeperLimits(options2.limits).pack;
       if (Array.isArray(raw.documents) && raw.documents.length > limits.maxDocuments) {
         throw new Error(`Pack documents exceed the limit of ${limits.maxDocuments}`);
       }
-      const records = boundedPackRecords(raw.records, options, budget);
+      const records = boundedPackRecords(raw.records, options2, budget);
       return {
         records,
         documents: Array.isArray(raw.documents) ? raw.documents.filter((item) => typeof item === "object" && item !== null) : [],
@@ -19905,9 +19909,9 @@ async function manifestFor(scope3, options, budget) {
   }
   return void 0;
 }
-function boundedPackRecords(value, options, budget) {
+function boundedPackRecords(value, options2, budget) {
   if (!Array.isArray(value)) return [];
-  const limits = resolveKeeperLimits(options.limits).pack;
+  const limits = resolveKeeperLimits(options2.limits).pack;
   if (value.length > limits.maxRecords) throw new Error(`Pack records exceed the limit of ${limits.maxRecords}`);
   const records = [];
   for (const item of value) {
@@ -20107,13 +20111,13 @@ function pathApplies(candidate, requested) {
   const requestedKey = pathKey(requested).replace(/\/$/u, "");
   return candidateKey === requestedKey || candidateKey.startsWith(`${requestedKey}/`) || requestedKey.startsWith(`${candidateKey}/`);
 }
-function pathSelector(paths, budget, options) {
+function pathSelector(paths, budget, options2) {
   const root = { terminal: false, children: /* @__PURE__ */ new Map() };
   for (const path of paths) {
-    consumeSelectorWork(budget, options, "record-filter");
+    consumeSelectorWork(budget, options2, "record-filter");
     let node = root;
     for (const segment of pathKey(path).replace(/\/$/u, "").split("/")) {
-      consumeSelectorWork(budget, options, "record-filter");
+      consumeSelectorWork(budget, options2, "record-filter");
       let child = node.children.get(segment);
       if (!child) {
         child = { terminal: false, children: /* @__PURE__ */ new Map() };
@@ -20125,10 +20129,10 @@ function pathSelector(paths, budget, options) {
   }
   return root;
 }
-function pathSelectorMatches(selector, candidate, budget, options) {
+function pathSelectorMatches(selector, candidate, budget, options2) {
   let node = selector;
   for (const segment of pathKey(candidate).split("/")) {
-    consumeSelectorWork(budget, options, "record-filter");
+    consumeSelectorWork(budget, options2, "record-filter");
     if (node.terminal) return true;
     const child = node.children.get(segment);
     if (!child) return false;
@@ -20156,36 +20160,36 @@ function chunkLookup(chunks) {
 function referencedChunk(chunks, reference) {
   return chunks.get(chunkKey(reference.path, reference.line));
 }
-function queryMatchesRecord(record2, queryTerm, chunks, budget, options) {
+function queryMatchesRecord(record2, queryTerm, chunks, budget, options2) {
   if (!queryTerm) return true;
-  consumeSelectorWork(budget, options, "record-filter");
+  consumeSelectorWork(budget, options2, "record-filter");
   if (textOf(record2).includes(queryTerm)) return true;
   budget.deadline.check();
   for (const evidence of recordEvidence(record2)) {
-    consumeSelectorWork(budget, options, "record-filter");
+    consumeSelectorWork(budget, options2, "record-filter");
     if (referencedChunk(chunks, evidence)?.text.toLocaleLowerCase().includes(queryTerm)) return true;
   }
   return false;
 }
-function matchingRecords(manifest2, query, paths, modules, chunks, options, budget) {
+function matchingRecords(manifest2, query, paths, modules, chunks, options2, budget) {
   if (!manifest2) return [];
   const queryTerm = query.toLocaleLowerCase();
   const pathTerms = paths.filter(Boolean);
-  const selectedPaths = pathTerms.length > 0 ? pathSelector(pathTerms, budget, options) : void 0;
+  const selectedPaths = pathTerms.length > 0 ? pathSelector(pathTerms, budget, options2) : void 0;
   const moduleTerms = /* @__PURE__ */ new Set();
   for (const term of modules.filter(Boolean)) {
-    consumeSelectorWork(budget, options, "record-filter");
+    consumeSelectorWork(budget, options2, "record-filter");
     moduleTerms.add(term.toLocaleLowerCase("en-US"));
   }
   const indexedChunks = chunkLookup(chunks);
   if (!queryTerm && !selectedPaths && moduleTerms.size === 0) return [];
   const matches = [];
   for (const record2 of manifest2.records) {
-    consumeSelectorWork(budget, options, "record-filter");
+    consumeSelectorWork(budget, options2, "record-filter");
     let pathsMatch = !selectedPaths;
     if (selectedPaths) {
       for (const path of recordPaths(record2)) {
-        if (pathSelectorMatches(selectedPaths, path, budget, options)) {
+        if (pathSelectorMatches(selectedPaths, path, budget, options2)) {
           pathsMatch = true;
           break;
         }
@@ -20195,23 +20199,23 @@ function matchingRecords(manifest2, query, paths, modules, chunks, options, budg
     let modulesMatch = moduleTerms.size === 0;
     if (!modulesMatch) {
       for (const module of recordModules(record2)) {
-        consumeSelectorWork(budget, options, "record-filter");
+        consumeSelectorWork(budget, options2, "record-filter");
         if (moduleTerms.has(module.toLocaleLowerCase("en-US"))) {
           modulesMatch = true;
           break;
         }
       }
     }
-    if (modulesMatch && queryMatchesRecord(record2, queryTerm, indexedChunks, budget, options)) matches.push(record2);
+    if (modulesMatch && queryMatchesRecord(record2, queryTerm, indexedChunks, budget, options2)) matches.push(record2);
   }
   return matches;
 }
-function filteredRecords(records, domain, status, options, budget) {
+function filteredRecords(records, domain, status, options2, budget) {
   const domains = new Set(asArray(domain).map((value) => value.toLocaleLowerCase("en-US")));
   const statuses = new Set(asArray(status).map((value) => value.toLocaleLowerCase("en-US")));
   const matches = [];
   for (const record2 of records) {
-    consumeSelectorWork(budget, options, "record-filter");
+    consumeSelectorWork(budget, options2, "record-filter");
     const recordDomains = asArray(record2.domain ?? record2.domains);
     const recordStatuses = asArray(record2.status ?? record2.statuses);
     const domainMatches = domains.size === 0 || recordDomains.some((value) => domains.has(value.toLocaleLowerCase("en-US")));
@@ -20252,7 +20256,7 @@ function sameCanonicalAbsolutePath(left, right) {
 function sameRepositoryFileIdentity(left, right) {
   return left.dev === right.dev && left.ino === right.ino && left.uid === right.uid && left.gid === right.gid && left.mode === right.mode && left.nlink === right.nlink && left.mtimeNs === right.mtimeNs && left.ctimeNs === right.ctimeNs && left.isFile() && right.isFile() && !left.isSymbolicLink() && !right.isSymbolicLink();
 }
-async function readBoundedRepositoryMetadata(lexicalPath, allowedRoot, options, budget) {
+async function readBoundedRepositoryMetadata(lexicalPath, allowedRoot, options2, budget) {
   budget.deadline.check();
   let initial;
   let canonicalPath;
@@ -20269,12 +20273,12 @@ async function readBoundedRepositoryMetadata(lexicalPath, allowedRoot, options, 
   const size = Number(initial.size);
   if (!Number.isSafeInteger(size) || size < 0) throw new Error("Scope metadata file has an invalid byte length");
   budget.repositoryFiles.consume();
-  const maxFileBytes = Math.min(managedReadLimits.maxFileBytes, options.limits?.scan?.maxFileBytes ?? Infinity);
+  const maxFileBytes = Math.min(managedReadLimits.maxFileBytes, options2.limits?.scan?.maxFileBytes ?? Infinity);
   if (size > maxFileBytes) {
     throw new Error(`Scope metadata file bytes exceed the per-file limit of ${maxFileBytes}`);
   }
   budget.repositoryBytes.consume(size);
-  await runBeforeRepositoryContentHook(options, lexicalPath, budget);
+  await runBeforeRepositoryContentHook(options2, lexicalPath, budget);
   let handle;
   try {
     handle = await open5(lexicalPath, "r");
@@ -20348,11 +20352,11 @@ async function safeManifestFile(packRoot, name) {
     return { kind: "unsafe" };
   }
 }
-async function safeDocumentRoute(root, packRoot, document, options, budget) {
+async function safeDocumentRoute(root, packRoot, document, options2, budget) {
   if (typeof document.path !== "string" || !safeRepositoryPath(document.path) || !document.path.startsWith("docs/project-design/") || !document.path.endsWith(".md")) return void 0;
   const lexicalPath = resolve5(root, document.path);
   if (!isInside(packRoot.lexical, lexicalPath)) return void 0;
-  const bytes = await readBoundedRepositoryMetadata(lexicalPath, packRoot.canonical, options, budget);
+  const bytes = await readBoundedRepositoryMetadata(lexicalPath, packRoot.canonical, options2, budget);
   if (!bytes) return void 0;
   try {
     const markdown = decodeFatalUtf8(bytes);
@@ -20372,7 +20376,7 @@ async function safeDocumentRoute(root, packRoot, document, options, budget) {
     return void 0;
   }
 }
-async function documentsForContext(scope3, manifest2, related, query, paths, options, budget) {
+async function documentsForContext(scope3, manifest2, related, query, paths, options2, budget) {
   if (!manifest2) return [];
   if (manifest2.documents.length > budget.maxFiles) {
     throw new Error(`Pack documents exceed the file limit of ${budget.maxFiles}`);
@@ -20383,7 +20387,7 @@ async function documentsForContext(scope3, manifest2, related, query, paths, opt
   const routed = [];
   for (let start = 0; start < manifest2.documents.length; start += 8) {
     budget.deadline.check();
-    const batch = await Promise.all(manifest2.documents.slice(start, start + 8).map((document) => safeDocumentRoute(scope3.root, packRoot, document, options, budget)));
+    const batch = await Promise.all(manifest2.documents.slice(start, start + 8).map((document) => safeDocumentRoute(scope3.root, packRoot, document, options2, budget)));
     routed.push(...batch.filter((route) => Boolean(route)));
   }
   const queryTerm = query.toLocaleLowerCase();
@@ -20397,7 +20401,7 @@ function assertContinuationCursorCurrent(cursor, now) {
   }
   assertCursorCurrent(cursor, now);
 }
-function evidenceForContext(chunks, query, requestedPaths, requestedModules, related, modules, limit, options, budget) {
+function evidenceForContext(chunks, query, requestedPaths, requestedModules, related, modules, limit, options2, budget) {
   const indexedChunks = chunkLookup(chunks);
   const seen = /* @__PURE__ */ new Set();
   const selected2 = [];
@@ -20405,7 +20409,7 @@ function evidenceForContext(chunks, query, requestedPaths, requestedModules, rel
   for (const record2 of related) {
     for (const reference of recordEvidence(record2)) {
       sawReference = true;
-      consumeSelectorWork(budget, options, "reference-index");
+      consumeSelectorWork(budget, options2, "reference-index");
       const key = chunkKey(reference.path, reference.line);
       if (seen.has(key)) continue;
       seen.add(key);
@@ -20418,24 +20422,24 @@ function evidenceForContext(chunks, query, requestedPaths, requestedModules, rel
   const requestedModuleSet = new Set(requestedModules.map((requested) => requested.toLocaleLowerCase("en-US")));
   const modulePaths = [];
   for (const module of modules) {
-    consumeSelectorWork(budget, options, "record-filter");
+    consumeSelectorWork(budget, options2, "record-filter");
     const id2 = module.id.toLocaleLowerCase("en-US");
     let applies = requestedModuleSet.has(id2);
     for (let separator = id2.indexOf("."); !applies && separator >= 0; separator = id2.indexOf(".", separator + 1)) {
-      consumeSelectorWork(budget, options, "record-filter");
+      consumeSelectorWork(budget, options2, "record-filter");
       applies = requestedModuleSet.has(id2.slice(separator + 1));
     }
     if (applies) modulePaths.push(...module.paths);
   }
   const allowed2 = [...requestedPaths, ...modulePaths];
-  const selectedPaths = allowed2.length > 0 ? pathSelector(allowed2, budget, options) : void 0;
+  const selectedPaths = allowed2.length > 0 ? pathSelector(allowed2, budget, options2) : void 0;
   const queryTerm = query.toLocaleLowerCase();
   const filtered = [];
   for (const chunk of chunks) {
-    consumeSelectorWork(budget, options, "chunk-filter");
+    consumeSelectorWork(budget, options2, "chunk-filter");
     if (queryTerm && !chunk.text.toLocaleLowerCase().includes(queryTerm)) continue;
     if (!selectedPaths && !queryTerm) continue;
-    if (selectedPaths && !pathSelectorMatches(selectedPaths, chunk.path, budget, options)) continue;
+    if (selectedPaths && !pathSelectorMatches(selectedPaths, chunk.path, budget, options2)) continue;
     filtered.push(chunk);
   }
   return filtered.sort((left, right) => {
@@ -20465,8 +20469,8 @@ function explicitDriftScopePaths(input, budget) {
   const previous = input.previousSnapshot ?? input.sourceRevision ?? pack?.sourceRevision;
   const selected2 = declaredScopePaths(pack, previous, budget);
   if (selected2.length === 0) return void 0;
-  const normalized3 = [...new Set(selected2.map(repositoryPath2))].sort((left, right) => left.localeCompare(right));
-  return normalized3.includes(".") ? ["."] : normalized3;
+  const normalized4 = [...new Set(selected2.map(repositoryPath2))].sort((left, right) => left.localeCompare(right));
+  return normalized4.includes(".") ? ["."] : normalized4;
 }
 function driftRequestScopeSelection(input, budget) {
   const explicit = explicitDriftScopePaths(input, budget);
@@ -20483,9 +20487,9 @@ function driftRequestScopeSelection(input, budget) {
 function driftRequestCursorScopeKey(root, selection) {
   return scopeCursorKey(root, scopePathsKey([`@drift-request:${selection.mode}`, ...selection.scopePaths]));
 }
-async function driftContinuationScopeBinding(input, options) {
+async function driftContinuationScopeBinding(input, options2) {
   const binding = await continuationScopeBinding(scopeInput(input));
-  const selection = driftRequestScopeSelection(input, createScopeOperationBudget(options));
+  const selection = driftRequestScopeSelection(input, createScopeOperationBudget(options2));
   return {
     ...binding,
     scopePaths: selection.scopePaths,
@@ -20503,7 +20507,7 @@ function driftCursorStorageBinding(root, cursorSnapshotId, legacyCursorScopeKey)
 function publicScopePaths(input, root, internalScopePaths) {
   return input.root === void 0 && input.path !== void 0 ? [root] : [...internalScopePaths];
 }
-async function scanScope(input, options = {}) {
+async function scanScope(input, options2 = {}) {
   const view = scanView(input.view);
   const cursor = typeof input.cursor === "string" ? input.cursor : input.cursor === void 0 ? void 0 : (() => {
     throw new Error("Scan cursor must be a string");
@@ -20511,15 +20515,15 @@ async function scanScope(input, options = {}) {
   if (cursor !== void 0) {
     if (view === "summary") throw new Error("A scan cursor requires files or evidence view");
     const binding = await continuationScopeBinding(input);
-    const now2 = options.now?.() ?? Date.now();
-    const codec2 = await createCursorCodec(options, binding.root);
+    const now2 = options2.now?.() ?? Date.now();
+    const codec2 = await createCursorCodec(options2, binding.root);
     const decoded = codec2.decode(cursor, parseScopeCursorPayload);
     assertContinuationCursorCurrent(decoded, now2);
     if (decoded.scopeKey !== binding.cursorScopeKey || decoded.view !== view) {
       throw new Error("Scan cursor does not belong to this root, scope, or view");
     }
     const loaded = await loadScopeIndex({
-      options,
+      options: options2,
       projectRoot: binding.root,
       scopeKey: decoded.scopeKey,
       snapshotId: decoded.snapshotId,
@@ -20570,7 +20574,7 @@ async function scanScope(input, options = {}) {
     });
     return { ...base2, ...page2 };
   }
-  const result = await scan(input, options);
+  const result = await scan(input, options2);
   const base = {
     schemaVersion: 2,
     snapshotId: result.snapshotId,
@@ -20583,8 +20587,8 @@ async function scanScope(input, options = {}) {
     return base;
   }
   const limit = scanLimit(input.limit);
-  const now = options.now?.() ?? Date.now();
-  const codec = await createCursorCodec(options, result.root);
+  const now = options2.now?.() ?? Date.now();
+  const codec = await createCursorCodec(options2, result.root);
   const expiresAt = result.snapshotExpiresAt;
   if (view === "files") {
     const files = result.indexedFiles;
@@ -20618,23 +20622,23 @@ async function scanScope(input, options = {}) {
   });
   return { ...base, ...page };
 }
-async function snapshot(input, options = {}) {
-  return (await scan(input, options)).snapshot;
+async function snapshot(input, options2 = {}) {
+  return (await scan(input, options2)).snapshot;
 }
-function filterEvidenceChunks(chunks, query, referenceRecords, limit, options, budget) {
+function filterEvidenceChunks(chunks, query, referenceRecords, limit, options2, budget) {
   let referenced;
   if (referenceRecords) {
     referenced = /* @__PURE__ */ new Set();
     for (const record2 of referenceRecords) {
       for (const reference of recordEvidence(record2)) {
-        consumeSelectorWork(budget, options, "reference-index");
+        consumeSelectorWork(budget, options2, "reference-index");
         referenced.add(chunkKey(reference.path, reference.line));
       }
     }
   }
   const matches = [];
   for (const chunk of chunks) {
-    consumeSelectorWork(budget, options, "chunk-filter");
+    consumeSelectorWork(budget, options2, "chunk-filter");
     if (chunk.text.includes(query) && (!referenced || referenced.has(chunkKey(chunk.path, chunk.line)))) {
       matches.push(chunk);
       if (matches.length >= limit) break;
@@ -20642,41 +20646,41 @@ function filterEvidenceChunks(chunks, query, referenceRecords, limit, options, b
   }
   return matches;
 }
-async function searchEvidence(input, options = {}) {
+async function searchEvidence(input, options2 = {}) {
   const query = typeof input.query === "string" ? input.query : "";
   if (!query) return { matches: [] };
-  const budget = createScopeOperationBudget(options);
-  const result = await scan(scopeInput(input), options, true, budget);
-  const manifest2 = await manifestFor(result, options, budget);
+  const budget = createScopeOperationBudget(options2);
+  const result = await scan(scopeInput(input), options2, true, budget);
+  const manifest2 = await manifestFor(result, options2, budget);
   const domains = input.domain ?? input.domains;
   const statuses = input.status ?? input.statuses;
   if (asArray(domains).length === 0 && asArray(statuses).length === 0) {
-    return { matches: filterEvidenceChunks(result.chunks, query, void 0, 100, options, budget) };
+    return { matches: filterEvidenceChunks(result.chunks, query, void 0, 100, options2, budget) };
   }
   const records = filteredRecords(
-    matchingRecords(manifest2, query, [], [], result.chunks, options, budget),
+    matchingRecords(manifest2, query, [], [], result.chunks, options2, budget),
     domains,
     statuses,
-    options,
+    options2,
     budget
   );
   return {
-    matches: filterEvidenceChunks(result.chunks, query, records, 100, options, budget)
+    matches: filterEvidenceChunks(result.chunks, query, records, 100, options2, budget)
   };
 }
-async function queryContext(input, options = {}) {
+async function queryContext(input, options2 = {}) {
   const query = typeof input.query === "string" ? input.query : "";
   const paths = asArray(input.paths);
   const modules = asArray(input.modules ?? input.module);
   const maxRecords = boundedInteger(input.maxRecords, 20, 100, "maxRecords");
   const maxEvidence = boundedInteger(input.maxEvidence, 100, 500, "maxEvidence");
-  const budget = createScopeOperationBudget(options);
-  const scope3 = await resolveScope(scopeInput(input), options, budget);
-  const manifest2 = await manifestFor(scope3, options, budget);
+  const budget = createScopeOperationBudget(options2);
+  const scope3 = await resolveScope(scopeInput(input), options2, budget);
+  const manifest2 = await manifestFor(scope3, options2, budget);
   const evidencePaths3 = manifest2 ? manifestEvidencePaths(manifest2, budget) : [];
-  const result = manifest2 && evidencePaths3.length > 0 ? await scanSelectedPaths(scope3.root, evidencePaths3, manifest2.sourceRevision, options, false, budget) : await scan(scopeInput(input), options, false, budget);
-  const related = matchingRecords(manifest2, query, paths, modules, result.chunks, options, budget).slice(0, maxRecords);
-  const verified = freshnessFor(result, manifest2?.sourceRevision, related, options.now ?? Date.now, manifest2?.schemaVersion);
+  const result = manifest2 && evidencePaths3.length > 0 ? await scanSelectedPaths(scope3.root, evidencePaths3, manifest2.sourceRevision, options2, false, budget) : await scan(scopeInput(input), options2, false, budget);
+  const related = matchingRecords(manifest2, query, paths, modules, result.chunks, options2, budget).slice(0, maxRecords);
+  const verified = freshnessFor(result, manifest2?.sourceRevision, related, options2.now ?? Date.now, manifest2?.schemaVersion);
   const currentStates = verified.records.filter((state) => {
     const lifecycle = state.record.lifecycle;
     const terminal = state.record.status === "superseded" || lifecycle && typeof lifecycle === "object" && !Array.isArray(lifecycle) && lifecycle.state === "terminal";
@@ -20693,8 +20697,8 @@ async function queryContext(input, options = {}) {
     return [];
   });
   const hasOnlyWithheldMatches = related.length > 0 && currentRecords.length === 0;
-  const context = hasOnlyWithheldMatches ? [] : evidenceForContext(result.chunks, query, paths, modules, currentRecords, result.candidateModules, maxEvidence, options, budget);
-  const documents = hasOnlyWithheldMatches ? [] : await documentsForContext(result, manifest2, currentRecords, query, paths, options, budget);
+  const context = hasOnlyWithheldMatches ? [] : evidenceForContext(result.chunks, query, paths, modules, currentRecords, result.candidateModules, maxEvidence, options2, budget);
+  const documents = hasOnlyWithheldMatches ? [] : await documentsForContext(result, manifest2, currentRecords, query, paths, options2, budget);
   return {
     context,
     records: currentStates.map((state) => ({ ...state, record: recordSummary(state.record) })),
@@ -20712,7 +20716,7 @@ async function queryContext(input, options = {}) {
     freshness: verified.freshness
   };
 }
-async function detectDrift(input, options = {}) {
+async function detectDrift(input, options2 = {}) {
   const view = input.view ?? "summary";
   if (view !== "summary" && view !== "details") throw new Error("Drift view must be summary or details");
   const cursor = typeof input.cursor === "string" ? input.cursor : input.cursor === void 0 ? void 0 : (() => {
@@ -20720,9 +20724,9 @@ async function detectDrift(input, options = {}) {
   })();
   if (cursor !== void 0) {
     if (view !== "details") throw new Error("A drift cursor requires details view");
-    const binding = await driftContinuationScopeBinding(input, options);
-    const now2 = options.now?.() ?? Date.now();
-    const codec = await createCursorCodec(options, binding.root);
+    const binding = await driftContinuationScopeBinding(input, options2);
+    const now2 = options2.now?.() ?? Date.now();
+    const codec = await createCursorCodec(options2, binding.root);
     const decoded = codec.decode(cursor, parseScopeCursorPayload);
     assertContinuationCursorCurrent(decoded, now2);
     if (decoded.scopeKey !== binding.cursorScopeKey || decoded.view !== "details") {
@@ -20730,7 +20734,7 @@ async function detectDrift(input, options = {}) {
     }
     const storage = driftCursorStorageBinding(binding.root, decoded.snapshotId, decoded.scopeKey);
     const loaded = await loadScopeIndex({
-      options,
+      options: options2,
       projectRoot: binding.root,
       scopeKey: storage.cursorScopeKey,
       snapshotId: storage.snapshotId,
@@ -20756,12 +20760,12 @@ async function detectDrift(input, options = {}) {
     return { ...loaded.driftSummary, ...page2 };
   }
   const source = scopeInput(input);
-  const budget = createScopeOperationBudget(options);
-  const scope3 = await resolveScope(source, options, budget);
-  const manifest2 = await manifestFor(scope3, options, budget);
+  const budget = createScopeOperationBudget(options2);
+  const scope3 = await resolveScope(source, options2, budget);
+  const manifest2 = await manifestFor(scope3, options2, budget);
   const pack = typeof input.pack === "object" && input.pack !== null ? input.pack : void 0;
-  const directPackRecords = pack ? boundedPackRecords(pack.records, options, budget) : void 0;
-  const packLimits = resolveKeeperLimits(options.limits).pack;
+  const directPackRecords = pack ? boundedPackRecords(pack.records, options2, budget) : void 0;
+  const packLimits = resolveKeeperLimits(options2.limits).pack;
   const rawRequiredEvidence = pack?.requiredEvidence ?? input.requiredEvidence;
   if (Array.isArray(rawRequiredEvidence) && rawRequiredEvidence.length > packLimits.maxEvidencePerRecord) {
     throw new Error(`Pack required evidence exceeds the limit of ${packLimits.maxEvidencePerRecord}`);
@@ -20769,7 +20773,7 @@ async function detectDrift(input, options = {}) {
   const previousSnapshot = input.previousSnapshot ?? input.sourceRevision ?? pack?.sourceRevision ?? manifest2?.sourceRevision;
   const hasDeclaredPackRevision = input.sourceRevision !== void 0 || pack?.sourceRevision !== void 0 || manifest2?.sourceRevision !== void 0 || pack?.scope !== void 0 || manifest2?.scope !== void 0;
   const scopePaths = hasDeclaredPackRevision ? declaredScopePaths(pack ?? manifest2, previousSnapshot, budget) : [];
-  const result = scopePaths.length > 0 ? await scanSelectedPaths(scope3.root, scopePaths, previousSnapshot, options, false, budget) : await scan({ ...source, previousSnapshot }, options, false, budget);
+  const result = scopePaths.length > 0 ? await scanSelectedPaths(scope3.root, scopePaths, previousSnapshot, options2, false, budget) : await scan({ ...source, previousSnapshot }, options2, false, budget);
   const requiredEvidence = asArray(rawRequiredEvidence);
   const compatibilityWork = new CounterBudget("Drift compatibility evidence work", Math.max(1024, budget.maxEvidence * 8));
   const compatibilityDrift = [];
@@ -20833,15 +20837,15 @@ async function detectDrift(input, options = {}) {
       const fileEvidence = evidenceByPath.get(key) ?? /* @__PURE__ */ new Map();
       const span = evidence.endLine - evidence.startLine + 1;
       const excerptAt = (startLine) => {
-        const parts = [];
+        const parts2 = [];
         for (let offset = 0; offset < span; offset += 1) {
           relocationWork.consume();
           budget.deadline.check();
           const chunk = fileEvidence.get(startLine + offset);
           if (!chunk || chunk.truncated) return void 0;
-          parts.push(chunk.text);
+          parts2.push(chunk.text);
         }
-        return parts.join("\n");
+        return parts2.join("\n");
       };
       const current = excerptAt(evidence.startLine);
       if (current !== void 0 && sha256(Buffer.from(current, "utf8")) === evidence.excerptHash) continue;
@@ -20908,7 +20912,7 @@ async function detectDrift(input, options = {}) {
     driftSummary: summary2
   });
   const persisted = await persistScopeIndex({
-    options,
+    options: options2,
     projectRoot: result.root,
     scopePaths: result.scopePaths,
     snapshotId: result.snapshotId,
@@ -20920,12 +20924,12 @@ async function detectDrift(input, options = {}) {
     driftSummary: summary2
   });
   result.snapshotExpiresAt = persisted.expiresAt;
-  const now = options.now?.() ?? Date.now();
+  const now = options2.now?.() ?? Date.now();
   const requestScopeSelection = driftRequestScopeSelection(input, budget);
   const page = await pageItems({
     items: details,
     limit,
-    codec: await createCursorCodec(options, result.root),
+    codec: await createCursorCodec(options2, result.root),
     now,
     expiresAt: result.snapshotExpiresAt,
     cursor,
@@ -20936,14 +20940,14 @@ async function detectDrift(input, options = {}) {
   });
   return { ...summary2, ...page };
 }
-function createScopeService(options = {}) {
+function createScopeService(options2 = {}) {
   return {
     resolveScope,
-    scanScope: (input) => scanScope(input, options),
-    searchEvidence: (input) => searchEvidence(input, options),
-    detectDrift: (input) => detectDrift(input, options),
-    queryContext: (input) => queryContext(input, options),
-    snapshot: (input) => snapshot(input, options)
+    scanScope: (input) => scanScope(input, options2),
+    searchEvidence: (input) => searchEvidence(input, options2),
+    detectDrift: (input) => detectDrift(input, options2),
+    queryContext: (input) => queryContext(input, options2),
+    snapshot: (input) => snapshot(input, options2)
   };
 }
 
@@ -21061,8 +21065,8 @@ function deferLateOpenedHandleClose(pending) {
     void closing.catch(() => void 0);
   }).catch(() => void 0);
 }
-async function withinDeadline(deadline, context, operation, options = {}) {
-  const boundary = options.boundary ?? "operation";
+async function withinDeadline(deadline, context, operation, options2 = {}) {
+  const boundary = options2.boundary ?? "operation";
   const remaining = deadlineRemaining(deadline, `before ${context}`, boundary);
   let timer;
   try {
@@ -21113,8 +21117,8 @@ async function mandatoryClose(handle, deadline, context, blockedBy) {
   await withinDeadline(deadline, context, () => handle.close(), { boundary: "reconcile" });
 }
 function canonicalDigest(path) {
-  const normalized3 = process.platform === "win32" ? path.toLocaleLowerCase("en-US") : path;
-  return createHash5("sha256").update(normalized3, "utf8").digest("hex");
+  const normalized4 = process.platform === "win32" ? path.toLocaleLowerCase("en-US") : path;
+  return createHash5("sha256").update(normalized4, "utf8").digest("hex");
 }
 function lockPath(layout, projectDigest2) {
   return join5(layout.locks, `task8-${projectDigest2}.lock`);
@@ -21813,26 +21817,26 @@ async function renewLease(layout, path, observed, now, deadline, hooks = {}) {
 function wait(milliseconds) {
   return new Promise((accept) => setTimeout(accept, milliseconds));
 }
-async function retryAcquire(options, deadline, path, reason) {
-  if (options.beforeAcquireRetry) {
+async function retryAcquire(options2, deadline, path, reason) {
+  if (options2.beforeAcquireRetry) {
     await withinDeadline(
       deadline,
       `${reason} retry hook`,
-      () => options.beforeAcquireRetry(path, reason)
+      () => options2.beforeAcquireRetry(path, reason)
     );
   }
   const remaining = deadlineRemaining(deadline, `before ${reason} retry wait`);
   await withinDeadline(
     deadline,
     `${reason} retry wait`,
-    () => options.waitForRetry(Math.min(pollingIntervalMs, remaining))
+    () => options2.waitForRetry(Math.min(pollingIntervalMs, remaining))
   );
 }
-async function acquireLease(options, deadline, path, projectDigest2) {
+async function acquireLease(options2, deadline, path, projectDigest2) {
   for (; ; ) {
     deadlineRemaining(deadline, "before an acquisition iteration");
     deadlineRemaining(deadline, "before acquisition wall-clock sample");
-    const createdAtMs = wallTime(options.now);
+    const createdAtMs = wallTime(options2.now);
     deadlineRemaining(deadline, "after acquisition wall-clock sample");
     deadlineRemaining(deadline, "before acquisition nonce generation");
     const owner = {
@@ -21841,18 +21845,18 @@ async function acquireLease(options, deadline, path, projectDigest2) {
       nonce: randomBytes4(16).toString("hex"),
       createdAtMs,
       renewedAtMs: createdAtMs,
-      leaseMs: options.leaseMs,
+      leaseMs: options2.leaseMs,
       projectDigest: projectDigest2
     };
     deadlineRemaining(deadline, "after acquisition nonce generation");
     deadlineRemaining(deadline, "before exclusive creation");
-    const created = await createLease(options.layout, path, owner, deadline, options);
+    const created = await createLease(options2.layout, path, owner, deadline, options2);
     if (created) {
       let deadlineError;
       try {
         deadlineRemaining(deadline, "after exclusive creation");
-        if (options.afterLeaseCreate) {
-          await withinDeadline(deadline, "post-create hook", () => options.afterLeaseCreate(path));
+        if (options2.afterLeaseCreate) {
+          await withinDeadline(deadline, "post-create hook", () => options2.afterLeaseCreate(path));
         }
       } catch (error2) {
         deadlineError = error2;
@@ -21873,7 +21877,7 @@ async function acquireLease(options, deadline, path, projectDigest2) {
           );
         }
         try {
-          await removeObservedLease(options.layout, path, created, deadline, "reconcile", options);
+          await removeObservedLease(options2.layout, path, created, deadline, "reconcile", options2);
         } catch (releaseError) {
           throw new AggregateError(
             [deadlineError, releaseError],
@@ -21886,11 +21890,11 @@ async function acquireLease(options, deadline, path, projectDigest2) {
       return { path, observed: created };
     }
     deadlineRemaining(deadline, "after exclusive-create conflict");
-    if (options.afterCreateConflict) {
+    if (options2.afterCreateConflict) {
       await withinDeadline(
         deadline,
         "exclusive-create conflict hook",
-        () => options.afterCreateConflict(path)
+        () => options2.afterCreateConflict(path)
       );
     }
     let occupied;
@@ -21898,14 +21902,14 @@ async function acquireLease(options, deadline, path, projectDigest2) {
       occupied = await withinDeadline(
         deadline,
         "conflicting lease observation",
-        () => optionalObservedLease(options.layout, path, projectDigest2, deadline, "operation", options)
+        () => optionalObservedLease(options2.layout, path, projectDigest2, deadline, "operation", options2)
       );
     } catch (error2) {
       if (deadlineFailure(error2)) throw error2;
       if (error2 instanceof InvalidProcessLeaseOwnerError) throw error2;
       if (!(error2 instanceof TransientProcessLeaseObservationError) && error2.code !== "ENOENT") throw error2;
       try {
-        await retryAcquire(options, deadline, path, "transient-observation");
+        await retryAcquire(options2, deadline, path, "transient-observation");
       } catch (retryError) {
         if (deadlineFailure(retryError)) throw retryError;
         throw new AggregateError(
@@ -21917,11 +21921,11 @@ async function acquireLease(options, deadline, path, projectDigest2) {
       continue;
     }
     if (!occupied) {
-      await retryAcquire(options, deadline, path, "missing-after-conflict");
+      await retryAcquire(options2, deadline, path, "missing-after-conflict");
       continue;
     }
     deadlineRemaining(deadline, "before observed-owner wall-clock sample");
-    const currentWallTime = wallTime(options.now);
+    const currentWallTime = wallTime(options2.now);
     deadlineRemaining(deadline, "after observed-owner wall-clock sample");
     if (currentWallTime < occupied.owner.renewedAtMs) {
       throw new Error("Project lease timestamp is in the future; refusing ambiguous lock state");
@@ -21937,21 +21941,21 @@ async function acquireLease(options, deadline, path, projectDigest2) {
         await withinDeadline(
           deadline,
           "dead-owner exact reclaim",
-          () => removeObservedLease(options.layout, path, occupied, deadline, "operation", options)
+          () => removeObservedLease(options2.layout, path, occupied, deadline, "operation", options2)
         );
-        await retryAcquire(options, deadline, path, "dead-reclaimed");
+        await retryAcquire(options2, deadline, path, "dead-reclaimed");
         continue;
       }
     }
-    await retryAcquire(options, deadline, path, "live-owner");
+    await retryAcquire(options2, deadline, path, "live-owner");
   }
 }
 async function withLocalQueue(key, deadline, operation) {
-  const normalized3 = process.platform === "win32" ? key.toLocaleLowerCase("en-US") : key;
-  let state = processLeaseQueues.get(normalized3);
+  const normalized4 = process.platform === "win32" ? key.toLocaleLowerCase("en-US") : key;
+  let state = processLeaseQueues.get(normalized4);
   if (!state) {
     state = { tail: Promise.resolve(), users: 0 };
-    processLeaseQueues.set(normalized3, state);
+    processLeaseQueues.set(normalized4, state);
   }
   state.users += 1;
   const predecessor = state.tail;
@@ -21967,47 +21971,47 @@ async function withLocalQueue(key, deadline, operation) {
   } finally {
     release();
     state.users -= 1;
-    if (state.users === 0 && processLeaseQueues.get(normalized3) === state) processLeaseQueues.delete(normalized3);
+    if (state.users === 0 && processLeaseQueues.get(normalized4) === state) processLeaseQueues.delete(normalized4);
   }
 }
-async function withProcessLease(options, operation) {
-  const timeoutMs = duration(options.timeoutMs, defaultTimeoutMs, "Project lease timeout");
-  const leaseMs = duration(options.leaseMs, defaultLeaseMs, "Project lease duration");
-  const monotonicNow = options.monotonicNow ?? (() => performance5.now());
-  const normalized3 = {
-    ...options,
+async function withProcessLease(options2, operation) {
+  const timeoutMs = duration(options2.timeoutMs, defaultTimeoutMs, "Project lease timeout");
+  const leaseMs = duration(options2.leaseMs, defaultLeaseMs, "Project lease duration");
+  const monotonicNow = options2.monotonicNow ?? (() => performance5.now());
+  const normalized4 = {
+    ...options2,
     timeoutMs,
     leaseMs,
     monotonicNow,
-    waitForRetry: options.waitForRetry ?? wait
+    waitForRetry: options2.waitForRetry ?? wait
   };
   const deadline = createDeadline(monotonicNow, timeoutMs);
   const canonicalRoot = await withinDeadline(
     deadline,
     "canonical project-root resolution",
-    () => realpath5(options.projectRoot)
+    () => realpath5(options2.projectRoot)
   );
   const digest = canonicalDigest(canonicalRoot);
-  const path = lockPath(options.layout, digest);
+  const path = lockPath(options2.layout, digest);
   return withLocalQueue(path, deadline, async () => {
     deadlineRemaining(deadline, "before process-lease acquisition");
-    const acquired = await acquireLease(normalized3, deadline, path, digest);
+    const acquired = await acquireLease(normalized4, deadline, path, digest);
     let dispatchError;
     try {
-      if (normalized3.afterAcquire) {
+      if (normalized4.afterAcquire) {
         await withinDeadline(
           deadline,
           "post-acquisition hook",
-          () => normalized3.afterAcquire(path)
+          () => normalized4.afterAcquire(path)
         );
       }
       const dispatchOwner = await optionalObservedLease(
-        options.layout,
+        options2.layout,
         acquired.path,
         acquired.observed.owner.projectDigest,
         deadline,
         "operation",
-        normalized3
+        normalized4
       );
       if (!dispatchOwner || !sameIdentity2(dispatchOwner.identity, acquired.observed.identity) || !sameOwner(dispatchOwner.owner, acquired.observed.owner) || !sameLeaseFileVersion(dispatchOwner.metadata, acquired.observed.metadata)) {
         throw new Error("Project lease ownership or version changed before callback dispatch");
@@ -22033,7 +22037,7 @@ async function withProcessLease(options, operation) {
         );
       }
       try {
-        await removeObservedLease(options.layout, acquired.path, acquired.observed, deadline, "reconcile", normalized3);
+        await removeObservedLease(options2.layout, acquired.path, acquired.observed, deadline, "reconcile", normalized4);
       } catch (releaseError2) {
         throw new AggregateError(
           [dispatchError, releaseError2],
@@ -22065,12 +22069,12 @@ async function withProcessLease(options, operation) {
           return;
         }
         renewalInFlight = renewLease(
-          options.layout,
+          options2.layout,
           acquired.path,
           acquired.observed,
-          options.now,
+          options2.now,
           renewalDeadline,
-          normalized3
+          normalized4
         ).catch((error2) => {
           const pending = pendingDeadlineOperation(error2);
           if (pending) acquired.observed.unresolvedWork = pending;
@@ -22117,12 +22121,12 @@ async function withProcessLease(options, operation) {
       let current;
       try {
         current = await optionalObservedLease(
-          options.layout,
+          options2.layout,
           acquired.path,
           acquired.observed.owner.projectDigest,
           assertionDeadline,
           "operation",
-          normalized3
+          normalized4
         );
       } catch (error2) {
         const pending = pendingDeadlineOperation(error2);
@@ -22202,12 +22206,12 @@ async function withProcessLease(options, operation) {
       try {
         const releaseDeadline = createDeadline(monotonicNow, releaseBudgetMs, releaseBudgetMs);
         await removeObservedLease(
-          options.layout,
+          options2.layout,
           acquired.path,
           acquired.observed,
           releaseDeadline,
           "operation",
-          normalized3
+          normalized4
         );
       } catch (error2) {
         releaseError = error2;
@@ -22265,9 +22269,9 @@ async function readSettings(layout) {
     await handle.close();
   }
 }
-function createSettingsStore(options = {}) {
+function createSettingsStore(options2 = {}) {
   async function locked(operation) {
-    const layout = await prepareSecureCache(options);
+    const layout = await prepareSecureCache(options2);
     return withProcessLease(
       { layout, projectRoot: layout.root, now: Date.now },
       (lease) => operation(layout, () => lease.assertOwned())
@@ -22275,7 +22279,7 @@ function createSettingsStore(options = {}) {
   }
   return {
     async read() {
-      const root = resolveCacheDirectory(options, options.environment ?? process.env, options.homeDirectory ?? homedir2());
+      const root = resolveCacheDirectory(options2, options2.environment ?? process.env, options2.homeDirectory ?? homedir2());
       try {
         await lstat8(join6(root, "settings.json"));
       } catch (error2) {
@@ -22492,7 +22496,140 @@ function developmentStore(cacheDirectory = join7(homedir3(), ".config", "project
 import { randomUUID as randomUUID5 } from "node:crypto";
 
 // src/development/plan.ts
+import { createHash as createHash8 } from "node:crypto";
+
+// ../luojian-mcp/src/organization.mjs
 import { createHash as createHash7 } from "node:crypto";
+var normalized = (value) => String(value ?? "").normalize("NFKC").trim().replace(/\s+/gu, " ").toLowerCase();
+var stem = (name) => normalized(name).replace(/(?:[ ._-]*(?:副本|备份|拷贝|旧版)(?:[ _-]*\d+)?|[ ._-]+(?:(?:copy|backup|bak|old)(?:[ _-]*\d+)?|v\d+(?:\.\d+)*|20\d\d[-_]?[01]\d[-_]?[0-3]\d)| *\(\d+\))$/u, "").trim();
+var stableId2 = (kind, ...parts2) => "lj_" + kind + "_" + createHash7("sha256").update(JSON.stringify(parts2)).digest("hex").slice(0, 24);
+var within = (actual, path) => path.every((title, i) => actual[i] === title);
+var parts = (path) => path ? path.split("/") : [];
+var unique = (paths) => [...new Map(paths.map((path) => [JSON.stringify(path), path])).values()];
+function ancestors(pages, id2) {
+  const result = [], seen = /* @__PURE__ */ new Set();
+  while (id2) {
+    const matches = pages.filter((item) => item.id === id2);
+    if (matches.length !== 1 || seen.has(id2) || matches[0].archived)
+      throw Error("\u4E0A\u7EA7\u9875\u9762\u4E0D\u5B58\u5728\u3001\u5DF2\u5F52\u6863\u6216\u5C42\u7EA7\u5F02\u5E38\uFF0C\u8BF7\u6838\u5BF9\u76EE\u5F55\u3002");
+    result.unshift(matches[0].title.trim());
+    seen.add(id2);
+    id2 = matches[0].parentId;
+  }
+  return result;
+}
+function rulesOf(project) {
+  const rules = project.aiRules;
+  if (rules && rules.version !== 1) throw Error("\u65E0\u6CD5\u8BC6\u522B\u9879\u76EE AI \u5199\u5165\u89C4\u5219\u7248\u672C\uFF0C\u5DF2\u505C\u6B62\u5199\u5165\u3002");
+  const { placements = [], rootTitles = [], requiredPaths = [], maxDepth = 0 } = rules ?? {};
+  if (![placements, rootTitles, requiredPaths].every((list) => Array.isArray(list) && list.length <= 64) || !Number.isInteger(maxDepth) || maxDepth < 0 || maxDepth > 32)
+    throw Error("\u9879\u76EE AI \u5199\u5165\u89C4\u5219\u683C\u5F0F\u65E0\u6548\uFF0C\u8BF7\u6838\u5BF9\u9879\u76EE\u914D\u7F6E\u3002");
+  return { placements, rootTitles, requiredPaths, maxDepth };
+}
+function options(placements, kinds) {
+  return kinds.map((kind) => placements.filter((rule) => rule.kind === kind)).filter((group) => group.length);
+}
+function namesFor(groups, base, locations, fixed) {
+  const prefixes = /* @__PURE__ */ new Set(["", ...groups.flat().map((rule) => rule.prefix ?? "")]);
+  const candidates = /* @__PURE__ */ new Set([base]);
+  if (!fixed) {
+    for (const prefix of prefixes) if (!base.startsWith(prefix)) candidates.add(prefix + base);
+  }
+  const valid = [...candidates].filter((name) => groups.every((group) => group.some((rule) => name.startsWith(rule.prefix ?? "") && (!rule.path || locations.some((path) => within(path, parts(rule.path)))))));
+  return valid.includes(base) ? [base] : valid;
+}
+function titleVariants(project, title, kinds) {
+  const groups = options(rulesOf(project).placements, kinds);
+  return /* @__PURE__ */ new Set([normalized(title), ...groups.flat().map(({ prefix = "" }) => normalized(title.startsWith(prefix) ? title.slice(prefix.length) : prefix + title))]);
+}
+function directories(project, path, summaryRequired, declared) {
+  let parentId = null;
+  const steps = [];
+  for (const [index2, title] of path.entries()) {
+    const matches = project.pages.filter((p) => (p.parentId ?? null) === parentId && normalized(p.title) === normalized(title));
+    if (matches.length) {
+      const [item] = matches;
+      if (matches.length !== 1 || item.archived || item.title.trim() !== title || item.kind && item.kind !== "document")
+        throw Error("\u9879\u76EE\u76EE\u5F55\u540C\u540D\u3001\u5DF2\u5F52\u6863\u6216\u7C7B\u578B\u4E0D\u7B26\uFF0C\u8BF7\u6307\u5B9A\u53EF\u7528\u7684\u4E0A\u7EA7\u9875\u9762\u3002");
+      parentId = item.id;
+    } else {
+      const id2 = stableId2("dir", project.id, path.slice(0, index2 + 1));
+      if (project.pages.some((p) => p.id === id2)) throw Error("\u539F\u76EE\u5F55\u5DF2\u66F4\u540D\u6216\u79FB\u52A8\uFF0C\u8BF7\u6838\u5BF9\u76EE\u5F55\u7F16\u53F7\u3002");
+      const structural = declared.some((dir) => within(dir, path.slice(0, index2 + 1)));
+      if (!structural && !namesFor(
+        options(rulesOf(project).placements, ["page", "document"]),
+        title,
+        [path.slice(0, index2)],
+        true
+      ).length)
+        throw Error("\u62DF\u65B0\u5EFA\u7684\u4E0A\u7EA7\u9875\u9762\u4E0D\u7B26\u5408\u9879\u76EE\u76EE\u5F55\u6216\u524D\u7F00\u89C4\u5219\uFF0C\u8BF7\u4F7F\u7528\u89C4\u5B9A\u76EE\u5F55\u3002");
+      const summary2 = summaryRequired && !structural ? { summary: title + "\u7684\u9875\u9762\u76EE\u5F55\u3002" } : {};
+      steps.push({ action: "page.create", args: { id: id2, title, parentId, blocks: [], ...summary2 } });
+      parentId = id2;
+    }
+  }
+  return { parentId, steps };
+}
+function placement(project, input) {
+  const { placements, rootTitles, requiredPaths, maxDepth } = rulesOf(project);
+  const { page, kinds, tracker, resource, parentId, directory, defaultDirectory } = input;
+  const base = (page?.title ?? input.title).trim();
+  const fixed = page ? page.parentId ?? null : parentId;
+  if (page && (page.archived || parentId !== void 0 && fixed !== parentId))
+    throw Error("\u5DF2\u6709\u9875\u9762\u5DF2\u5F52\u6863\u6216\u4E0A\u7EA7\u9875\u9762\u4E0D\u7B26\uFF0C\u8BF7\u6838\u5BF9\u539F\u9875\u9762\u3002");
+  if (directory && fixed !== void 0 && JSON.stringify(ancestors(project.pages, fixed)) !== JSON.stringify(directory))
+    throw Error("\u5DF2\u6709\u9875\u9762\u4E0E\u6307\u5B9A\u76EE\u5F55\u4E0D\u7B26\uFF0C\u8BF7\u6838\u5BF9\u539F\u9875\u9762\u3002");
+  const pageGroups = options(placements, ["page", ...kinds]);
+  const resourceGroups = tracker ? options(placements, ["resource"]) : [];
+  const locations = [];
+  if (resourceGroups.length && resource) {
+    for (const item of project.pages) {
+      if (item.archived || !(item.resourceId === resource.id || item.blocks?.some((b) => b.resourceId === resource.id))) continue;
+      locations.push(ancestors(project.pages, item.id));
+    }
+  }
+  const paths = [...pageGroups, ...resourceGroups].flat().map((rule) => parts(rule.path)).filter((path2) => path2.length);
+  const roots = rootTitles.map((title2) => [title2]);
+  const directoriesInRules = [...roots, ...requiredPaths.map(parts), ...placements.map((rule) => parts(rule.path))];
+  const development = /^(开发|研发|开发记录|研发记录|开发跟踪|研发跟踪|开发任务|研发任务|开发进度|研发进度|development)$/iu;
+  const preferred = input.development ? directoriesInRules.filter((path2) => development.test(path2.at(-1))) : [];
+  const candidates = fixed !== void 0 ? [ancestors(project.pages, fixed)] : directory ? [directory] : unique([[], ...roots, ...paths, ...preferred]);
+  if (fixed === void 0 && !directory && defaultDirectory && !paths.length && !roots.length && !preferred.length && !directoriesInRules.some((path2) => path2[0] === base) && (!maxDepth || maxDepth >= 2) && !pageGroups.length && normalized(base) !== normalized(defaultDirectory)) {
+    const existing = project.pages.filter((p) => !p.parentId && !p.archived && (input.development ? development.test(p.title.trim()) : normalized(p.title) === normalized(defaultDirectory)) && !p.blocks?.some((b) => b.id === "pdk_tracking"));
+    if (existing.length > 1) throw Error("\u5DF2\u6709\u591A\u4E2A\u53EF\u7528\u76EE\u5F55\uFF0C\u8BF7\u660E\u786E\u4E0A\u7EA7\u9875\u9762\u3002");
+    candidates.splice(0, candidates.length, [existing[0]?.title.trim() ?? defaultDirectory]);
+  }
+  const choices = [];
+  for (const path2 of candidates) {
+    if (maxDepth && path2.length + 1 > maxDepth) continue;
+    const isDirectory2 = kinds.length === 1 && kinds[0] === "document" && directoriesInRules.some((dir) => within(dir, [...path2, base]));
+    const titles = isDirectory2 ? [base] : namesFor(pageGroups, base, [path2], !!page);
+    for (const title2 of titles) {
+      if (rootTitles.length && !rootTitles.includes(path2[0] ?? title2)) continue;
+      if (title2.length > 160) continue;
+      const names = tracker ? namesFor(resourceGroups, resource?.name ?? tracker, [...locations, [...path2, title2]], !!resource) : [""];
+      for (const name2 of names) if (name2.length <= 120) choices.push({ path: path2, title: title2, name: name2, isDirectory: isDirectory2 });
+    }
+  }
+  if (!choices.length) throw Error("\u9879\u76EE AI \u5199\u5165\u89C4\u5219\u4E0E\u9875\u9762\u76EE\u5F55\u3001\u524D\u7F00\u3001\u8D44\u6599\u5F15\u7528\u4F4D\u7F6E\u6216\u5C42\u7EA7\u4E0A\u9650\u51B2\u7A81\uFF0C\u8BF7\u6838\u5BF9\u539F\u4EF6\u4E0E\u9879\u76EE\u89C4\u5219\u3002");
+  let valid = choices;
+  if (valid.some((c) => c.title === base)) valid = valid.filter((c) => c.title === base);
+  if (valid.some((c) => preferred.some((p) => within(c.path, p))))
+    valid = valid.filter((c) => preferred.some((p) => within(c.path, p)));
+  valid = valid.filter((c) => !valid.some((other) => other.path.length < c.path.length && within(c.path, other.path) && other.title === c.title && other.name === c.name));
+  if (valid.length !== 1) throw Error("\u9879\u76EE AI \u5199\u5165\u89C4\u5219\u6709\u591A\u4E2A\u53EF\u7528\u76EE\u5F55\u6216\u524D\u7F00\uFF0C\u8BF7\u660E\u786E\u4E0A\u7EA7\u9875\u9762\u548C\u540D\u79F0\u3002");
+  const { path, title, name, isDirectory } = valid[0];
+  const summaryRequired = !!project.aiRules?.requireSummary && !isDirectory;
+  return {
+    ...fixed !== void 0 ? { parentId: fixed, steps: [] } : directories(project, path, project.aiRules?.requireSummary, directoriesInRules),
+    path,
+    title,
+    name,
+    summaryRequired
+  };
+}
+
+// src/development/plan.ts
 var field = (id2, title, type = "text") => ({ id: id2, title, type });
 var link2 = (id2, title, tableId) => ({
   id: id2,
@@ -22589,10 +22726,10 @@ var definitions = [
     ["actorId", "provider", "pageId", "at", "eventId"]
   )
 ];
-function hash2(...parts) {
-  return createHash7("sha256").update(JSON.stringify(parts)).digest("hex");
+function hash2(...parts2) {
+  return createHash8("sha256").update(JSON.stringify(parts2)).digest("hex");
 }
-var stable = (prefix, ...parts) => "pdk_" + prefix + "_" + hash2(...parts).slice(0, 24);
+var stable = (prefix, ...parts2) => "pdk_" + prefix + "_" + hash2(...parts2).slice(0, 24);
 var currentId = "pdk_current";
 var historyHeading = "pdk_history_heading";
 function locate(snapshot2, target) {
@@ -22603,7 +22740,7 @@ function locate(snapshot2, target) {
     throw new Error("\u529F\u80FD\u9875\u5DF2\u5F52\u6863\u6216\u4E0D\u662F\u666E\u901A\u6587\u6863\uFF0C\u65E0\u6CD5\u5199\u5165\u3002");
   }
   const resource = project.resources.find((item) => item.id === target.resourceId);
-  if (resource && (resource.type !== "smartTable" || !Array.isArray(resource.smartTable?.tables))) {
+  if (resource && (resource.archived || resource.type !== "smartTable" || !Array.isArray(resource.smartTable?.tables))) {
     throw new Error("\u7ED1\u5B9A\u7684\u8D44\u6599\u4E0D\u662F\u667A\u80FD\u8868\u683C\u3002");
   }
   const tables = resource?.smartTable.tables ?? [];
@@ -22631,24 +22768,91 @@ function template(target) {
   ];
 }
 var trackingName = "\u5F00\u53D1\u8DDF\u8E2A";
+function routeFor(snapshot2, target) {
+  const { page, resource, blocks } = locate(snapshot2, target);
+  const route = placement(snapshot2.project, {
+    title: target.module,
+    kinds: blocks.some((b) => b.type === "diagram") ? ["document", "graph"] : ["document"],
+    page,
+    parentId: target.parentPageId,
+    tracker: trackingName,
+    resource,
+    development: true,
+    defaultDirectory: target.pageId.startsWith("pdk_feature_") ? "\u7814\u53D1\u8BB0\u5F55" : void 0
+  });
+  if (route.summaryRequired && page && !page.summary?.trim())
+    throw Error("\u9879\u76EE AI \u5199\u5165\u89C4\u5219\u8981\u6C42\u6458\u8981\uFF0C\u8BF7\u5148\u4E3A\u5DF2\u6709\u529F\u80FD\u9875\u8865\u5145\u6458\u8981\u3002");
+  return route;
+}
+function resolveTarget(snapshot2, requested, options2) {
+  const { project } = snapshot2;
+  const target = { ...requested };
+  const pageNames = titleVariants(project, target.module, ["page", "document"]);
+  const matches = project.pages.filter((p) => p.id === target.pageId || pageNames.has(normalized(p.title)));
+  if (!matches.length && options2.joined) {
+    for (const p of project.pages) {
+      if (!p.blocks?.some((b) => b.id === "pdk_tracking")) continue;
+      const prefixes = (project.aiRules?.placements ?? []).map((r) => r.prefix).filter(Boolean);
+      for (const prefix of ["", ...prefixes]) {
+        if (!p.title.startsWith(prefix)) continue;
+        const module = p.title.slice(prefix.length);
+        if (module.endsWith(" \u7814\u53D1\u8BB0\u5F55") && p.id === "pdk_feature_" + hash2(project.id, module).slice(0, 20)) {
+          matches.push(p);
+          target.module = module;
+          break;
+        }
+      }
+    }
+  }
+  if (matches.length > 1) throw Error("\u5DF2\u6709\u540C\u540D\u6216\u591A\u4E2A\u5019\u9009\u529F\u80FD\u9875\uFF0C\u8BF7\u5148\u6838\u5BF9\u539F\u9875\u9762\u3002");
+  const [page] = matches;
+  if (!page && project.pages.some((p) => [...pageNames].some((title) => stem(title) === stem(p.title))))
+    throw Error("\u5DF2\u6709\u7591\u4F3C\u540C\u4E00\u6A21\u5757\u7684\u529F\u80FD\u9875\uFF0C\u8BF7\u6838\u5BF9\u539F\u4EF6\uFF0C\u907F\u514D\u53E6\u5EFA\u7248\u672C\u6216\u5907\u4EFD\u9875\u3002");
+  if (options2.bound && (!page || page.id !== target.pageId)) throw Error("\u5DF2\u7ED1\u5B9A\u7684\u529F\u80FD\u9875\u4E0D\u5B58\u5728\uFF0C\u8BF7\u6838\u5BF9\u539F\u4EF6\u3002");
+  const tracking = page?.blocks?.find((b) => b.id === "pdk_tracking");
+  if (page && page.id !== target.pageId) {
+    if (options2.pageId || !tracking?.resourceId)
+      throw Error("\u5DF2\u6709\u540C\u540D\u9875\u9762\uFF0C\u8BF7\u4F7F\u7528\u539F\u9875\u9762 ID \u6838\u5BF9\u7ED1\u5B9A\uFF0C\u4E0D\u80FD\u53E6\u5EFA\u526F\u672C\u3002");
+    target.pageId = page.id;
+  }
+  const trackerNames = titleVariants(project, trackingName, ["resource"]);
+  const embedded = new Set(project.pages.flatMap((p) => (p.blocks ?? []).filter((b) => b.id === "pdk_tracking" && b.type === "smartTable" && b.resourceId).map((b) => b.resourceId)));
+  const wanted = options2.resourceId ?? (options2.bound ? target.resourceId : tracking?.resourceId);
+  const resources = project.resources.filter((r) => r.id === (wanted ?? target.resourceId) || trackerNames.has(normalized(r.name)) || !wanted && embedded.has(r.id));
+  if (resources.length > 1 || wanted && resources.length && resources[0].id !== wanted)
+    throw Error("\u5DF2\u6709\u540C\u540D\u6216\u591A\u4E2A\u5019\u9009\u5F00\u53D1\u8DDF\u8E2A\u8868\uFF0C\u8BF7\u6838\u5BF9\u539F\u8D44\u6599 ID\u3002");
+  const [resource] = resources;
+  if (!resource && (options2.bound || tracking || !wanted && embedded.size))
+    throw Error("\u539F\u5F00\u53D1\u8DDF\u8E2A\u8868\u4E0D\u5B58\u5728\uFF0C\u8BF7\u68C0\u67E5\u5DF2\u6709\u5F15\u7528\u3002");
+  if (resource) {
+    if (!options2.resourceId && !options2.bound && !embedded.has(resource.id))
+      throw Error("\u5DF2\u6709\u540C\u540D\u8D44\u6599\uFF0C\u65E0\u6CD5\u786E\u8BA4\u5C5E\u4E8E Keeper\uFF0C\u8BF7\u6838\u5BF9\u539F\u8D44\u6599 ID\u3002");
+    target.resourceId = resource.id;
+  }
+  if (target.pageId !== requested.pageId || !options2.resourceId && resource && !options2.bound && !options2.pageId)
+    assertAutomaticTarget(snapshot2, target);
+  return target;
+}
 function assertAutomaticTarget(snapshot2, target) {
   const { page, resource, tables } = locate(snapshot2, target);
   const { pages, resources } = snapshot2.project;
-  const name = (text) => String(text ?? "").normalize("NFKC").trim().replace(/\s+/gu, " ").toLowerCase();
-  const names = new Set([name(trackingName), name(resource?.name)].filter(Boolean));
-  if (pages.some((p) => p !== page && (p.id === target.pageId || name(p.title) === name(target.module))) || resources.some((r) => r !== resource && (r.id === target.resourceId || names.has(name(r.name))))) {
+  const name = normalized;
+  const pageNames = titleVariants(snapshot2.project, target.module, ["page", "document"]);
+  const names = titleVariants(snapshot2.project, trackingName, ["resource"]);
+  if (resource?.name) names.add(name(resource.name));
+  if (pages.some((p) => p !== page && (p.id === target.pageId || pageNames.has(name(p.title)))) || resources.some((r) => r !== resource && (r.id === target.resourceId || names.has(name(r.name))))) {
     throw Error("\u5DF2\u6709\u540C\u540D\u6216\u91CD\u590D\u7F16\u53F7\u7684\u9875\u9762\u6216\u8D44\u6599\uFF0C\u65E0\u6CD5\u81EA\u52A8\u7ED1\u5B9A\u3002");
   }
-  if (page && (page.title !== target.module || target.parentPageId && page.parentId !== target.parentPageId)) {
+  if (page && (!pageNames.has(name(page.title)) || target.parentPageId && page.parentId !== target.parentPageId)) {
     throw Error("\u5DF2\u6709\u529F\u80FD\u9875\u540D\u79F0\u6216\u4E0A\u7EA7\u9875\u9762\u4E0D\u7B26\uFF0C\u65E0\u6CD5\u81EA\u52A8\u7ED1\u5B9A\u3002");
   }
-  const ancestors = /* @__PURE__ */ new Set([target.pageId]);
+  const ancestors2 = /* @__PURE__ */ new Set([target.pageId]);
   let parent = target.parentPageId ?? page?.parentId;
   while (parent) {
     const matches = pages.filter((p) => p.id === parent);
-    if (matches.length !== 1 || matches[0].archived || ancestors.has(parent))
+    if (matches.length !== 1 || matches[0].archived || ancestors2.has(parent))
       throw Error("\u4E0A\u7EA7\u9875\u9762\u4E0D\u5B58\u5728\u3001\u5DF2\u5F52\u6863\u6216\u5C42\u7EA7\u5F02\u5E38\uFF0C\u65E0\u6CD5\u81EA\u52A8\u7ED1\u5B9A\u3002");
-    ancestors.add(parent);
+    ancestors2.add(parent);
     parent = matches[0].parentId;
   }
   const expected = template(target);
@@ -22686,7 +22890,8 @@ function assertAutomaticTarget(snapshot2, target) {
 }
 function setupPlan(snapshot2, target) {
   const { page, blocks, resource, tables } = locate(snapshot2, target);
-  const steps = [];
+  const route = routeFor(snapshot2, target);
+  const steps = [...route.steps];
   const missing2 = structuredClone(definitions.filter((spec) => !tables.some((item) => item.id === spec.id)));
   if (!resource) {
     const first = missing2.shift();
@@ -22694,7 +22899,7 @@ function setupPlan(snapshot2, target) {
       action: "smartTable.create",
       args: {
         id: target.resourceId,
-        name: trackingName,
+        name: route.name,
         tableId: first.id,
         tableTitle: first.title,
         fields: first.fields,
@@ -22715,8 +22920,9 @@ function setupPlan(snapshot2, target) {
       action: "page.create",
       args: {
         id: target.pageId,
-        title: target.module,
-        parentId: target.parentPageId ?? null,
+        title: route.title,
+        parentId: route.parentId,
+        ...route.summaryRequired && { summary: target.module + "\u7684\u5F53\u524D\u5B9E\u73B0\u3001\u4EFB\u52A1\u548C\u5F00\u53D1\u5386\u7A0B\u3002" },
         blocks: template(target)
       }
     });
@@ -22801,17 +23007,18 @@ function taskStatus(event, prior) {
   return "\u8FDB\u884C\u4E2D";
 }
 function progressPlan(snapshot2, target, event, confirmed) {
+  routeFor(snapshot2, target);
   const { page, blocks, current, tasks, events, artifacts } = trackingData(snapshot2, target);
   const { actor } = snapshot2;
   const { module, pageId, resourceId } = target;
   const steps = [], reasons = [];
   const { id: id2, at, kind, task, taskId, summary: summary2, details, verification, evidence, next: next2, blocker: blocker2, corrects } = event;
   const eventRowId = stable("event", id2);
-  const digest = hash2(
+  const fingerprint2 = (eventId2) => hash2(
     pageId,
     actor.authProvider,
     actor.userId || actor.nickname,
-    id2,
+    eventId2,
     kind,
     task,
     taskId,
@@ -22825,6 +23032,7 @@ function progressPlan(snapshot2, target, event, confirmed) {
     corrects ?? "",
     event.artifacts.map((item) => [item.name, item.version, item.reference])
   );
+  const digest = fingerprint2(id2);
   const existing = events.filter((row) => row.id === eventRowId || row.values.eventId === id2);
   if (existing.length) {
     if (existing.length !== 1 || existing[0].id !== eventRowId || existing[0].values.digest !== digest) {
@@ -22841,6 +23049,11 @@ function progressPlan(snapshot2, target, event, confirmed) {
   );
   if (matches.length > 1) throw new Error("\u529F\u80FD\u6A21\u5757\u5185\u5B58\u5728\u91CD\u590D\u4EFB\u52A1\u53F7\uFF0C\u8BF7\u5148\u6838\u5BF9\u4EFB\u52A1\u3002");
   const prior = matches[0];
+  const last = local.find((row) => row.values.taskId === taskId);
+  const previous = last?.values;
+  if (prior && last && previous && !corrects && !["decision", "acceptance"].includes(kind) && typeof previous.eventId === "string" && last.id === stable("event", previous.eventId) && previous.taskLink?.length === 1 && previous.taskLink[0] === prior.id && sameActor(actor, previous.actor, previous.actorId) && previous.provider === actor.authProvider && (!event.current || current === event.current) && previous.digest === fingerprint2(previous.eventId)) {
+    return { steps, reasons, duplicate: true, duplicateOf: previous.eventId };
+  }
   const taskRowId = prior?.id ?? stable("task", pageId, taskId);
   if (!prior && tasks.some((row) => row.id === taskRowId)) throw new Error("\u4EFB\u52A1\u53F7\u5DF2\u88AB\u624B\u52A8\u4FEE\u6539\uFF0C\u8BF7\u6838\u5BF9\u73B0\u6709\u4EFB\u52A1\u3002");
   if (corrects) {
@@ -22867,10 +23080,10 @@ function progressPlan(snapshot2, target, event, confirmed) {
     });
   } else if (prior.values.status !== "\u5DF2\u9A8C\u6536" && !stale) {
     if (!sameActor(actor, prior.values.owner, prior.values.ownerId)) reasons.push("\u66F4\u65B0\u5176\u4ED6\u6210\u5458\u8D1F\u8D23\u7684\u4EFB\u52A1");
-    const previous = local.find((row) => row.values.taskId === taskId && !row.values.corrects)?.values;
-    if (previous && !sameActor(actor, previous.actor, previous.actorId)) reasons.push("\u66F4\u65B0\u5176\u4ED6\u6210\u5458\u6700\u8FD1\u7EF4\u62A4\u7684\u4EFB\u52A1\u8FDB\u5C55");
-    if (!previous || ["at", "day", "module", "pageId", "summary", "next", "blocker", "status"].some(
-      (key) => (prior.values[key] || "") !== (previous[key] || "")
+    const previous2 = local.find((row) => row.values.taskId === taskId && !row.values.corrects)?.values;
+    if (previous2 && !sameActor(actor, previous2.actor, previous2.actorId)) reasons.push("\u66F4\u65B0\u5176\u4ED6\u6210\u5458\u6700\u8FD1\u7EF4\u62A4\u7684\u4EFB\u52A1\u8FDB\u5C55");
+    if (!previous2 || ["at", "day", "module", "pageId", "summary", "next", "blocker", "status"].some(
+      (key) => (prior.values[key] || "") !== (previous2[key] || "")
     )) {
       reasons.push("\u4EFB\u52A1\u8FDB\u5C55\u5DF2\u7531\u4EBA\u5DE5\u7EF4\u62A4\u6216\u4E0E\u6700\u8FD1\u8BB0\u5F55\u4E0D\u4E00\u81F4");
     }
@@ -22968,7 +23181,7 @@ function readContext(snapshot2, target, taskId) {
 }
 
 // src/development/transport.ts
-import { createHash as createHash8 } from "node:crypto";
+import { createHash as createHash9 } from "node:crypto";
 import { lstat as lstat10, readFile as readFile3, realpath as realpath7 } from "node:fs/promises";
 import { homedir as homedir4 } from "node:os";
 import { basename as basename5, dirname as dirname6, isAbsolute as isAbsolute5, join as join8, resolve as resolve6 } from "node:path";
@@ -24730,7 +24943,7 @@ var $ZodObject = /* @__PURE__ */ $constructor("$ZodObject", (inst, def) => {
   });
   const generateFastpass = (shape) => {
     const doc = new Doc(["shape", "payload", "ctx"]);
-    const normalized3 = _normalized.value;
+    const normalized4 = _normalized.value;
     const parseStr = (key) => {
       const k = esc(key);
       return `shape[${k}]._zod.run({ value: input[${k}], issues: [] }, ctx)`;
@@ -24738,12 +24951,12 @@ var $ZodObject = /* @__PURE__ */ $constructor("$ZodObject", (inst, def) => {
     doc.write(`const input = payload.value;`);
     const ids = /* @__PURE__ */ Object.create(null);
     let counter = 0;
-    for (const key of normalized3.keys) {
+    for (const key of normalized4.keys) {
       ids[key] = `key_${counter++}`;
     }
     doc.write(`const newResult = {}`);
-    for (const key of normalized3.keys) {
-      if (normalized3.optionalKeys.has(key)) {
+    for (const key of normalized4.keys) {
+      if (normalized4.optionalKeys.has(key)) {
         const id2 = ids[key];
         doc.write(`const ${id2} = ${parseStr(key)};`);
         const k = esc(key);
@@ -27392,10 +27605,10 @@ var ZodUnion2 = /* @__PURE__ */ $constructor("ZodUnion", (inst, def) => {
   ZodType2.init(inst, def);
   inst.options = def.options;
 });
-function union(options, params) {
+function union(options2, params) {
   return new ZodUnion2({
     type: "union",
-    options,
+    options: options2,
     ...util_exports.normalizeParams(params)
   });
 }
@@ -27403,10 +27616,10 @@ var ZodDiscriminatedUnion2 = /* @__PURE__ */ $constructor("ZodDiscriminatedUnion
   ZodUnion2.init(inst, def);
   $ZodDiscriminatedUnion.init(inst, def);
 });
-function discriminatedUnion(discriminator, options, params) {
+function discriminatedUnion(discriminator, options2, params) {
   return new ZodDiscriminatedUnion2({
     type: "union",
-    options,
+    options: options2,
     discriminator,
     ...util_exports.normalizeParams(params)
   });
@@ -29243,17 +29456,17 @@ var defaultOptions = {
   nameStrategy: "ref",
   openAiAnyTypeName: "OpenAiAnyType"
 };
-var getDefaultOptions = (options) => typeof options === "string" ? {
+var getDefaultOptions = (options2) => typeof options2 === "string" ? {
   ...defaultOptions,
-  name: options
+  name: options2
 } : {
   ...defaultOptions,
-  ...options
+  ...options2
 };
 
 // node_modules/zod-to-json-schema/dist/esm/Refs.js
-var getRefs = (options) => {
-  const _options = getDefaultOptions(options);
+var getRefs = (options2) => {
+  const _options = getDefaultOptions(options2);
   const currentPath = _options.name !== void 0 ? [..._options.basePath, _options.definitionPath, _options.name] : _options.basePath;
   return {
     ..._options,
@@ -29990,17 +30203,17 @@ var primitiveMappings = {
 function parseUnionDef(def, refs) {
   if (refs.target === "openApi3")
     return asAnyOf(def, refs);
-  const options = def.options instanceof Map ? Array.from(def.options.values()) : def.options;
-  if (options.every((x) => x._def.typeName in primitiveMappings && (!x._def.checks || !x._def.checks.length))) {
-    const types = options.reduce((types2, x) => {
+  const options2 = def.options instanceof Map ? Array.from(def.options.values()) : def.options;
+  if (options2.every((x) => x._def.typeName in primitiveMappings && (!x._def.checks || !x._def.checks.length))) {
+    const types = options2.reduce((types2, x) => {
       const type = primitiveMappings[x._def.typeName];
       return type && !types2.includes(type) ? [...types2, type] : types2;
     }, []);
     return {
       type: types.length > 1 ? types : types[0]
     };
-  } else if (options.every((x) => x._def.typeName === "ZodLiteral" && !x.description)) {
-    const types = options.reduce((acc, x) => {
+  } else if (options2.every((x) => x._def.typeName === "ZodLiteral" && !x.description)) {
+    const types = options2.reduce((acc, x) => {
       const type = typeof x._def.value;
       switch (type) {
         case "string":
@@ -30019,19 +30232,19 @@ function parseUnionDef(def, refs) {
           return acc;
       }
     }, []);
-    if (types.length === options.length) {
+    if (types.length === options2.length) {
       const uniqueTypes = types.filter((x, i, a) => a.indexOf(x) === i);
       return {
         type: uniqueTypes.length > 1 ? uniqueTypes : uniqueTypes[0],
-        enum: options.reduce((acc, x) => {
+        enum: options2.reduce((acc, x) => {
           return acc.includes(x._def.value) ? acc : [...acc, x._def.value];
         }, [])
       };
     }
-  } else if (options.every((x) => x._def.typeName === "ZodEnum")) {
+  } else if (options2.every((x) => x._def.typeName === "ZodEnum")) {
     return {
       type: "string",
-      enum: options.reduce((acc, x) => [
+      enum: options2.reduce((acc, x) => [
         ...acc,
         ...x._def.values.filter((x2) => !acc.includes(x2))
       ], [])
@@ -30440,21 +30653,21 @@ var addMeta = (def, refs, jsonSchema) => {
 };
 
 // node_modules/zod-to-json-schema/dist/esm/zodToJsonSchema.js
-var zodToJsonSchema = (schema, options) => {
-  const refs = getRefs(options);
-  let definitions2 = typeof options === "object" && options.definitions ? Object.entries(options.definitions).reduce((acc, [name2, schema2]) => ({
+var zodToJsonSchema = (schema, options2) => {
+  const refs = getRefs(options2);
+  let definitions2 = typeof options2 === "object" && options2.definitions ? Object.entries(options2.definitions).reduce((acc, [name2, schema2]) => ({
     ...acc,
     [name2]: parseDef(schema2._def, {
       ...refs,
       currentPath: [...refs.basePath, refs.definitionPath, name2]
     }, true) ?? parseAnyDef(refs)
   }), {}) : void 0;
-  const name = typeof options === "string" ? options : options?.nameStrategy === "title" ? void 0 : options?.name;
+  const name = typeof options2 === "string" ? options2 : options2?.nameStrategy === "title" ? void 0 : options2?.name;
   const main = parseDef(schema._def, name === void 0 ? refs : {
     ...refs,
     currentPath: [...refs.basePath, refs.definitionPath, name]
   }, false) ?? parseAnyDef(refs);
-  const title = typeof options === "object" && options.name !== void 0 && options.nameStrategy === "title" ? options.name : void 0;
+  const title = typeof options2 === "object" && options2.name !== void 0 && options2.nameStrategy === "title" ? options2.name : void 0;
   if (title !== void 0) {
     main.title = title;
   }
@@ -30821,11 +31034,11 @@ var Protocol = class {
         }
         await this.notification(notification, notificationOptions);
       },
-      sendRequest: async (r, resultSchema, options) => {
+      sendRequest: async (r, resultSchema, options2) => {
         if (abortController.signal.aborted) {
           throw new McpError(ErrorCode.ConnectionClosed, "Request was cancelled");
         }
-        const requestOptions = { ...options, relatedRequestId: request.id };
+        const requestOptions = { ...options2, relatedRequestId: request.id };
         if (relatedTaskId && !requestOptions.relatedTask) {
           requestOptions.relatedTask = { taskId: relatedTaskId };
         }
@@ -30994,11 +31207,11 @@ var Protocol = class {
    *
    * @experimental Use `client.experimental.tasks.requestStream()` to access this method.
    */
-  async *requestStream(request, resultSchema, options) {
-    const { task } = options ?? {};
+  async *requestStream(request, resultSchema, options2) {
+    const { task } = options2 ?? {};
     if (!task) {
       try {
-        const result = await this.request(request, resultSchema, options);
+        const result = await this.request(request, resultSchema, options2);
         yield { type: "result", result };
       } catch (error2) {
         yield {
@@ -31010,7 +31223,7 @@ var Protocol = class {
     }
     let taskId;
     try {
-      const createResult = await this.request(request, CreateTaskResultSchema, options);
+      const createResult = await this.request(request, CreateTaskResultSchema, options2);
       if (createResult.task) {
         taskId = createResult.task.taskId;
         yield { type: "taskCreated", task: createResult.task };
@@ -31018,11 +31231,11 @@ var Protocol = class {
         throw new McpError(ErrorCode.InternalError, "Task creation did not return a task");
       }
       while (true) {
-        const task2 = await this.getTask({ taskId }, options);
+        const task2 = await this.getTask({ taskId }, options2);
         yield { type: "taskStatus", task: task2 };
         if (isTerminal(task2.status)) {
           if (task2.status === "completed") {
-            const result = await this.getTaskResult({ taskId }, resultSchema, options);
+            const result = await this.getTaskResult({ taskId }, resultSchema, options2);
             yield { type: "result", result };
           } else if (task2.status === "failed") {
             yield {
@@ -31038,13 +31251,13 @@ var Protocol = class {
           return;
         }
         if (task2.status === "input_required") {
-          const result = await this.getTaskResult({ taskId }, resultSchema, options);
+          const result = await this.getTaskResult({ taskId }, resultSchema, options2);
           yield { type: "result", result };
           return;
         }
         const pollInterval = task2.pollInterval ?? this._options?.defaultTaskPollInterval ?? 1e3;
         await new Promise((resolve12) => setTimeout(resolve12, pollInterval));
-        options?.signal?.throwIfAborted();
+        options2?.signal?.throwIfAborted();
       }
     } catch (error2) {
       yield {
@@ -31058,8 +31271,8 @@ var Protocol = class {
    *
    * Do not use this method to emit notifications! Use notification() instead.
    */
-  request(request, resultSchema, options) {
-    const { relatedRequestId, resumptionToken, onresumptiontoken, task, relatedTask } = options ?? {};
+  request(request, resultSchema, options2) {
+    const { relatedRequestId, resumptionToken, onresumptiontoken, task, relatedTask } = options2 ?? {};
     return new Promise((resolve12, reject) => {
       const earlyReject = (error2) => {
         reject(error2);
@@ -31079,15 +31292,15 @@ var Protocol = class {
           return;
         }
       }
-      options?.signal?.throwIfAborted();
+      options2?.signal?.throwIfAborted();
       const messageId = this._requestMessageId++;
       const jsonrpcRequest = {
         ...request,
         jsonrpc: "2.0",
         id: messageId
       };
-      if (options?.onprogress) {
-        this._progressHandlers.set(messageId, options.onprogress);
+      if (options2?.onprogress) {
+        this._progressHandlers.set(messageId, options2.onprogress);
         jsonrpcRequest.params = {
           ...request.params,
           _meta: {
@@ -31127,7 +31340,7 @@ var Protocol = class {
         reject(error2);
       };
       this._responseHandlers.set(messageId, (response) => {
-        if (options?.signal?.aborted) {
+        if (options2?.signal?.aborted) {
           return;
         }
         if (response instanceof Error) {
@@ -31144,12 +31357,12 @@ var Protocol = class {
           reject(error2);
         }
       });
-      options?.signal?.addEventListener("abort", () => {
-        cancel(options?.signal?.reason);
+      options2?.signal?.addEventListener("abort", () => {
+        cancel(options2?.signal?.reason);
       });
-      const timeout = options?.timeout ?? DEFAULT_REQUEST_TIMEOUT_MSEC;
+      const timeout = options2?.timeout ?? DEFAULT_REQUEST_TIMEOUT_MSEC;
       const timeoutHandler = () => cancel(McpError.fromError(ErrorCode.RequestTimeout, "Request timed out", { timeout }));
-      this._setupTimeout(messageId, timeout, options?.maxTotalTimeout, timeoutHandler, options?.resetTimeoutOnProgress ?? false);
+      this._setupTimeout(messageId, timeout, options2?.maxTotalTimeout, timeoutHandler, options2?.resetTimeoutOnProgress ?? false);
       const relatedTaskId = relatedTask?.taskId;
       if (relatedTaskId) {
         const responseResolver = (response) => {
@@ -31182,42 +31395,42 @@ var Protocol = class {
    *
    * @experimental Use `client.experimental.tasks.getTask()` to access this method.
    */
-  async getTask(params, options) {
-    return this.request({ method: "tasks/get", params }, GetTaskResultSchema, options);
+  async getTask(params, options2) {
+    return this.request({ method: "tasks/get", params }, GetTaskResultSchema, options2);
   }
   /**
    * Retrieves the result of a completed task.
    *
    * @experimental Use `client.experimental.tasks.getTaskResult()` to access this method.
    */
-  async getTaskResult(params, resultSchema, options) {
-    return this.request({ method: "tasks/result", params }, resultSchema, options);
+  async getTaskResult(params, resultSchema, options2) {
+    return this.request({ method: "tasks/result", params }, resultSchema, options2);
   }
   /**
    * Lists tasks, optionally starting from a pagination cursor.
    *
    * @experimental Use `client.experimental.tasks.listTasks()` to access this method.
    */
-  async listTasks(params, options) {
-    return this.request({ method: "tasks/list", params }, ListTasksResultSchema, options);
+  async listTasks(params, options2) {
+    return this.request({ method: "tasks/list", params }, ListTasksResultSchema, options2);
   }
   /**
    * Cancels a specific task.
    *
    * @experimental Use `client.experimental.tasks.cancelTask()` to access this method.
    */
-  async cancelTask(params, options) {
-    return this.request({ method: "tasks/cancel", params }, CancelTaskResultSchema, options);
+  async cancelTask(params, options2) {
+    return this.request({ method: "tasks/cancel", params }, CancelTaskResultSchema, options2);
   }
   /**
    * Emits a notification, which is a one-way message that does not expect a response.
    */
-  async notification(notification, options) {
+  async notification(notification, options2) {
     if (!this._transport) {
       throw new Error("Not connected");
     }
     this.assertNotificationCapability(notification.method);
-    const relatedTaskId = options?.relatedTask?.taskId;
+    const relatedTaskId = options2?.relatedTask?.taskId;
     if (relatedTaskId) {
       const jsonrpcNotification2 = {
         ...notification,
@@ -31226,7 +31439,7 @@ var Protocol = class {
           ...notification.params,
           _meta: {
             ...notification.params?._meta || {},
-            [RELATED_TASK_META_KEY]: options.relatedTask
+            [RELATED_TASK_META_KEY]: options2.relatedTask
           }
         }
       };
@@ -31238,7 +31451,7 @@ var Protocol = class {
       return;
     }
     const debouncedMethods = this._options?.debouncedNotificationMethods ?? [];
-    const canDebounce = debouncedMethods.includes(notification.method) && !notification.params && !options?.relatedRequestId && !options?.relatedTask;
+    const canDebounce = debouncedMethods.includes(notification.method) && !notification.params && !options2?.relatedRequestId && !options2?.relatedTask;
     if (canDebounce) {
       if (this._pendingDebouncedNotifications.has(notification.method)) {
         return;
@@ -31253,19 +31466,19 @@ var Protocol = class {
           ...notification,
           jsonrpc: "2.0"
         };
-        if (options?.relatedTask) {
+        if (options2?.relatedTask) {
           jsonrpcNotification2 = {
             ...jsonrpcNotification2,
             params: {
               ...jsonrpcNotification2.params,
               _meta: {
                 ...jsonrpcNotification2.params?._meta || {},
-                [RELATED_TASK_META_KEY]: options.relatedTask
+                [RELATED_TASK_META_KEY]: options2.relatedTask
               }
             }
           };
         }
-        this._transport?.send(jsonrpcNotification2, options).catch((error2) => this._onerror(error2));
+        this._transport?.send(jsonrpcNotification2, options2).catch((error2) => this._onerror(error2));
       });
       return;
     }
@@ -31273,19 +31486,19 @@ var Protocol = class {
       ...notification,
       jsonrpc: "2.0"
     };
-    if (options?.relatedTask) {
+    if (options2?.relatedTask) {
       jsonrpcNotification = {
         ...jsonrpcNotification,
         params: {
           ...jsonrpcNotification.params,
           _meta: {
             ...jsonrpcNotification.params?._meta || {},
-            [RELATED_TASK_META_KEY]: options.relatedTask
+            [RELATED_TASK_META_KEY]: options2.relatedTask
           }
         }
       };
     }
-    await this._transport.send(jsonrpcNotification, options);
+    await this._transport.send(jsonrpcNotification, options2);
   }
   /**
    * Registers a handler to invoke when this protocol object receives a request with the given method.
@@ -31606,13 +31819,13 @@ var ExperimentalClientTasks = class {
    *
    * @experimental
    */
-  async *callToolStream(params, resultSchema = CallToolResultSchema, options) {
+  async *callToolStream(params, resultSchema = CallToolResultSchema, options2) {
     const clientInternal = this._client;
     const optionsWithTask = {
-      ...options,
+      ...options2,
       // We check if the tool is known to be a task during auto-configuration, but assume
       // the caller knows what they're doing if they pass this explicitly
-      task: options?.task ?? (clientInternal.isToolTask(params.name) ? {} : void 0)
+      task: options2?.task ?? (clientInternal.isToolTask(params.name) ? {} : void 0)
     };
     const stream = clientInternal.requestStream({ method: "tools/call", params }, resultSchema, optionsWithTask);
     const validator = clientInternal.getToolOutputValidator(params.name);
@@ -31661,8 +31874,8 @@ var ExperimentalClientTasks = class {
    *
    * @experimental
    */
-  async getTask(taskId, options) {
-    return this._client.getTask({ taskId }, options);
+  async getTask(taskId, options2) {
+    return this._client.getTask({ taskId }, options2);
   }
   /**
    * Retrieves the result of a completed task.
@@ -31674,8 +31887,8 @@ var ExperimentalClientTasks = class {
    *
    * @experimental
    */
-  async getTaskResult(taskId, resultSchema, options) {
-    return this._client.getTaskResult({ taskId }, resultSchema, options);
+  async getTaskResult(taskId, resultSchema, options2) {
+    return this._client.getTaskResult({ taskId }, resultSchema, options2);
   }
   /**
    * Lists tasks with optional pagination.
@@ -31686,8 +31899,8 @@ var ExperimentalClientTasks = class {
    *
    * @experimental
    */
-  async listTasks(cursor, options) {
-    return this._client.listTasks(cursor ? { cursor } : void 0, options);
+  async listTasks(cursor, options2) {
+    return this._client.listTasks(cursor ? { cursor } : void 0, options2);
   }
   /**
    * Cancels a running task.
@@ -31697,8 +31910,8 @@ var ExperimentalClientTasks = class {
    *
    * @experimental
    */
-  async cancelTask(taskId, options) {
-    return this._client.cancelTask({ taskId }, options);
+  async cancelTask(taskId, options2) {
+    return this._client.cancelTask({ taskId }, options2);
   }
   /**
    * Sends a request and returns an AsyncGenerator that yields response messages.
@@ -31714,8 +31927,8 @@ var ExperimentalClientTasks = class {
    *
    * @experimental
    */
-  requestStream(request, resultSchema, options) {
-    return this._client.requestStream(request, resultSchema, options);
+  requestStream(request, resultSchema, options2) {
+    return this._client.requestStream(request, resultSchema, options2);
   }
 };
 
@@ -31800,17 +32013,17 @@ var Client = class extends Protocol {
   /**
    * Initializes this client with the given name and version information.
    */
-  constructor(_clientInfo, options) {
-    super(options);
+  constructor(_clientInfo, options2) {
+    super(options2);
     this._clientInfo = _clientInfo;
     this._cachedToolOutputValidators = /* @__PURE__ */ new Map();
     this._cachedKnownTaskTools = /* @__PURE__ */ new Set();
     this._cachedRequiredTaskTools = /* @__PURE__ */ new Set();
     this._listChangedDebounceTimers = /* @__PURE__ */ new Map();
-    this._capabilities = options?.capabilities ?? {};
-    this._jsonSchemaValidator = options?.jsonSchemaValidator ?? new AjvJsonSchemaValidator();
-    if (options?.listChanged) {
-      this._pendingListChangedConfig = options.listChanged;
+    this._capabilities = options2?.capabilities ?? {};
+    this._jsonSchemaValidator = options2?.jsonSchemaValidator ?? new AjvJsonSchemaValidator();
+    if (options2?.listChanged) {
+      this._pendingListChangedConfig = options2.listChanged;
     }
   }
   /**
@@ -31958,7 +32171,7 @@ var Client = class extends Protocol {
       throw new Error(`Server does not support ${capability} (required for ${method})`);
     }
   }
-  async connect(transport, options) {
+  async connect(transport, options2) {
     await super.connect(transport);
     if (transport.sessionId !== void 0) {
       return;
@@ -31971,7 +32184,7 @@ var Client = class extends Protocol {
           capabilities: this._capabilities,
           clientInfo: this._clientInfo
         }
-      }, InitializeResultSchema, options);
+      }, InitializeResultSchema, options2);
       if (result === void 0) {
         throw new Error(`Server sent invalid initialize result: ${result}`);
       }
@@ -32112,46 +32325,46 @@ var Client = class extends Protocol {
     }
     assertClientRequestTaskCapability(this._capabilities.tasks?.requests, method, "Client");
   }
-  async ping(options) {
-    return this.request({ method: "ping" }, EmptyResultSchema, options);
+  async ping(options2) {
+    return this.request({ method: "ping" }, EmptyResultSchema, options2);
   }
-  async complete(params, options) {
-    return this.request({ method: "completion/complete", params }, CompleteResultSchema, options);
+  async complete(params, options2) {
+    return this.request({ method: "completion/complete", params }, CompleteResultSchema, options2);
   }
-  async setLoggingLevel(level, options) {
-    return this.request({ method: "logging/setLevel", params: { level } }, EmptyResultSchema, options);
+  async setLoggingLevel(level, options2) {
+    return this.request({ method: "logging/setLevel", params: { level } }, EmptyResultSchema, options2);
   }
-  async getPrompt(params, options) {
-    return this.request({ method: "prompts/get", params }, GetPromptResultSchema, options);
+  async getPrompt(params, options2) {
+    return this.request({ method: "prompts/get", params }, GetPromptResultSchema, options2);
   }
-  async listPrompts(params, options) {
-    return this.request({ method: "prompts/list", params }, ListPromptsResultSchema, options);
+  async listPrompts(params, options2) {
+    return this.request({ method: "prompts/list", params }, ListPromptsResultSchema, options2);
   }
-  async listResources(params, options) {
-    return this.request({ method: "resources/list", params }, ListResourcesResultSchema, options);
+  async listResources(params, options2) {
+    return this.request({ method: "resources/list", params }, ListResourcesResultSchema, options2);
   }
-  async listResourceTemplates(params, options) {
-    return this.request({ method: "resources/templates/list", params }, ListResourceTemplatesResultSchema, options);
+  async listResourceTemplates(params, options2) {
+    return this.request({ method: "resources/templates/list", params }, ListResourceTemplatesResultSchema, options2);
   }
-  async readResource(params, options) {
-    return this.request({ method: "resources/read", params }, ReadResourceResultSchema, options);
+  async readResource(params, options2) {
+    return this.request({ method: "resources/read", params }, ReadResourceResultSchema, options2);
   }
-  async subscribeResource(params, options) {
-    return this.request({ method: "resources/subscribe", params }, EmptyResultSchema, options);
+  async subscribeResource(params, options2) {
+    return this.request({ method: "resources/subscribe", params }, EmptyResultSchema, options2);
   }
-  async unsubscribeResource(params, options) {
-    return this.request({ method: "resources/unsubscribe", params }, EmptyResultSchema, options);
+  async unsubscribeResource(params, options2) {
+    return this.request({ method: "resources/unsubscribe", params }, EmptyResultSchema, options2);
   }
   /**
    * Calls a tool and waits for the result. Automatically validates structured output if the tool has an outputSchema.
    *
    * For task-based execution with streaming behavior, use client.experimental.tasks.callToolStream() instead.
    */
-  async callTool(params, resultSchema = CallToolResultSchema, options) {
+  async callTool(params, resultSchema = CallToolResultSchema, options2) {
     if (this.isToolTaskRequired(params.name)) {
       throw new McpError(ErrorCode.InvalidRequest, `Tool "${params.name}" requires task-based execution. Use client.experimental.tasks.callToolStream() instead.`);
     }
-    const result = await this.request({ method: "tools/call", params }, resultSchema, options);
+    const result = await this.request({ method: "tools/call", params }, resultSchema, options2);
     const validator = this.getToolOutputValidator(params.name);
     if (validator) {
       if (!result.structuredContent && !result.isError) {
@@ -32214,8 +32427,8 @@ var Client = class extends Protocol {
   getToolOutputValidator(toolName) {
     return this._cachedToolOutputValidators.get(toolName);
   }
-  async listTools(params, options) {
-    const result = await this.request({ method: "tools/list", params }, ListToolsResultSchema, options);
+  async listTools(params, options2) {
+    const result = await this.request({ method: "tools/list", params }, ListToolsResultSchema, options2);
     this.cacheToolMetadata(result.tools);
     return result;
   }
@@ -32223,16 +32436,16 @@ var Client = class extends Protocol {
    * Set up a single list changed handler.
    * @internal
    */
-  _setupListChangedHandler(listType, notificationSchema, options, fetcher) {
-    const parseResult = ListChangedOptionsBaseSchema.safeParse(options);
+  _setupListChangedHandler(listType, notificationSchema, options2, fetcher) {
+    const parseResult = ListChangedOptionsBaseSchema.safeParse(options2);
     if (!parseResult.success) {
       throw new Error(`Invalid ${listType} listChanged options: ${parseResult.error.message}`);
     }
-    if (typeof options.onChanged !== "function") {
+    if (typeof options2.onChanged !== "function") {
       throw new Error(`Invalid ${listType} listChanged options: onChanged must be a function`);
     }
     const { autoRefresh, debounceMs } = parseResult.data;
-    const { onChanged } = options;
+    const { onChanged } = options2;
     const refresh = async () => {
       if (!autoRefresh) {
         onChanged(null, null);
@@ -32273,8 +32486,8 @@ import { PassThrough } from "node:stream";
 // node_modules/@modelcontextprotocol/sdk/dist/esm/shared/stdio.js
 var STDIO_DEFAULT_MAX_BUFFER_SIZE = 10 * 1024 * 1024;
 var ReadBuffer = class {
-  constructor(options) {
-    this._maxBufferSize = options?.maxBufferSize ?? STDIO_DEFAULT_MAX_BUFFER_SIZE;
+  constructor(options2) {
+    this._maxBufferSize = options2?.maxBufferSize ?? STDIO_DEFAULT_MAX_BUFFER_SIZE;
   }
   append(chunk) {
     const newSize = (this._buffer?.length ?? 0) + chunk.length;
@@ -32487,6 +32700,7 @@ var denied = "\u8BF7\u5148\u5728\u672C\u673A\u7EDC\u7B80 MCP \u4E2D\u4EE5\u672C\
 var uncertain = "\u672A\u80FD\u6838\u5B9E\u7EDC\u7B80\u5199\u5165\u56DE\u6267\uFF0C\u8BF7\u5148\u6838\u5BF9\u5DE5\u7A0B\u4E2D\u7684\u4E8B\u4EF6\u8BB0\u5F55\uFF0C\u907F\u514D\u91CD\u590D\u63D0\u4EA4\u3002";
 var unavailable = "\u65E0\u6CD5\u8FDE\u63A5\u7EDC\u7B80 MCP\uFF0C\u8BF7\u68C0\u67E5\u672C\u673A\u914D\u7F6E\u3001\u670D\u52A1\u5730\u5740\u548C\u8BC1\u4E66\u3002";
 var releases = /* @__PURE__ */ new Map([
+  ["1.1.0", "aaf18a0fdd298ac98515d151fee85b78a75678386973bdf66970973c5ce55549"],
   ["1.0.4", "41a2e891bb9ed601905378c799f75c4a9504c5128fdb56d5640c3c3addb3e22d"],
   ["1.0.3", "3e5f340ac12dca80bfd9f0e664079941d1b52cbd4b1ea02260e1274ae5e151db"]
 ]);
@@ -32509,7 +32723,7 @@ async function installedEntry() {
         continue;
       const manifest2 = JSON.parse(await readFile3(join8(root, ".codex-plugin", "plugin.json"), "utf8"));
       if (manifest2.name !== "luojian-mcp" || manifest2.author?.name !== "EverfIRE") continue;
-      if (!selected2 && releases.get(manifest2.version) !== createHash8("sha256").update(await readFile3(file)).digest("hex"))
+      if (!selected2 && releases.get(manifest2.version) !== createHash9("sha256").update(await readFile3(file)).digest("hex"))
         continue;
       return await realpath7(file);
     } catch {
@@ -32529,6 +32743,9 @@ function object3(text) {
   }
 }
 function toolError(value) {
+  if (value.code === "AI_RULE_VIOLATION" || value.code === "AI_RULES_FORBIDDEN")
+    return new Error("\u53D8\u66F4\u4E0D\u7B26\u5408\u7EDC\u7B80\u9879\u76EE AI \u5199\u5165\u89C4\u5219\uFF0C\u8BF7\u6838\u5BF9\u76EE\u5F55\u3001\u6458\u8981\u3001\u547D\u540D\u548C\u5171\u4EAB\u8D44\u6599\u5F15\u7528\u3002");
+  if (value.code === "EXISTING_TARGET") return new Error("\u5DF2\u6709\u540C\u540D\u9875\u9762\u6216\u8D44\u6599\uFF0C\u8BF7\u6838\u5BF9\u539F\u4EF6\u5E76\u6309 ID \u66F4\u65B0\u3002");
   if (value.status === 409 || value.code === "STALE_REVISION") return new Error(conflict);
   if (value.status === 401 || value.status === 403 || typeof value.code === "string" && /^(MCP_LOGIN_|AUTH_|WPS_LOGIN_|JOIN_REQUIRED|NICKNAME_REQUIRED|READ_ONLY)/.test(value.code)) {
     return new Error(denied);
@@ -32579,6 +32796,10 @@ async function readProject(client, projectId, revision, resourceCount) {
     if (offset >= total || page.nextOffset !== offset) throw new Error(invalid);
   }
   const project = data(envelope.project);
+  if (!project.aiRules && envelope.editingGuide) {
+    const guide = data(envelope.editingGuide);
+    if (guide.aiRules) project.aiRules = guide.aiRules;
+  }
   if (project.resources === void 0 && (resourceCount === 0 || resourceCount === void 0)) project.resources = [];
   if (envelope.projectId !== projectId || envelope.revision !== revision || project.id !== projectId || project.revision !== revision || typeof project.name !== "string" || !Array.isArray(project.pages) || !Array.isArray(project.resources) || resourceCount !== void 0 && resourceCount !== project.resources.length)
     throw new Error(invalid);
@@ -32654,7 +32875,7 @@ async function withLuojian(projectId, expected, operation) {
     stderr: "ignore",
     env
   });
-  const client = new Client({ name: "project-design-keeper", version: "1.3.0" });
+  const client = new Client({ name: "project-design-keeper", version: "1.4.0" });
   try {
     await client.connect(transport, { timeout: 2e4 }).catch(() => {
       throw new Error(unavailable);
@@ -32839,11 +33060,11 @@ document.getElementById('settings').addEventListener('submit',async(event)=>{eve
 // src/settings/panel.ts
 var execute = promisify2(execFile2);
 async function launchBrowser(url) {
-  const options = { windowsHide: true, timeout: 15e3 };
+  const options2 = { windowsHide: true, timeout: 15e3 };
   try {
-    if (process.platform === "win32") await execute("rundll32.exe", ["url.dll,FileProtocolHandler", url], options);
-    else if (process.platform === "darwin") await execute("open", [url], options);
-    else await execute("xdg-open", [url], options);
+    if (process.platform === "win32") await execute("rundll32.exe", ["url.dll,FileProtocolHandler", url], options2);
+    else if (process.platform === "darwin") await execute("open", [url], options2);
+    else await execute("xdg-open", [url], options2);
   } catch {
     throw new Error("\u65E0\u6CD5\u6253\u5F00\u672C\u673A\u6D4F\u89C8\u5668\u3002\u8BF7\u68C0\u67E5\u9ED8\u8BA4\u6D4F\u89C8\u5668\u914D\u7F6E\u540E\u91CD\u65B0\u6253\u5F00 Keeper \u8BBE\u7F6E\u3002");
   }
@@ -32866,7 +33087,7 @@ async function body(request) {
   }
   return JSON.parse(Buffer.concat(chunks).toString("utf8"));
 }
-async function openSettingsPanel(store, options = {}) {
+async function openSettingsPanel(store, options2 = {}) {
   const secret = randomBytes5(32).toString("base64url");
   const nonce = randomBytes5(18).toString("base64url");
   const expires = Date.now() + 15 * 6e4;
@@ -32935,7 +33156,7 @@ async function openSettingsPanel(store, options = {}) {
   timer.unref();
   const url = `${origin}/`;
   try {
-    await (options.launch ?? launchBrowser)(`${url}#${secret}`);
+    await (options2.launch ?? launchBrowser)(`${url}#${secret}`);
   } catch {
     await close();
     throw new Error("\u65E0\u6CD5\u6253\u5F00\u672C\u673A\u6D4F\u89C8\u5668\uFF0C\u8BF7\u68C0\u67E5\u9ED8\u8BA4\u6D4F\u89C8\u5668\u914D\u7F6E\u540E\u91CD\u8BD5\u3002");
@@ -33123,11 +33344,11 @@ var fields = (root, b) => ({
   \u667A\u80FD\u8868\u683C: b.resourceId,
   \u5199\u5165\u8EAB\u4EFD: b.actor.nickname + " \xB7 " + b.actor.authProvider + (b.actor.userId ? " \xB7 " + b.actor.userId : "\uFF08\u4EC5\u7F72\u540D\uFF09")
 });
-var receipt = (state, p, revision, result) => {
+var receipt = (state, p, revision, result, duplicateOf) => {
   const { at, id: id2, ...content } = p.event;
   state.pending = state.pending.filter((i) => i.event.id !== id2);
-  state.receipts.push({ id: id2, contentHash: hash(content), turn: p.turn, key: p.key, revision, result });
-  return { eventId: id2, status: result, revision };
+  state.receipts.push({ id: id2, contentHash: hash(content), turn: p.turn, key: p.key, revision, result, duplicateOf });
+  return { eventId: duplicateOf ?? id2, status: result, revision };
 };
 var revisionOf = (s) => s.project.revision;
 function checkPreview(snapshot2, steps, expected) {
@@ -33189,14 +33410,14 @@ function createDevelopment(store = developmentStore(), online = withLuojian, rev
       });
     }
     checkText(input.module);
-    const target = {
+    const requested = {
       projectId,
       module,
       parentPageId,
       pageId: input.pageId ?? old?.pageId ?? "pdk_feature_" + hash([projectId, module]).slice(0, 20),
       resourceId: input.resourceId ?? old?.resourceId ?? "pdk_development"
     };
-    if (old && (old.projectId !== projectId || old.resourceId !== target.resourceId || old.pageId !== target.pageId))
+    if (old && (old.projectId !== projectId || old.resourceId !== requested.resourceId || old.pageId !== requested.pageId))
       throw Error("\u8BE5\u6A21\u5757\u5DF2\u6709\u7ED1\u5B9A\u3002\u8BF7\u5148\u89E3\u9664\u539F\u7ED1\u5B9A\u3002");
     return online(projectId, old, async ({ snapshot: snapshot2 }) => {
       const { actor, origin, workspaceId, project } = snapshot2;
@@ -33208,6 +33429,13 @@ function createDevelopment(store = developmentStore(), online = withLuojian, rev
         (b) => b.origin !== origin || b.workspaceId !== workspaceId || b.actor.nickname !== actor.nickname || b.actor.authProvider !== actor.authProvider || b.actor.userId !== actor.userId
       ))
         throw Error("\u5DF2\u6709\u7ED1\u5B9A\u4E0E\u5F53\u524D\u7EDC\u7B80\u8EAB\u4EFD\u6216\u5DE5\u4F5C\u7A7A\u95F4\u4E0D\u7B26\u3002");
+      const resolve12 = (current) => resolveTarget(current, requested, {
+        pageId: input.pageId,
+        resourceId: input.resourceId,
+        bound: Boolean(old),
+        joined: Boolean(joined)
+      });
+      const target = resolve12(snapshot2);
       const binding = {
         ...target,
         ...automatic ? { automatic: true } : {},
@@ -33228,16 +33456,17 @@ function createDevelopment(store = developmentStore(), online = withLuojian, rev
         async (state) => {
           if (hash(state.bindings) !== hash(before.bindings) || state.autoBindDisabled !== before.autoBindDisabled)
             throw Error("\u7ED1\u5B9A\u5DF2\u53D8\u5316\u3002");
-          if (state.bindings.some((b) => b.key === binding.key && b.module !== module))
+          if (state.bindings.some((b) => b.key === binding.key && b.module !== target.module))
             throw Error("\u9875\u9762\u5DF2\u7ED1\u5B9A\u81F3\u5176\u4ED6\u6A21\u5757\u3002");
           const revision = await online(projectId, binding, async (client) => {
+            if (hash(resolve12(client.snapshot)) !== hash(target)) throw Error("\u5DF2\u6709\u76EE\u6807\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u9884\u89C8\u3002");
             if (automatic) assertAutomaticTarget(client.snapshot, target);
             const next2 = setupPlan(client.snapshot, target);
             checkPreview(client.snapshot, next2.steps, digest);
             if (automatic) await checkMode();
             return next2.steps.length ? client.commit(next2.steps, "bind_" + digest.slice(0, 30), automatic ? checkMode : void 0) : revisionOf(client.snapshot);
           });
-          state.bindings = state.bindings.filter((b) => b.module !== module).concat(binding);
+          state.bindings = state.bindings.filter((b) => b.module !== target.module).concat(binding);
           delete state.autoBindDisabled;
           return revision;
         },
@@ -33251,7 +33480,7 @@ function createDevelopment(store = developmentStore(), online = withLuojian, rev
           status: "bound",
           root,
           projectId,
-          module,
+          module: target.module,
           pageId: target.pageId,
           resourceId: target.resourceId,
           revision
@@ -33298,7 +33527,7 @@ function createDevelopment(store = developmentStore(), online = withLuojian, rev
         module: byKey(state, p.key).module,
         reasons: p.reasons
       })),
-      recent: state.receipts.slice(-8).map(({ id: id2, revision, result }) => ({ id: id2, revision, result }))
+      recent: state.receipts.slice(-8).map(({ id: id2, duplicateOf, revision, result }) => ({ id: duplicateOf ?? id2, revision, result }))
     };
     const selected2 = state.bindings.filter((b2) => !input.module || input.module === b2.module);
     if (selected2.length && selected2.every((b2) => b2.automatic) && !(await readMode()).easyMode)
@@ -33314,7 +33543,7 @@ function createDevelopment(store = developmentStore(), online = withLuojian, rev
         const p = state.pending.find((x) => x.event.id === eventId2);
         if (!p) {
           const prior = state.receipts.find((r) => r.id === eventId2);
-          return prior ? { eventId: eventId2, status: prior.result, revision: prior.revision } : { eventId: eventId2, status: "not_found" };
+          return prior ? { eventId: prior.duplicateOf ?? eventId2, status: prior.result, revision: prior.revision } : { eventId: eventId2, status: "not_found" };
         }
         const b = byKey(state, p.key);
         if (!p.reasons.length) {
@@ -33334,7 +33563,7 @@ function createDevelopment(store = developmentStore(), online = withLuojian, rev
               }
               await guard?.();
               const rev = plan.duplicate ? revisionOf(client.snapshot) : await client.commit(plan.steps, eventId2, guard);
-              return receipt(state, p, rev, "saved");
+              return receipt(state, p, rev, "saved", plan.duplicateOf);
             });
           } catch (error2) {
             return { eventId: eventId2, status: "queued", message: error2 instanceof Error ? error2.message : "\u540C\u6B65\u5931\u8D25\u3002" };
@@ -33365,7 +33594,7 @@ function createDevelopment(store = developmentStore(), online = withLuojian, rev
         const prior = state.receipts.find((r) => r.id === id2);
         if (prior) {
           if (prior.contentHash !== hash(progress)) throw Error("\u540C\u4E00\u9636\u6BB5\u5DF2\u63D0\u4EA4\u5176\u4ED6\u5185\u5BB9\uFF0C\u8BF7\u660E\u786E\u65B0\u9636\u6BB5\u6216\u8FFD\u52A0\u66F4\u6B63\u3002");
-          return { id: id2, status: prior.result, revision: prior.revision };
+          return { id: prior.duplicateOf ?? id2, status: prior.result, revision: prior.revision };
         }
         const existing = state.pending.find((p) => p.event.id === id2);
         if (existing) {
@@ -33410,7 +33639,7 @@ function createDevelopment(store = developmentStore(), online = withLuojian, rev
         async (state2) => {
           const p = state2.pending.find((p2) => p2.event.id === event.id);
           if (!p || hash(p) !== hash(pending)) throw Error("\u8BB0\u5F55\u5DF2\u53D8\u5316\u3002");
-          return receipt(state2, p, preview.revision, "saved");
+          return receipt(state2, p, preview.revision, "saved", preview.plan.duplicateOf);
         },
         true
       );
@@ -33606,8 +33835,8 @@ var ExperimentalServerTasks = class {
    *
    * @experimental
    */
-  requestStream(request, resultSchema, options) {
-    return this._server.requestStream(request, resultSchema, options);
+  requestStream(request, resultSchema, options2) {
+    return this._server.requestStream(request, resultSchema, options2);
   }
   /**
    * Sends a sampling request and returns an AsyncGenerator that yields response messages.
@@ -33652,7 +33881,7 @@ var ExperimentalServerTasks = class {
    *
    * @experimental
    */
-  createMessageStream(params, options) {
+  createMessageStream(params, options2) {
     const clientCapabilities = this._server.getClientCapabilities();
     if ((params.tools || params.toolChoice) && !clientCapabilities?.sampling?.tools) {
       throw new Error("Client does not support sampling tools capability.");
@@ -33683,7 +33912,7 @@ var ExperimentalServerTasks = class {
     return this.requestStream({
       method: "sampling/createMessage",
       params
-    }, CreateMessageResultSchema, options);
+    }, CreateMessageResultSchema, options2);
   }
   /**
    * Sends an elicitation request and returns an AsyncGenerator that yields response messages.
@@ -33727,7 +33956,7 @@ var ExperimentalServerTasks = class {
    *
    * @experimental
    */
-  elicitInputStream(params, options) {
+  elicitInputStream(params, options2) {
     const clientCapabilities = this._server.getClientCapabilities();
     const mode = params.mode ?? "form";
     switch (mode) {
@@ -33748,7 +33977,7 @@ var ExperimentalServerTasks = class {
     return this.requestStream({
       method: "elicitation/create",
       params: normalizedParams
-    }, ElicitResultSchema, options);
+    }, ElicitResultSchema, options2);
   }
   /**
    * Gets the current status of a task.
@@ -33759,8 +33988,8 @@ var ExperimentalServerTasks = class {
    *
    * @experimental
    */
-  async getTask(taskId, options) {
-    return this._server.getTask({ taskId }, options);
+  async getTask(taskId, options2) {
+    return this._server.getTask({ taskId }, options2);
   }
   /**
    * Retrieves the result of a completed task.
@@ -33772,8 +34001,8 @@ var ExperimentalServerTasks = class {
    *
    * @experimental
    */
-  async getTaskResult(taskId, resultSchema, options) {
-    return this._server.getTaskResult({ taskId }, resultSchema, options);
+  async getTaskResult(taskId, resultSchema, options2) {
+    return this._server.getTaskResult({ taskId }, resultSchema, options2);
   }
   /**
    * Lists tasks with optional pagination.
@@ -33784,8 +34013,8 @@ var ExperimentalServerTasks = class {
    *
    * @experimental
    */
-  async listTasks(cursor, options) {
-    return this._server.listTasks(cursor ? { cursor } : void 0, options);
+  async listTasks(cursor, options2) {
+    return this._server.listTasks(cursor ? { cursor } : void 0, options2);
   }
   /**
    * Cancels a running task.
@@ -33795,8 +34024,8 @@ var ExperimentalServerTasks = class {
    *
    * @experimental
    */
-  async cancelTask(taskId, options) {
-    return this._server.cancelTask({ taskId }, options);
+  async cancelTask(taskId, options2) {
+    return this._server.cancelTask({ taskId }, options2);
   }
 };
 
@@ -33805,8 +34034,8 @@ var Server = class extends Protocol {
   /**
    * Initializes this server with the given name and version information.
    */
-  constructor(_serverInfo, options) {
-    super(options);
+  constructor(_serverInfo, options2) {
+    super(options2);
     this._serverInfo = _serverInfo;
     this._loggingLevels = /* @__PURE__ */ new Map();
     this.LOG_LEVEL_SEVERITY = new Map(LoggingLevelSchema.options.map((level, index2) => [level, index2]));
@@ -33814,9 +34043,9 @@ var Server = class extends Protocol {
       const currentLevel = this._loggingLevels.get(sessionId);
       return currentLevel ? this.LOG_LEVEL_SEVERITY.get(level) < this.LOG_LEVEL_SEVERITY.get(currentLevel) : false;
     };
-    this._capabilities = options?.capabilities ?? {};
-    this._instructions = options?.instructions;
-    this._jsonSchemaValidator = options?.jsonSchemaValidator ?? new AjvJsonSchemaValidator();
+    this._capabilities = options2?.capabilities ?? {};
+    this._instructions = options2?.instructions;
+    this._jsonSchemaValidator = options2?.jsonSchemaValidator ?? new AjvJsonSchemaValidator();
     this.setRequestHandler(InitializeRequestSchema, (request) => this._oninitialize(request));
     this.setNotificationHandler(InitializedNotificationSchema, () => this.oninitialized?.());
     if (this._capabilities.logging) {
@@ -34041,7 +34270,7 @@ var Server = class extends Protocol {
     return this.request({ method: "ping" }, EmptyResultSchema);
   }
   // Implementation
-  async createMessage(params, options) {
+  async createMessage(params, options2) {
     if (params.tools || params.toolChoice) {
       if (!this._clientCapabilities?.sampling?.tools) {
         throw new Error("Client does not support sampling tools capability.");
@@ -34071,9 +34300,9 @@ var Server = class extends Protocol {
       }
     }
     if (params.tools) {
-      return this.request({ method: "sampling/createMessage", params }, CreateMessageResultWithToolsSchema, options);
+      return this.request({ method: "sampling/createMessage", params }, CreateMessageResultWithToolsSchema, options2);
     }
-    return this.request({ method: "sampling/createMessage", params }, CreateMessageResultSchema, options);
+    return this.request({ method: "sampling/createMessage", params }, CreateMessageResultSchema, options2);
   }
   /**
    * Creates an elicitation request for the given parameters.
@@ -34082,7 +34311,7 @@ var Server = class extends Protocol {
    * @param options Optional request options.
    * @returns The result of the elicitation request.
    */
-  async elicitInput(params, options) {
+  async elicitInput(params, options2) {
     const mode = params.mode ?? "form";
     switch (mode) {
       case "url": {
@@ -34090,14 +34319,14 @@ var Server = class extends Protocol {
           throw new Error("Client does not support url elicitation.");
         }
         const urlParams = params;
-        return this.request({ method: "elicitation/create", params: urlParams }, ElicitResultSchema, options);
+        return this.request({ method: "elicitation/create", params: urlParams }, ElicitResultSchema, options2);
       }
       case "form": {
         if (!this._clientCapabilities?.elicitation?.form) {
           throw new Error("Client does not support form elicitation.");
         }
         const formParams = params.mode === "form" ? params : { ...params, mode: "form" };
-        const result = await this.request({ method: "elicitation/create", params: formParams }, ElicitResultSchema, options);
+        const result = await this.request({ method: "elicitation/create", params: formParams }, ElicitResultSchema, options2);
         if (result.action === "accept" && result.content && formParams.requestedSchema) {
           try {
             const validator = this._jsonSchemaValidator.getValidator(formParams.requestedSchema);
@@ -34124,7 +34353,7 @@ var Server = class extends Protocol {
    * @param options Optional notification options. Useful when the completion notification should be related to a prior request.
    * @returns A function that emits the completion notification when awaited.
    */
-  createElicitationCompletionNotifier(elicitationId, options) {
+  createElicitationCompletionNotifier(elicitationId, options2) {
     if (!this._clientCapabilities?.elicitation?.url) {
       throw new Error("Client does not support URL elicitation (required for notifications/elicitation/complete)");
     }
@@ -34133,10 +34362,10 @@ var Server = class extends Protocol {
       params: {
         elicitationId
       }
-    }, options);
+    }, options2);
   }
-  async listRoots(params, options) {
-    return this.request({ method: "roots/list", params }, ListRootsResultSchema, options);
+  async listRoots(params, options2) {
+    return this.request({ method: "roots/list", params }, ListRootsResultSchema, options2);
   }
   /**
    * Sends a logging message to the client, if connected.
@@ -34260,7 +34489,7 @@ var ExperimentalMcpServerTasks = class {
 
 // node_modules/@modelcontextprotocol/sdk/dist/esm/server/mcp.js
 var McpServer = class {
-  constructor(serverInfo, options) {
+  constructor(serverInfo, options2) {
     this._registeredResources = {};
     this._registeredResourceTemplates = {};
     this._registeredTools = {};
@@ -34269,7 +34498,7 @@ var McpServer = class {
     this._completionHandlerInitialized = false;
     this._resourceHandlersInitialized = false;
     this._promptHandlersInitialized = false;
-    this.server = new Server(serverInfo, options);
+    this.server = new Server(serverInfo, options2);
   }
   /**
    * Access experimental features.
@@ -35053,7 +35282,7 @@ var EMPTY_COMPLETION_RESULT = {
 // node_modules/@modelcontextprotocol/sdk/dist/esm/server/stdio.js
 import process3 from "node:process";
 var StdioServerTransport = class {
-  constructor(_stdin = process3.stdin, _stdout = process3.stdout, options) {
+  constructor(_stdin = process3.stdin, _stdout = process3.stdout, options2) {
     this._stdin = _stdin;
     this._stdout = _stdout;
     this._started = false;
@@ -35070,7 +35299,7 @@ var StdioServerTransport = class {
     this._onerror = (error2) => {
       this.onerror?.(error2);
     };
-    this._readBuffer = new ReadBuffer({ maxBufferSize: options?.maxBufferSize });
+    this._readBuffer = new ReadBuffer({ maxBufferSize: options2?.maxBufferSize });
   }
   /**
    * Starts listening for messages on stdin.
@@ -35464,7 +35693,7 @@ function registerApplyTool(server, service) {
 }
 function createMcpServer(service) {
   const server = new McpServer(
-    { name: "project-design-keeper", version: "1.3.0" },
+    { name: "project-design-keeper", version: "1.4.0" },
     { instructions: serverInstructions }
   );
   registerTool(server, "scan_scope", "Scan a repository scope and return a bounded summary or cursor-paged files/evidence for an immutable snapshot.", scanInput, readOnlyAnnotations, scopedOperation(service.scanScope));
@@ -35536,21 +35765,21 @@ async function connectStdioServer(service) {
 }
 
 // src/transactions.ts
-import { createHash as createHash12, randomUUID as randomUUID6 } from "node:crypto";
+import { createHash as createHash13, randomUUID as randomUUID6 } from "node:crypto";
 import { lstat as lstat13, mkdir as mkdir2, open as open11, opendir as opendir6, readdir as readdir2, realpath as realpath9, rename as rename5, rmdir as rmdir2, unlink as unlink4 } from "node:fs/promises";
 import { homedir as homedir6 } from "node:os";
 import { basename as basename6, dirname as dirname8, isAbsolute as isAbsolute8, join as join10, relative as relative5, resolve as resolve9, win32 as win322 } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
 // src/knowledge/redundancy.ts
-import { createHash as createHash9, createHmac as createHmac3, randomBytes as randomBytes7, timingSafeEqual as timingSafeEqual4 } from "node:crypto";
+import { createHash as createHash10, createHmac as createHmac3, randomBytes as randomBytes7, timingSafeEqual as timingSafeEqual4 } from "node:crypto";
 import { lstat as lstat11, open as open9, realpath as realpath8 } from "node:fs/promises";
 import { isAbsolute as isAbsolute7, relative as relative4, resolve as resolve8, sep as sep4 } from "node:path";
 import { performance as performance6 } from "node:perf_hooks";
 import { TextDecoder as TextDecoder4 } from "node:util";
 var analysisSigningKey = randomBytes7(32);
 function hash3(value) {
-  return `sha256:${createHash9("sha256").update(value).digest("hex")}`;
+  return `sha256:${createHash10("sha256").update(value).digest("hex")}`;
 }
 function inside(root, target) {
   const difference = relative4(root, target);
@@ -35636,7 +35865,7 @@ async function readBoundedRepositoryFile(root, repositoryPath3, budget, label, c
       throw new Error(`${label} identity or byte length changed before bounded read`);
     }
     checkReadDeadline(budget);
-    const digest = createHash9("sha256");
+    const digest = createHash10("sha256");
     let bytes;
     let offset = 0;
     if (collectBytes) {
@@ -35700,12 +35929,12 @@ async function manifest(rootInput2, budget, maxFileBytes = managedReadLimits.max
   if (value.managedBy !== "project-design-keeper") throw new Error("The manifest is not Keeper-owned");
   return { root, bytes, value };
 }
-function normalized(value) {
+function normalized2(value) {
   return value.normalize("NFKC").toLocaleLowerCase("en-US").replace(/[\p{P}\p{S}\s]+/gu, "");
 }
 var maximumTrigramBandsPerRecord = 4096;
 function trigrams(value) {
-  const text = normalized(value);
+  const text = normalized2(value);
   if (text.length < 3) return new Set(text ? [text] : []);
   const values = /* @__PURE__ */ new Set();
   for (let index2 = 0; index2 <= text.length - 3; index2 += 1) {
@@ -35927,9 +36156,9 @@ function selected(record2, input) {
 }
 function redundancyBucketKeys(indexed) {
   const record2 = indexed.record;
-  const kind = normalized(String(record2.kind ?? ""));
-  const owner = normalized(String(record2.ownerDocument ?? ""));
-  const scope3 = normalized(String(record2.scope ?? ""));
+  const kind = normalized2(String(record2.kind ?? ""));
+  const owner = normalized2(String(record2.ownerDocument ?? ""));
+  const scope3 = normalized2(String(record2.scope ?? ""));
   const structuralKey = [kind || "<missing>", owner || "<missing>", scope3 || "<missing>"].join("\0");
   const keys = [
     ...[...indexed.trigrams].map((trigram) => `trigram-band:${trigram}`),
@@ -35981,11 +36210,11 @@ function recordPairKey(leftId, rightId) {
 function exceptionBindingKey(leftId, rightId, leftDigest, rightDigest) {
   return leftId <= rightId ? JSON.stringify([leftId, rightId, leftDigest, rightDigest]) : JSON.stringify([rightId, leftId, rightDigest, leftDigest]);
 }
-async function analyzeRedundancy(input, options = {}) {
+async function analyzeRedundancy(input, options2 = {}) {
   if (typeof input.root !== "string") throw new Error("A repository root is required");
-  const resolvedLimits = resolveKeeperLimits(options.limits);
-  const budget = readBudget(resolvedLimits, options.redundancyIo);
-  const loaded = await manifest(input.root, budget, Math.min(managedReadLimits.maxFileBytes, options.limits?.scan?.maxFileBytes ?? Infinity));
+  const resolvedLimits = resolveKeeperLimits(options2.limits);
+  const budget = readBudget(resolvedLimits, options2.redundancyIo);
+  const loaded = await manifest(input.root, budget, Math.min(managedReadLimits.maxFileBytes, options2.limits?.scan?.maxFileBytes ?? Infinity));
   const limits = resolvedLimits.redundancy;
   const rawRecords = Array.isArray(loaded.value.records) ? loaded.value.records : [];
   if (rawRecords.length > limits.maxRecords) {
@@ -36045,14 +36274,14 @@ async function analyzeRedundancy(input, options = {}) {
       );
     }
     const digest = contentDigest(record2);
-    options.redundancyIo?.onRecordDigest?.(String(record2.id));
+    options2.redundancyIo?.onRecordDigest?.(String(record2.id));
     indexedRecords.push({
       record: record2,
       index: index2,
       digest,
       trigrams: trigrams(String(record2.statement ?? "")),
       evidence: evidenceKeys(record2),
-      impacts: new Set(strings(record2.impact).map(normalized))
+      impacts: new Set(strings(record2.impact).map(normalized2))
     });
     checkReadDeadline(budget);
   }
@@ -36100,7 +36329,7 @@ async function analyzeRedundancy(input, options = {}) {
       decision: null
     });
   }
-  const createdAt = (options.now ?? Date.now)();
+  const createdAt = (options2.now ?? Date.now)();
   const expiresAt = createdAt + 30 * 60 * 1e3;
   const snapshotId = hash3(`${hash3(loaded.bytes)}\0${sources.digest}`);
   const recordsById = new Map(indexedRecords.map((indexed) => [String(indexed.record.id), indexed]));
@@ -36410,7 +36639,7 @@ async function validateArchiveTransition(input) {
 }
 
 // src/knowledge/history-integrity.ts
-import { createHash as createHash10 } from "node:crypto";
+import { createHash as createHash11 } from "node:crypto";
 var sha256HashSchema = external_exports.string().regex(/^sha256:[a-f0-9]{64}$/u);
 var historyPathSchema = external_exports.string().refine((path) => safeRepositoryPath(path), "must be a canonical repository-relative path");
 var managedDocumentPathSchema = external_exports.string().refine(
@@ -36433,6 +36662,7 @@ var strictHistoryPackSchema = external_exports.object({
   managedBy: external_exports.literal("project-design-keeper"),
   schemaVersion: external_exports.literal("3.0"),
   maintenanceRevision: safeHistoryIntegerSchema,
+  writePolicy: writePolicySchema.optional(),
   scope: external_exports.object({
     root: external_exports.literal("."),
     paths: external_exports.array(historyPathSchema).nonempty().max(keeperLimits.scan.maxFiles).optional()
@@ -36559,7 +36789,7 @@ function parseCanonicalPackStructure(value) {
     const pair = [exception.leftId, exception.rightId].sort().join("\0");
     if (exceptionPairs.has(pair)) throw new Error("History dedupe exceptions contain a duplicate pair");
     exceptionPairs.add(pair);
-    const digest = (record2) => `sha256:${createHash10("sha256").update(JSON.stringify(record2), "utf8").digest("hex")}`;
+    const digest = (record2) => `sha256:${createHash11("sha256").update(JSON.stringify(record2), "utf8").digest("hex")}`;
     if (digest(rawRecords.get(exception.leftId)) !== exception.leftDigest || digest(rawRecords.get(exception.rightId)) !== exception.rightDigest) {
       throw new Error("History dedupe exception digests do not match active records");
     }
@@ -36808,7 +37038,7 @@ function createApplyApprovalAuthority(now) {
 }
 
 // src/changesets/store.ts
-import { createHash as createHash11, createHmac as createHmac4, randomBytes as randomBytes8, timingSafeEqual as timingSafeEqual5 } from "node:crypto";
+import { createHash as createHash12, createHmac as createHmac4, randomBytes as randomBytes8, timingSafeEqual as timingSafeEqual5 } from "node:crypto";
 import { lstat as lstat12, open as open10, opendir as opendir5 } from "node:fs/promises";
 import { join as join9 } from "node:path";
 
@@ -36904,9 +37134,9 @@ function* canonicalJsonChunks(value) {
     yield "]";
   } else if (value && typeof value === "object") {
     yield "{";
-    const normalized3 = Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b, "en-US")));
+    const normalized4 = Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b, "en-US")));
     let index2 = 0;
-    for (const [key, child] of Object.entries(normalized3)) {
+    for (const [key, child] of Object.entries(normalized4)) {
       if (child === void 0) continue;
       if (index2++) yield ",";
       yield* canonicalJsonChunks(key);
@@ -36978,16 +37208,16 @@ function signaturePath(cache, changesetId) {
   return join9(cache.changesets, `${changesetId}.sig.json`);
 }
 function persistedDiffDigest(changes, semanticDecisionIds2, policy, diff) {
-  const hash4 = createHash11("sha256");
+  const hash4 = createHash12("sha256");
   for (const chunk of canonicalJsonChunks({ changes, semanticDecisionIds: semanticDecisionIds2, ...policy ? { policy, diff } : {} })) hash4.update(chunk, "utf8");
   return `sha256:${hash4.digest("hex")}`;
 }
 function projectDigest(root) {
   const canonical2 = process.platform === "win32" ? root.toLocaleLowerCase("en-US") : root;
-  return createHash11("sha256").update(canonical2, "utf8").digest("hex");
+  return createHash12("sha256").update(canonical2, "utf8").digest("hex");
 }
 function bytesDigest(bytes) {
-  return createHash11("sha256").update(bytes).digest("hex");
+  return createHash12("sha256").update(bytes).digest("hex");
 }
 function changesetMac(key, value) {
   const mac = createHmac4("sha256", key);
@@ -37125,15 +37355,15 @@ async function readAuthenticatedPair(cache, changesetId, changesetMetadata, sign
   }
   return { raw: decodeStoredText(raw), changesetBytes, signatureBytes };
 }
-function parseAuthenticatedVersionTwo(cache, changesetId, changesetMetadata, signatureMetadata, authenticated, options) {
+function parseAuthenticatedVersionTwo(cache, changesetId, changesetMetadata, signatureMetadata, authenticated, options2) {
   const { raw, changesetBytes, signatureBytes } = authenticated;
   if (raw && typeof raw === "object" && !Array.isArray(raw) && raw.version === 1) {
     throw new Error(`Changeset ${changesetId} uses an expired format; preview the update again`);
   }
   const changeset = parsePersistedChangeset(raw);
   if (changeset.changesetId !== changesetId) throw new Error("Persisted changeset ID does not match its filename");
-  if (!options.allowExpired && options.now >= changeset.expiresAt) throw new Error(`Changeset ${changesetId} has expired`);
-  if (options.expectedRoot !== void 0 && changeset.root !== options.expectedRoot) {
+  if (!options2.allowExpired && options2.now >= changeset.expiresAt) throw new Error(`Changeset ${changesetId} has expired`);
+  if (options2.expectedRoot !== void 0 && changeset.root !== options2.expectedRoot) {
     throw new Error("Changeset root does not match the requested project root");
   }
   if (persistedDiffDigest(changeset.changes, changeset.semanticDecisionIds, changeset.policy, changeset.diff) !== changeset.diffDigest) {
@@ -37150,14 +37380,14 @@ function parseAuthenticatedVersionTwo(cache, changesetId, changesetMetadata, sig
     signatureIdentity: signatureMetadata.identity
   };
 }
-async function authenticatePair(cache, changesetId, changesetMetadata, signatureMetadata, options, beforeFinalValidation) {
+async function authenticatePair(cache, changesetId, changesetMetadata, signatureMetadata, options2, beforeFinalValidation) {
   return parseAuthenticatedVersionTwo(
     cache,
     changesetId,
     changesetMetadata,
     signatureMetadata,
     await readAuthenticatedPair(cache, changesetId, changesetMetadata, signatureMetadata, beforeFinalValidation),
-    options
+    options2
   );
 }
 async function validatePairIdentities(cache, loaded) {
@@ -37186,21 +37416,21 @@ async function removeExactPair(cache, changesetIdentity, signatureIdentity, remo
 function quotaError(label, limit) {
   return new Error(`${label} quota of ${limit} live pairs would be exceeded; live changesets are never evicted`);
 }
-function createChangesetStore(options = {}) {
-  const now = options.now ?? (() => Date.now());
-  const limits = resolveKeeperLimits(options.limits, options.runtimePolicy);
+function createChangesetStore(options2 = {}) {
+  const now = options2.now ?? (() => Date.now());
+  const limits = resolveKeeperLimits(options2.limits, options2.runtimePolicy);
   const io = {
-    publishFile: options.io?.publishFile ?? publishExclusiveFile,
-    removeExactFile: options.io?.removeExactFile ?? safeRemoveExactCacheFile,
-    beforePairPublication: options.io?.beforePairPublication ?? (async () => void 0),
-    afterInventoryClaimReconciliation: options.io?.afterInventoryClaimReconciliation ?? (async () => void 0),
-    beforeBoundedReadFinalValidation: options.io?.beforeBoundedReadFinalValidation ?? (async () => void 0)
+    publishFile: options2.io?.publishFile ?? publishExclusiveFile,
+    removeExactFile: options2.io?.removeExactFile ?? safeRemoveExactCacheFile,
+    beforePairPublication: options2.io?.beforePairPublication ?? (async () => void 0),
+    afterInventoryClaimReconciliation: options2.io?.afterInventoryClaimReconciliation ?? (async () => void 0),
+    beforeBoundedReadFinalValidation: options2.io?.beforeBoundedReadFinalValidation ?? (async () => void 0)
   };
   const preparedStates = /* @__PURE__ */ new WeakMap();
   const secureCache = (root) => prepareSecureCache({
-    cacheDirectory: options.cacheDirectory,
-    environment: options.environment,
-    homeDirectory: options.homeDirectory
+    cacheDirectory: options2.cacheDirectory,
+    environment: options2.environment,
+    homeDirectory: options2.homeDirectory
   }, root);
   async function readBoundedDirectoryEntries(cache) {
     const directoryEntries = [];
@@ -37620,23 +37850,23 @@ function canonicalRelativePath(requestedPath) {
     throw new Error("Output path must be repository-relative");
   }
   const rawParts = requestedPath.replaceAll("\\", "/").split("/");
-  const parts = [];
+  const parts2 = [];
   for (const rawPart of rawParts) {
     if (rawPart === ".") continue;
     if (!rawPart) throw new Error("Output path contains an invalid Windows path component");
     if (rawPart === "..") throw new Error("Output path traversal is not allowed");
-    parts.push(rawPart);
+    parts2.push(rawPart);
   }
-  const requestedCanonical = parts.join("/");
+  const requestedCanonical = parts2.join("/");
   if (!safeRepositoryPath(requestedCanonical)) throw new Error("Output path contains an invalid Windows path component");
-  const lower = parts.map((part) => part.toLocaleLowerCase("en-US"));
+  const lower = parts2.map((part) => part.toLocaleLowerCase("en-US"));
   const managedRoot = managedRoots.find((candidate) => {
     const rootParts2 = candidate.split("/");
-    return rootParts2.every((part, index2) => lower[index2] === part.toLocaleLowerCase("en-US")) && parts.length > rootParts2.length;
+    return rootParts2.every((part, index2) => lower[index2] === part.toLocaleLowerCase("en-US")) && parts2.length > rootParts2.length;
   });
   if (!managedRoot) throw new Error("Output path is outside managed project-design locations");
   const rootParts = managedRoot.split("/");
-  const canonicalParts = [...rootParts, ...parts.slice(rootParts.length)];
+  const canonicalParts = [...rootParts, ...parts2.slice(rootParts.length)];
   const path = canonicalParts.join("/");
   return { path, key: windowsRepositoryPathKey(path), managedRoot };
 }
@@ -37813,6 +38043,62 @@ function parseCandidateManifest(contents) {
   } catch {
     return void 0;
   }
+}
+function routeManagedUpdates(changes, current, candidate) {
+  if (current.schemaVersion !== candidate.schemaVersion || !Array.isArray(current.documents) || !Array.isArray(current.records) || !Array.isArray(candidate.documents) || !Array.isArray(candidate.records)) return;
+  const owners = (pack) => {
+    const paths = /* @__PURE__ */ new Map();
+    const records = /* @__PURE__ */ new Map();
+    for (const document of pack.documents) {
+      if (typeof document?.id !== "string" || typeof document.path !== "string") continue;
+      paths.set(document.id, paths.has(document.id) ? void 0 : document.path);
+    }
+    for (const record2 of pack.records) {
+      if (typeof record2?.id !== "string" || typeof record2.ownerDocument !== "string") continue;
+      records.set(record2.id, records.has(record2.id) ? void 0 : paths.get(record2.ownerDocument));
+    }
+    return records;
+  };
+  const before = owners(current);
+  const after = owners(candidate);
+  const declared = new Set([...current.documents, ...candidate.documents].filter((d) => typeof d?.path === "string").map((d) => windowsRepositoryPathKey(d.path)));
+  for (const change of changes) {
+    const block = change.managedBlock;
+    if (!block || "delete" in block) continue;
+    const output = canonicalRelativePath(change.path);
+    if (output.managedRoot !== "docs/project-design" || !output.path.endsWith(".md") || declared.has(output.key)) continue;
+    const owner = before.get(block.recordId);
+    if (owner && owner === after.get(block.recordId) && safeRepositoryPath(owner, true) && owner.startsWith("docs/project-design/") && owner.endsWith(".md")) change.path = owner;
+  }
+}
+function checkDocumentNames(current, candidate) {
+  if (current && !isDeepStrictEqual(current.writePolicy, candidate.writePolicy))
+    return [{ code: "write_policy_changed", path: "writePolicy", message: "Preserve the project's existing writePolicy." }];
+  const policy = (current ?? candidate).writePolicy;
+  const allowed2 = Array.isArray(policy?.modulePaths) ? new Set(policy.modulePaths) : void 0;
+  const paths = (pack) => Array.isArray(pack?.documents) ? pack.documents.flatMap((d) => typeof d?.path === "string" ? [d.path] : []) : [];
+  const existing = new Set(paths(current));
+  const modules = paths(candidate).filter((path) => path.startsWith("docs/project-design/modules/"));
+  const stem2 = (path) => windowsRepositoryPathKey(path.normalize("NFKC")).replace(/(?:[ ._-]+(?:copy|backup|old|bak|副本|备份|旧版|v\d+(?:\.\d+)*|20\d\d[-_]?[01]\d[-_]?[0-3]\d)|\s*\(\d+\))\.md$/u, ".md");
+  const names = /* @__PURE__ */ new Map();
+  for (const path of [...modules, ...existing]) {
+    const key = stem2(path);
+    if (!names.has(key) || existing.has(path) || key === windowsRepositoryPathKey(path)) names.set(key, path);
+  }
+  return modules.flatMap((path) => {
+    if (existing.has(path)) return [];
+    if (allowed2) return allowed2.has(path) ? [] : [{
+      code: "module_path_forbidden",
+      path,
+      message: "Use a module path declared by the project's writePolicy.modulePaths."
+    }];
+    const original = names.get(stem2(path));
+    return original && original !== path ? [{
+      code: "redundant_module_copy",
+      path,
+      message: "Update the existing module in place: " + original
+    }] : [];
+  });
 }
 function conflictValidation(conflicts) {
   return {
@@ -38026,10 +38312,10 @@ async function manifestFingerprint(root, budget) {
   );
   return pathHash(contents);
 }
-async function sourceFingerprint(source, options, budget) {
+async function sourceFingerprint(source, options2, budget) {
   if (!source.root) throw new Error("Source fingerprint requires a repository root");
   await validateManagedRoots(source.root);
-  return Object.fromEntries(Object.entries((await snapshotForFingerprint(source, options, budget)).files).map(([path, fingerprint2]) => [path.replaceAll("\\", "/"), fingerprint2]));
+  return Object.fromEntries(Object.entries((await snapshotForFingerprint(source, options2, budget)).files).map(([path, fingerprint2]) => [path.replaceAll("\\", "/"), fingerprint2]));
 }
 function createExactSourceReadBudget(limits) {
   return {
@@ -38555,7 +38841,7 @@ async function storeRecoverySnapshot(cache, changeset, now, hooks = {}) {
     files[change.path] = captured.record;
     capturedFiles.push(captured);
   }
-  const projectKey = createHash12("sha256").update(canonicalRoot).digest("hex");
+  const projectKey = createHash13("sha256").update(canonicalRoot).digest("hex");
   const directory = join10(cache.snapshots, projectKey);
   await createSecureCacheDirectory(cache, directory);
   let names = (await readdir2(directory)).filter((name) => name.endsWith(".json"));
@@ -38690,7 +38976,7 @@ async function readExactProjectFile(handle, size, relativeLabel, budget) {
   if (eof.bytesRead !== 0) throw new Error(`Output file grew during bounded identity read: ${relativeLabel}`);
   return contents;
 }
-async function captureProjectPathEvidence(root, path, kind, relativeLabel, options = {}) {
+async function captureProjectPathEvidence(root, path, kind, relativeLabel, options2 = {}) {
   const [canonicalRoot, canonicalPath] = await Promise.all([realpath9(root), realpath9(path)]);
   if (!sameFilesystemPath(path, canonicalPath) || !isInside(canonicalRoot, canonicalPath)) {
     throw new Error(`Output ${kind === "directory" ? "parent" : "target"} containment changed: ${relativeLabel}`);
@@ -38731,27 +39017,27 @@ async function captureProjectPathEvidence(root, path, kind, relativeLabel, optio
       )
     };
   }
-  await options.beforeOpen?.();
-  const handle = options.ownedHandle ?? await open11(path, "r");
+  await options2.beforeOpen?.();
+  const handle = options2.ownedHandle ?? await open11(path, "r");
   let contents;
   try {
     const before = await handle.stat({ bigint: true });
     if (!sameProjectMetadata(metadata, before) || before.nlink !== 1n || !before.isFile() || before.isSymbolicLink()) {
       throw new Error(`Output file identity changed before bounded read: ${relativeLabel}`);
     }
-    await options.afterOpen?.();
+    await options2.afterOpen?.();
     const immediatelyBeforeRead = await handle.stat({ bigint: true });
     if (!sameProjectMetadata(before, immediatelyBeforeRead) || immediatelyBeforeRead.nlink !== 1n) {
       throw new Error(`Output file identity changed after open: ${relativeLabel}`);
     }
-    contents = await readExactProjectFile(handle, before.size, relativeLabel, options.readBudget);
-    await options.afterRead?.();
+    contents = await readExactProjectFile(handle, before.size, relativeLabel, options2.readBudget);
+    await options2.afterRead?.();
     const after = await handle.stat({ bigint: true });
     if (!sameProjectMetadata(before, after) || after.size !== BigInt(contents.byteLength) || after.nlink !== 1n) {
       throw new Error(`Output file identity changed during bounded read: ${relativeLabel}`);
     }
   } finally {
-    if (!options.ownedHandle) await handle.close();
+    if (!options2.ownedHandle) await handle.close();
   }
   const [settled, settledParent, settledCanonical] = await Promise.all([
     lstat13(path, { bigint: true }),
@@ -39304,24 +39590,24 @@ async function atomicApply(changeset, verifyBeforeCommit, beforeCommit, beforeRe
     );
   }
 }
-function createTransactionService(options = {}, sharedApprovalAuthority) {
+function createTransactionService(options2 = {}, sharedApprovalAuthority) {
   const cacheDirectory = resolveCacheDirectory(
-    options,
-    options.environment ?? process.env,
-    options.homeDirectory ?? homedir6()
+    options2,
+    options2.environment ?? process.env,
+    options2.homeDirectory ?? homedir6()
   );
-  const now = options.now ?? (() => Date.now());
-  const policy = freezeRuntimePolicy(options.runtimePolicy);
-  const limits = resolveKeeperLimits(options.limits, policy);
+  const now = options2.now ?? (() => Date.now());
+  const policy = freezeRuntimePolicy(options2.runtimePolicy);
+  const limits = resolveKeeperLimits(options2.limits, policy);
   const approvalAuthority = sharedApprovalAuthority ?? createApplyApprovalAuthority(now);
-  const readFileBytes = Math.min(managedReadLimits.maxFileBytes, options.limits?.preview?.maxFileBytes ?? Infinity);
-  const readAggregateBytes = Math.min(managedReadLimits.maxAggregateBytes, options.limits?.preview?.maxAggregateBytes ?? Infinity);
+  const readFileBytes = Math.min(managedReadLimits.maxFileBytes, options2.limits?.preview?.maxFileBytes ?? Infinity);
+  const readAggregateBytes = Math.min(managedReadLimits.maxAggregateBytes, options2.limits?.preview?.maxAggregateBytes ?? Infinity);
   const changesetStore = createChangesetStore({
     cacheDirectory,
-    environment: options.environment,
-    homeDirectory: options.homeDirectory,
+    environment: options2.environment,
+    homeDirectory: options2.homeDirectory,
     now,
-    limits: options.limits,
+    limits: options2.limits,
     runtimePolicy: policy
   });
   async function loadAuthenticatedChangeset(request) {
@@ -39398,7 +39684,7 @@ function createTransactionService(options = {}, sharedApprovalAuthority) {
     if (candidatePack) {
       assertPackValidationInputBounds(candidatePack, {
         runtimePolicy: policy,
-        limits: options.limits,
+        limits: options2.limits,
         resourceBudget: candidateValidationResources
       });
       const serializedCandidatePack = JSON.stringify(candidatePack);
@@ -39428,7 +39714,8 @@ function createTransactionService(options = {}, sharedApprovalAuthority) {
       previewReads
     );
     const currentPackAtPreview = currentManifestBytesAtPreview ? parseCandidateManifest(currentManifestBytesAtPreview) : void 0;
-    if (options.afterCurrentManifestRead) await options.afterCurrentManifestRead(scope3.root);
+    if (currentPackAtPreview && candidatePack) routeManagedUpdates(changes, currentPackAtPreview, candidatePack);
+    if (options2.afterCurrentManifestRead) await options2.afterCurrentManifestRead(scope3.root);
     const allowSchemaMigrationRegrouping = candidatePack?.schemaVersion === "3.0" && (currentPackAtPreview?.schemaVersion === "1.0" || currentPackAtPreview?.schemaVersion === "2.0");
     await changesetStore.collectGarbage(scope3.root);
     const resolvedChanges = await Promise.all(changes.map(async (change) => ({ change, ...await canonicalOutput(scope3.root, change.path) })));
@@ -39444,7 +39731,7 @@ function createTransactionService(options = {}, sharedApprovalAuthority) {
       }
     }
     const changesProjectDesign = resolvedChanges.some(({ path }) => path.startsWith("docs/project-design/"));
-    const unmanaged = changesProjectDesign ? await unmanagedOutputs(scope3.root, limits, previewReads, options.beforeProjectDesignOutputEntry) : [];
+    const unmanaged = changesProjectDesign ? await unmanagedOutputs(scope3.root, limits, previewReads, options2.beforeProjectDesignOutputEntry) : [];
     if (unmanaged.length > 0 && changesProjectDesign) {
       const unmanagedConflicts = [`Unmanaged project-design output exists: ${unmanaged.join(", ")}`];
       return {
@@ -39548,7 +39835,7 @@ function createTransactionService(options = {}, sharedApprovalAuthority) {
     if (!equalOptionalBytes(currentManifestBytesAtPreview, exactCurrentManifestBytes)) {
       throw new Error("Project design manifest changed during preview; retry the preview against a stable baseline");
     }
-    if (options.afterManifestBaselineValidation) await options.afterManifestBaselineValidation(scope3.root);
+    if (options2.afterManifestBaselineValidation) await options2.afterManifestBaselineValidation(scope3.root);
     const currentPackForChangeset = exactCurrentManifestBytes ? parseCandidateManifest(exactCurrentManifestBytes) : void 0;
     let confirmedArchiveActions = emptyArchiveActions();
     let confirmedHistoryFiles = {};
@@ -39593,8 +39880,8 @@ function createTransactionService(options = {}, sharedApprovalAuthority) {
         runtimePolicy: policy,
         overlay,
         preaccountedOverlay: new Set(historyDependencySnapshot.keys()),
-        limits: options.limits,
-        io: options.validationIo,
+        limits: options2.limits,
+        io: options2.validationIo,
         resourceBudget: candidateValidationResources,
         onValidationDependencyDigest: (digest) => {
           confirmedValidationDependencyDigest = digest;
@@ -39602,6 +39889,7 @@ function createTransactionService(options = {}, sharedApprovalAuthority) {
       });
       const validationErrors = [
         ...Array.isArray(validation.errors) ? [...validation.errors] : [],
+        ...checkDocumentNames(currentPackForChangeset, candidatePack),
         ...actionFileErrors
       ];
       if (currentPackForChangeset) {
@@ -39686,7 +39974,7 @@ function createTransactionService(options = {}, sharedApprovalAuthority) {
       }
       confirmedHistoryFiles = Object.fromEntries([...historyDependencySnapshot.values()].sort((left, right) => left.path.localeCompare(right.path, "en-US")).map(({ path, bytes }) => [path, pathHash(bytes)]));
     }
-    if (candidatePack && options.afterCandidateValidation) await options.afterCandidateValidation(scope3.root);
+    if (candidatePack && options2.afterCandidateValidation) await options2.afterCandidateValidation(scope3.root);
     const createdAt = now();
     const changesetId = randomUUID6();
     const sourceScope = { root: scope3.root, ...typeof input.path === "string" ? { path: input.path } : {} };
@@ -39710,7 +39998,7 @@ function createTransactionService(options = {}, sharedApprovalAuthority) {
       manifestHash: pathHash(exactCurrentManifestBytes),
       sourceScope,
       ...sourcePaths && sourcePaths.length > 0 ? { sourcePaths } : {},
-      sourceFiles: sourcePaths && sourcePaths.length > 0 ? Object.fromEntries(sourcePaths.map((path) => [path, String(candidateSourceRevision[path])])) : await sourceFingerprint(sourceScope, options),
+      sourceFiles: sourcePaths && sourcePaths.length > 0 ? Object.fromEntries(sourcePaths.map((path) => [path, String(candidateSourceRevision[path])])) : await sourceFingerprint(sourceScope, options2),
       ...candidatePack && confirmedValidationDependencyDigest ? { validatedPack: candidatePack, validationDependencyDigest: confirmedValidationDependencyDigest } : {}
     };
     const previewResult = {
@@ -39739,15 +40027,15 @@ function createTransactionService(options = {}, sharedApprovalAuthority) {
     const request = await resolveChangesetRequest(input);
     const layout = await prepareSecureCache({
       cacheDirectory,
-      environment: options.environment,
-      homeDirectory: options.homeDirectory
+      environment: options2.environment,
+      homeDirectory: options2.homeDirectory
     }, request.root);
     return withProcessLease({
       layout,
       projectRoot: request.root,
       now,
-      timeoutMs: options.processLeaseTimeoutMs,
-      leaseMs: options.processLeaseMs
+      timeoutMs: options2.processLeaseTimeoutMs,
+      leaseMs: options2.processLeaseMs
     }, async (lease) => {
       const loaded = await loadAuthenticatedChangeset(request);
       if (!authorization || !requestIdentity) throw new Error("Apply requires host-mediated authorization");
@@ -39832,7 +40120,7 @@ function createTransactionService(options = {}, sharedApprovalAuthority) {
         );
         dependencyReads.aggregate.consume(validationOverlayBytes);
         const exactSourceReads = changeset.sourcePaths ? createExactSourceReadBudget(limits) : void 0;
-        const scopedSourceReads = changeset.sourcePaths ? void 0 : createScopeOperationBudget(options);
+        const scopedSourceReads = changeset.sourcePaths ? void 0 : createScopeOperationBudget(options2);
         const validationResources = {
           maxFileBytes: dependencyReads.maxFileBytes,
           files: dependencyReads.files,
@@ -39857,7 +40145,7 @@ function createTransactionService(options = {}, sharedApprovalAuthority) {
             throw new Error(`Project design history dependency is stale: ${path}`);
           }
         }
-        const currentSources = changeset.sourcePaths ? await exactSourceFingerprint(changeset.root, changeset.sourcePaths, exactSourceReads) : await sourceFingerprint(changeset.sourceScope, options, scopedSourceReads);
+        const currentSources = changeset.sourcePaths ? await exactSourceFingerprint(changeset.root, changeset.sourcePaths, exactSourceReads) : await sourceFingerprint(changeset.sourceScope, options2, scopedSourceReads);
         if (!equalFingerprints(currentSources, changeset.sourceFiles)) throw new Error("Selected source snapshot is stale");
         if (changeset.validatedPack && changeset.validationDependencyDigest) {
           let currentDependencyDigest;
@@ -39865,8 +40153,8 @@ function createTransactionService(options = {}, sharedApprovalAuthority) {
             runtimePolicy: policy,
             overlay: validationOverlay,
             preaccountedOverlay: validationOverlayKeys,
-            limits: options.limits,
-            io: options.validationIo,
+            limits: options2.limits,
+            io: options2.validationIo,
             resourceBudget: validationResources,
             onValidationDependencyDigest: (digest) => {
               currentDependencyDigest = digest;
@@ -39880,25 +40168,25 @@ function createTransactionService(options = {}, sharedApprovalAuthority) {
       };
       await verifyManifestAndSource();
       await storeRecoverySnapshot(loaded.cache, changeset, now(), {
-        beforeRecoveryTargetOpen: options.beforeRecoveryTargetOpen,
-        afterRecoveryTargetOpen: options.afterRecoveryTargetOpen,
-        afterRecoveryTargetRead: options.afterRecoveryTargetRead,
-        beforeRecoverySnapshotPublish: options.beforeRecoverySnapshotPublish
+        beforeRecoveryTargetOpen: options2.beforeRecoveryTargetOpen,
+        afterRecoveryTargetOpen: options2.afterRecoveryTargetOpen,
+        afterRecoveryTargetRead: options2.afterRecoveryTargetRead,
+        beforeRecoverySnapshotPublish: options2.beforeRecoverySnapshotPublish
       });
       await atomicApply(
         changeset,
         verifyManifestAndSource,
-        options.beforeCommit,
-        options.beforeRename,
-        options.beforeStageWrite,
-        options.beforeMutationRename,
-        options.afterMutationRename,
-        options.beforePostRenameIdentityCapture,
-        options.beforeQuarantineCleanup,
+        options2.beforeCommit,
+        options2.beforeRename,
+        options2.beforeStageWrite,
+        options2.beforeMutationRename,
+        options2.afterMutationRename,
+        options2.beforePostRenameIdentityCapture,
+        options2.beforeQuarantineCleanup,
         lease.assertOwned
       );
       try {
-        await options.beforeChangesetConsume?.(changeset.root, changeset.changesetId);
+        await options2.beforeChangesetConsume?.(changeset.root, changeset.changesetId);
         await changesetStore.consumePair(loaded);
         await reconcileExactRemovalIntents(loaded.cache);
       } catch (error2) {
@@ -39925,18 +40213,18 @@ function responseChanges(changes) {
 }
 
 // src/knowledge/history.ts
-import { createHash as createHash13 } from "node:crypto";
+import { createHash as createHash14 } from "node:crypto";
 import { lstat as lstat14, open as open12, realpath as realpath10 } from "node:fs/promises";
 import { isAbsolute as isAbsolute9, relative as relative6, resolve as resolve10, sep as sep5 } from "node:path";
 import { TextDecoder as TextDecoder6 } from "node:util";
 function sha2562(value) {
-  return `sha256:${createHash13("sha256").update(value).digest("hex")}`;
+  return `sha256:${createHash14("sha256").update(value).digest("hex")}`;
 }
 function inside2(root, target) {
   const difference = relative6(root, target);
   return difference === "" || !difference.startsWith(`..${sep5}`) && difference !== ".." && !isAbsolute9(difference);
 }
-function normalized2(value) {
+function normalized3(value) {
   return JSON.stringify(value).normalize("NFKC").toLocaleLowerCase("en-US");
 }
 function stringArray(value) {
@@ -40045,7 +40333,7 @@ function freshnessFailureState(error2) {
 }
 async function sourceFreshness(root, sourceRevision, budget) {
   const stale = /* @__PURE__ */ new Set();
-  const snapshot2 = createHash13("sha256");
+  const snapshot2 = createHash14("sha256");
   for (const [path, expected] of Object.entries(sourceRevision.files).sort(([left], [right]) => left.localeCompare(right, "en-US"))) {
     let state;
     try {
@@ -40070,7 +40358,7 @@ function recordMatches(record2, input) {
   const ids = stringArray(input.recordIds);
   if (ids.length > 0 && (typeof record2.id !== "string" || !ids.includes(record2.id))) return false;
   const query = typeof input.query === "string" ? input.query.normalize("NFKC").toLocaleLowerCase("en-US") : "";
-  if (query && !normalized2(record2).includes(query)) return false;
+  if (query && !normalized3(record2).includes(query)) return false;
   const paths = stringArray(input.paths);
   if (paths.length > 0 && !evidencePaths2(record2).some((path) => paths.some((requested) => {
     const candidate = windowsRepositoryPathKey(path);
@@ -40093,15 +40381,15 @@ function filterKey(input) {
     includeTombstones: input.includeTombstones === true
   }));
 }
-async function queryHistory(input, options = {}) {
+async function queryHistory(input, options2 = {}) {
   if (typeof input.root !== "string") throw new Error("A repository root is required");
   const limit = input.limit === void 0 ? 50 : Number(input.limit);
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 500) throw new Error("History limit must be an integer between 1 and 500");
   const root = await realpath10(resolve10(input.root));
-  const limits = resolveKeeperLimits(options.limits);
+  const limits = resolveKeeperLimits(options2.limits);
   const historyBudget = {
-    maxFileBytes: Math.min(managedReadLimits.maxFileBytes, options.limits?.preview?.maxFileBytes ?? Infinity),
-    bytes: new ByteBudget("History aggregate bytes", Math.min(managedReadLimits.maxAggregateBytes, options.limits?.preview?.maxAggregateBytes ?? Infinity)),
+    maxFileBytes: Math.min(managedReadLimits.maxFileBytes, options2.limits?.preview?.maxFileBytes ?? Infinity),
+    bytes: new ByteBudget("History aggregate bytes", Math.min(managedReadLimits.maxAggregateBytes, options2.limits?.preview?.maxAggregateBytes ?? Infinity)),
     files: new CounterBudget("History files", 4)
   };
   const manifestBytes = await safeRead(
@@ -40176,16 +40464,16 @@ async function queryHistory(input, options = {}) {
       if (recordMatches(tombstone, input)) items.push({ source: "tombstone", tombstone });
     }
   }
-  const snapshotHasher = createHash13("sha256");
+  const snapshotHasher = createHash14("sha256");
   for (const file of historyFiles) {
     updateHashFrame(snapshotHasher, file.label, file.bytes ?? Buffer.from("missing", "utf8"));
   }
   updateHashFrame(snapshotHasher, "source-freshness", freshness.snapshot);
   const snapshotId = `sha256:${snapshotHasher.digest("hex")}`;
   const expectedFilterKey = filterKey(input);
-  const now = options.now?.() ?? Date.now();
+  const now = options2.now?.() ?? Date.now();
   const newCursorExpiresAt = cursorExpiresAt(now);
-  const codec = await createCursorCodec(options, root);
+  const codec = await createCursorCodec(options2, root);
   const decoded = typeof input.cursor === "string" ? codec.decode(input.cursor, parseHistoryCursorPayload) : void 0;
   if (decoded && (decoded.snapshotId !== snapshotId || decoded.filterKey !== expectedFilterKey)) {
     throw new Error("History cursor does not match the current snapshot or filters");
@@ -40223,11 +40511,11 @@ async function queryHistory(input, options = {}) {
 }
 
 // src/index.ts
-function createProjectDesignKeeper(options = {}) {
-  const trustedApprovalProvider = options.trustedApprovalProvider;
-  const settings = createSettingsStore(options);
-  const authority = createApplyApprovalAuthority(options.now ?? Date.now);
-  const operationOptions = async () => ({ ...options, runtimePolicy: freezeRuntimePolicy(await settings.read()) });
+function createProjectDesignKeeper(options2 = {}) {
+  const trustedApprovalProvider = options2.trustedApprovalProvider;
+  const settings = createSettingsStore(options2);
+  const authority = createApplyApprovalAuthority(options2.now ?? Date.now);
+  const operationOptions = async () => ({ ...options2, runtimePolicy: freezeRuntimePolicy(await settings.read()) });
   const transactionSnapshot = async () => createTransactionService(await operationOptions(), authority);
   const transactions = {
     previewUpdate: async (input) => (await transactionSnapshot()).previewUpdate(input),
@@ -40272,16 +40560,16 @@ function createProjectDesignKeeper(options = {}) {
     panels.clear();
     await Promise.all(closing.map((panel) => panel.close()));
   };
-  const scope3 = createScopeService(options);
+  const scope3 = createScopeService(options2);
   const validatePackWithOptions = async (input) => validatePack(input, {
-    limits: options.limits,
-    io: options.validationIo,
+    limits: options2.limits,
+    io: options2.validationIo,
     runtimePolicy: (await operationOptions()).runtimePolicy
   });
   const mcpService = {
     ...scope3,
-    queryHistory: (input) => queryHistory(input, options),
-    analyzeRedundancy: (input) => analyzeRedundancy(input, options),
+    queryHistory: (input) => queryHistory(input, options2),
+    analyzeRedundancy: (input) => analyzeRedundancy(input, options2),
     validatePack: validatePackWithOptions,
     getSettings: settings.read,
     openSettings,

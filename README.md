@@ -32,7 +32,9 @@ For Luojian, see the [CLI install and local configuration guide](plugins/luojian
 
 You can then invoke a plugin skill directly, for example `$distill-project-design`, `$unreal-chaos-physics`, `$surveying-real-time-physics-research`, or `$reproducing-simulation-papers`.
 
-## Keeper 1.3.0 and Luojian MCP 1.0.4
+## Luojian MCP 1.1.0 and Keeper 1.4.0
+
+[Luojian MCP 1.1.0](docs/releases/luojian-mcp-1.1.0.md) adds `plan_page` for project-aware page placement and in-place Markdown updates. [Keeper 1.4.0](docs/releases/project-design-keeper-1.4.0.md) reuses existing feature pages and shared tracking tables across checkouts. Both plugins honor the project's structured AI write rules. Update both plugins together to use the new planning and duplicate checks.
 
 [Keeper 1.3.0 中文使用指南](docs/releases/project-design-keeper-1.3.0.md) covers automatic binding and review rules. In Easy mode an authorized Luojian editor join can bind the current directory without a separate Keeper prompt. Existing directory bindings take priority.
 

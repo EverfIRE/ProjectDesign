@@ -462,6 +462,10 @@ const manifestDocumentPath = z.string().refine(
   (path) => safeRepositoryPath(path) && path.startsWith("docs/project-design/") && path.endsWith(".md"),
   "must be a canonical Markdown path under docs/project-design"
 );
+export const writePolicySchema = z.object({
+  modulePaths: z.array(manifestDocumentPath.refine(path => path.startsWith("docs/project-design/modules/")))
+    .max(keeperLimits.pack.maxDocuments)
+}).strict();
 const requiredDocumentPaths = [
   "docs/project-design/index.md",
   "docs/project-design/intent.md",
@@ -648,6 +652,7 @@ const canonicalPackSchema = z.object({
     files: z.record(repositoryPath, sha256Hash).refine((files) => Object.keys(files).length > 0, "must contain source files")
   }).passthrough(),
   documents: z.array(z.object({ id: stableId, path: manifestDocumentPath }).passthrough()),
+  writePolicy: writePolicySchema.optional(),
   records: z.array(knowledgeRecordSchema),
   maintenanceRevision: z.number().int().nonnegative().optional(),
   archive: z.object({

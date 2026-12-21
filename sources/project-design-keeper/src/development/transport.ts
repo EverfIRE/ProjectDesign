@@ -24,6 +24,7 @@ const unavailable = "无法连接络简 MCP，请检查本机配置、服务地�
 // Automatic discovery never searches the tracked project, cwd or PATH. A new
 // plugin build can be selected explicitly by the user outside MCP tool inputs.
 const releases = new Map([
+  ["1.1.0", "aaf18a0fdd298ac98515d151fee85b78a75678386973bdf66970973c5ce55549"],
   ["1.0.4", "41a2e891bb9ed601905378c799f75c4a9504c5128fdb56d5640c3c3addb3e22d"],
   ["1.0.3", "3e5f340ac12dca80bfd9f0e664079941d1b52cbd4b1ea02260e1274ae5e151db"]
 ]);
@@ -56,10 +57,7 @@ async function installedEntry(): Promise<string> {
       if (manifest.name !== "luojian-mcp" || manifest.author?.name !== "EverfIRE") continue;
       if (
         !selected &&
-        releases.get(manifest.version) !==
-          createHash("sha256")
-            .update(await readFile(file))
-            .digest("hex")
+        releases.get(manifest.version) !== createHash("sha256").update(await readFile(file)).digest("hex")
       )
         continue;
       return await realpath(file);
@@ -82,6 +80,9 @@ function object(text: string): Data {
   }
 }
 function toolError(value: Data): Error {
+  if (value.code === "AI_RULE_VIOLATION" || value.code === "AI_RULES_FORBIDDEN")
+    return new Error("变更不符合络简项目 AI 写入规则，请核对目录、摘要、命名和共享资料引用。");
+  if (value.code === "EXISTING_TARGET") return new Error("已有同名页面或资料，请核对原件并按 ID 更新。");
   if (value.status === 409 || value.code === "STALE_REVISION") return new Error(conflict);
   if (
     value.status === 401 ||
@@ -158,6 +159,10 @@ async function readProject(
     if (offset >= total || page.nextOffset !== offset) throw new Error(invalid);
   }
   const project = data(envelope.project);
+  if (!project.aiRules && envelope.editingGuide) {
+    const guide = data(envelope.editingGuide);
+    if (guide.aiRules) project.aiRules = guide.aiRules;
+  }
   // Compact snapshots of newly created projects may omit the empty collection.
   if (project.resources === undefined && (resourceCount === 0 || resourceCount === undefined)) project.resources = [];
   if (
@@ -200,7 +205,7 @@ async function openSession(client: Client, projectId: string, expected?: Binding
     (joined.authProvider !== undefined && joined.authProvider !== "wps")
   )
     throw new Error(denied);
-  // Neither MCP 1.0.3 nor 1.0.4 exposes the WPS subject ID in join_project.
+  // The supported MCP builds do not expose the WPS subject ID in join_project.
   // Never infer a WPS identity from a profile, directory entry or display name.
   const access = data(joined.access);
   if ((access.mode === "wps") !== (joined.authProvider === "wps")) throw new Error(denied);
@@ -284,7 +289,7 @@ export async function withLuojian<T>(
     stderr: "ignore",
     env
   });
-  const client = new Client({ name: "project-design-keeper", version: "1.3.0" });
+  const client = new Client({ name: "project-design-keeper", version: "1.4.0" });
   try {
     await client.connect(transport, { timeout: 20_000 }).catch(() => {
       throw new Error(unavailable);

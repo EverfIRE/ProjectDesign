@@ -84,7 +84,9 @@ test("Easy binds once and saves an ordinary milestone once from a nested directo
   await expect(service.development_bind(bind)).resolves.toMatchObject({ status: "bound", revision: 1 });
   await service.development_bind(bind);
   expect(snap.project.revision).toBe(1);
-  expect(snap.project.pages).toHaveLength(1);
+  expect(snap.project.pages).toHaveLength(2);
+  expect(snap.project.pages[0].title).toBe("研发记录");
+  expect(snap.project.pages[1].parentId).toBe(snap.project.pages[0].id);
   expect(snap.project.resources).toHaveLength(1);
   const sub = join(root, "sub");
   await expect(service.development_context({ root: sub })).resolves.toMatchObject({
@@ -281,10 +283,11 @@ test("activation requires approval and captures the target, identity and exact r
   snap.project.revision++;
   await expect(panel().decide(true)).rejects.toThrow(/变化/);
   await open();
-  expect(snap.project.pages).toHaveLength(1);
+  expect(snap.project.pages).toHaveLength(2);
   await open("材质");
   expect(snap.project.resources).toHaveLength(1);
-  expect(snap.project.pages).toHaveLength(2);
+  expect(snap.project.pages).toHaveLength(3);
+  expect(snap.project.pages[2].parentId).toBe(snap.project.pages[1].parentId);
   expect(await service.development_context({ root })).toMatchObject({
     bound: true,
     modules: [{ module: "角色模型" }, { module: "材质" }]
@@ -295,7 +298,7 @@ test("activation requires approval and captures the target, identity and exact r
   await service.development_bind({ ...bind, detach: true });
   await panel().decide(true);
   await expect(record("b")).rejects.toThrow(/指定唯一模块/);
-  expect(snap.project.pages).toHaveLength(2);
+  expect(snap.project.pages).toHaveLength(3);
 });
 test("hooks add instructions only for bound paths, never echo prompts or transcripts and avoid stop loops", async () => {
   const { store, root, open, record } = await fixture();
@@ -388,7 +391,7 @@ test("sensitive, decisions, other authors and acceptance never get approved by r
   await review(2);
   await panel().decide(true);
   expect(await service.development_context({ root })).toMatchObject({ tasks: [{ status: "已验收" }] });
-  const page = snap.project.pages[0];
+  const page = snap.project.pages[1];
   page.updatedBy = "他人";
   expect(await record("x", { taskId: "A-2", current: "新的实现摘要" })).toMatchObject({ status: "review_required" });
   expect(page.blocks.find((b: any) => b.id === "pdk_current").content).toBe("");
@@ -461,4 +464,76 @@ test("subdirectories resolve the nearest binding across recording, report, retry
   await service.development_bind({ ...bind, root: sub, detach: true });
   await panel().decide(true);
   expect(await service.development_context({ root })).toMatchObject({ bound: false });
+});
+
+test("routes two modules through one declared directory and tracker, reusing existing IDs and receipts", async () => {
+  const { service, bind, snap, record, root } = await fixture(easy);
+  snap.project.aiRules = {
+    version: 1, rootTitles: ["设计", "开发"], requiredPaths: ["设计", "开发/迭代"], maxDepth: 3,
+    requireSummary: true, uniqueTitles: true, placements: [
+      { kind: "document", path: "开发/迭代", prefix: "记录-" },
+      { kind: "resource", path: "开发", prefix: "共享-" },
+      { kind: "smartTable", path: "设计", prefix: "专用-" }
+    ]
+  };
+  snap.project.pages.push({ id: "dev", title: "开发", blocks: [] });
+  const first = await service.development_bind(bind);
+  expect(snap.project.pages).toHaveLength(3);
+  const [, folder, page] = snap.project.pages;
+  expect(folder).toMatchObject({ parentId: "dev", title: "迭代" });
+  expect(page).toMatchObject({ parentId: folder.id, title: "记录-角色模型", summary: expect.stringContaining("角色模型") });
+  expect(snap.project.resources[0].name).toBe("共享-开发跟踪");
+  await expect(service.development_bind(bind)).resolves.toEqual(first);
+  await service.development_bind({ ...bind, module: "材质" });
+  expect(snap.project.pages.map(p => p.title)).toEqual(["开发", "迭代", "记录-角色模型", "记录-材质"]);
+  expect(snap.project.resources).toHaveLength(1);
+  const saved = await record("first");
+  await expect(record("second")).resolves.toEqual(saved);
+  await expect(record("second")).resolves.toEqual(saved);
+  expect(events(snap)).toHaveLength(1);
+  await record("third", { summary: "修正模型边缘" });
+  expect(events(snap)).toHaveLength(2);
+  expect(snap.project.resources[0].smartTable.tables[0].records).toHaveLength(1);
+  snap.project.aiRules.placements[0].path = "设计";
+  await expect(record("changed", { summary: "材质检查完成" })).resolves.toMatchObject({
+    status: "queued", message: expect.stringContaining("项目 AI 写入规则")
+  });
+  await expect(service.development_context({ root, localOnly: true })).resolves.toMatchObject({ pending: [{ taskId: "A-1" }] });
+  expect(snap.project.pages).toHaveLength(4);
+});
+
+test("adopts an existing Keeper template at custom IDs but never clones a missing binding", async () => {
+  const { service, bind, snap, panel, store, root } = await fixture(easy);
+  await service.development_bind({ ...bind, pageId: "existing", resourceId: "shared" });
+  await panel().decide(true);
+  await store.access(root, async state => { state.bindings = []; }, true);
+  await expect(service.development_bind(bind)).resolves.toMatchObject({
+    status: "bound", pageId: "existing", resourceId: "shared", revision: 1
+  });
+  snap.project.pages = [];
+  await expect(service.development_bind(bind)).rejects.toThrow(/不存在/);
+  expect(snap.project.pages).toHaveLength(0);
+});
+
+test("a project rename on a fresh checkout reuses the original join page", async () => {
+  const { service, snap, root, store } = await fixture(easy);
+  const join = () => service.onJoin(root, {
+    projectId: snap.project.id, name: snap.project.name, ...snap.actor, authProvider: "wps", revision: snap.project.revision
+  });
+  const original = await join();
+  await store.access(root, async state => { state.bindings = []; }, true);
+  snap.project.name = "改名后的项目";
+  expect(await join()).toEqual(original);
+  expect(snap.project.pages).toHaveLength(2);
+});
+
+test("does not invent a destination or take over an existing human document", async () => {
+  const { service, bind, snap } = await fixture(easy);
+  snap.project.aiRules = { version: 1, rootTitles: ["甲", "乙"] };
+  await expect(service.development_bind(bind)).rejects.toThrow(/多个/);
+  snap.project.aiRules = { version: 1, rootTitles: ["甲"], maxDepth: 1 };
+  await expect(service.development_bind(bind)).rejects.toThrow(/层级/);
+  snap.project.pages.push({ id: "manual", title: bind.module, blocks: [] });
+  await expect(service.development_bind(bind)).rejects.toThrow(/同名/);
+  expect(snap.project.revision).toBe(0);
 });

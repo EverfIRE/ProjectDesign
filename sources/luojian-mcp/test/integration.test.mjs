@@ -249,6 +249,9 @@ test("live Markdown reads and downloads share a revision and reject stale contin
   const preview = await call("preview_changes", { projectId, expectedRevision: atRevision,
     requestId: "verify_chunks", action: "import.markdown", args: { source } });
   assert.equal(preview.result.pageIds.length, 1);
+  assert.equal(preview.blocked.code, "EXISTING_TARGET");
+  await call("apply_changes", { projectId, expectedRevision: atRevision,
+    requestId: "verify_chunks", action: "import.markdown", args: { source } }, "EXISTING_TARGET");
   const edit = { projectId, expectedRevision: atRevision, requestId: "append", action: "import.markdown",
     args: { source: "第二段", targetPageId: "intro" } };
   await call("preview_changes", edit);
@@ -468,4 +471,80 @@ test("manual browser approval persists across MCP processes until explicit logou
   assert.equal((await second.call("join_project", target)).nickname, nickname);
   assert.equal((await second.call("logout_project", target)).grantRemoved, true);
   await second.call("join_project", target, "MCP_LOGIN_PENDING");
+});
+
+test("AI rules drive stable placement, in-place edits, duplicate prevention and asset reuse", {skip:!root}, async t => {
+  const { env, app, files, url, caFile } = await fixture(t, true);
+  const { saveRulesFromWorkspace } = await source("tests/helpers/ai-rules-fixture.js");
+  const ca = await readFile(caFile);
+  const password = "fixture-editor";
+  const owner = await new Promise((resolve, reject) => {
+    const req = request(url + "/api/projects", { method: "POST", ca, headers: { "content-type": "application/json" } }, res => {
+      let json = "";
+      res.on("data", chunk => json += chunk).on("end", () => resolve(JSON.parse(json)));
+    });
+    req.on("error", reject).end(JSON.stringify({ name: "规则", nickname: "测试", password, pages: [] }));
+  });
+  await saveRulesFromWorkspace(app, owner);
+  const projectId = owner.project.id;
+  const { call } = await connect(t, { ...env, LUOJIAN_CA_FILE: caFile, LUOJIAN_PROJECT_ID: projectId, LUOJIAN_PASSWORD: password });
+  await call("join_project", { projectId });
+  const input = { projectId, title: "地图", markdown: "第一次" };
+  const plan = await call("plan_page", input);
+  assert.deepEqual(plan.path, ["设计", "文档-地图"]);
+  const change = ({ action, args, expectedRevision }, requestId) => ({ projectId, action, args, expectedRevision, requestId });
+  await call("preview_changes", change(plan, "create_plan"));
+  await call("apply_changes", change(plan, "create_plan"));
+  assert.equal((await call("plan_page", input)).outcome, "unchanged");
+  const update = await call("plan_page", { ...input, markdown: "第二次" });
+  assert.equal(update.pageId, plan.pageId);
+  assert.equal(update.args.steps[0].action, "block.update");
+  const { revision } = await call("apply_changes", change(update, "update_plan"));
+  const detail = await call("read_project", { projectId, view: "page", id: plan.pageId });
+  assert.equal(detail.page.blocks[0].content, "第二次");
+  const duplicate = { projectId, expectedRevision: revision, requestId: "copy", action: "page.create",
+    args: { title: "文档-地图", parentId: detail.page.parentId } };
+  for (const tool of ["preview_changes", "apply_changes"]) {
+    const result = await call(tool, duplicate, "EXISTING_TARGET");
+    assert.equal(result.candidates[0].id, plan.pageId);
+  }
+  await call("apply_changes", { ...duplicate, args: { title: "散落页面" } }, "AI_RULE_VIOLATION");
+  assert.equal((await call("read_project", { projectId })).revision, revision);
+  const file = "demo.gif";
+  await writeFile(path.join(files, file), gif);
+  const first = await call("upload_asset", { projectId, file, requestId: "first" });
+  const second = await call("upload_asset", { projectId, file, requestId: "retry" });
+  assert.equal(second.asset.id, first.asset.id);
+  assert.equal(second.deduplicated, true);
+  const changed = Buffer.from(gif);
+  changed[13] = 140;
+  await writeFile(path.join(files, file), changed);
+  await call("upload_asset", { projectId, file, requestId: "changed" }, "EXISTING_ASSET");
+  assert.equal((await call("read_project", { projectId, view: "assets" })).assets.length, 1);
+});
+
+test("typed pages reuse the original shared table and the same page across edits", {skip:!root}, async t => {
+  const { env, files } = await fixture(t);
+  const { call } = await connect(t, env);
+  const { projectId, revision } = await call("create_project", { name: "表格页", accessMode: "open" });
+  await call("apply_changes", { projectId, expectedRevision: revision, action: "resource.create", requestId: "original",
+    args: { id: "original", name: "开发跟踪", type: "smartTable" } });
+  const input = { projectId, title: "开发跟踪", kind: "smartTable" };
+  const plan = await call("plan_page", input);
+  assert.equal(plan.resourceId, "original");
+  assert.deepEqual(plan.path, ["表格", "开发跟踪"]);
+  assert.deepEqual(plan.args.steps.map(s => s.action), ["page.create", "page.create"]);
+  const { revision: next } = await call("apply_changes", { projectId, expectedRevision: plan.expectedRevision,
+    requestId: "embed", action: plan.action, args: plan.args });
+  assert.equal((await call("plan_page", input)).outcome, "unchanged");
+  const board = await call("plan_page", { projectId, title: "原画", directory: ["设计", "评审"], kind: "board" });
+  assert.deepEqual(board.path, ["设计", "评审", "原画"]);
+  await call("apply_changes", { projectId, expectedRevision: next, requestId: "board", action: board.action, args: board.args });
+  const result = await call("read_project", { projectId });
+  assert.equal(result.resources, 2);
+  await writeFile(path.join(files, "ops.json"), JSON.stringify({ ops: [
+    { kind: "resource:add", resource: { id: "duplicate", name: "原画", type: "visualBoard", board: { version: 1, elements: [] } } }
+  ] }));
+  await call("apply_changes", { projectId, expectedRevision: result.revision, requestId: "another", file: "ops.json" }, "EXISTING_TARGET");
+  assert.equal((await call("read_project", { projectId })).resources, 2);
 });

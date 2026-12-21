@@ -1,7 +1,9 @@
 import { z } from "zod";
+import { createHash } from "node:crypto";
 import { id, key, Problem } from "./config.mjs";
 import { overview } from "./client.mjs";
 import { withInput } from "./files.mjs";
+import { changesStructure, checkDuplicates, planPage, readSnapshot } from "./organize-writes.mjs";
 
 export const object = z.record(z.string(), z.unknown());
 export const revision = z.number().int().nonnegative();
@@ -164,16 +166,41 @@ const changes = z.object({
 
 async function change(client, input, dryRun, signal) {
   const { projectId, expectedRevision, requestId, action, args, ops, file, inspect } = input;
-  client.session(projectId, true);
+  const session = client.session(projectId, true);
   if (file && (action || args || ops)) throw new Problem("INPUT", "Use inline changes or file.");
   const payload = file ? await withInput(client.config, file, f => f.json()) : { action, args, ops };
   const parsed = changes.safeParse(payload);
   if (!parsed.success || Boolean(payload.action) === Boolean(payload.ops) || (payload.ops && payload.args)) {
     throw new Problem("INPUT", "Supply exactly {action,args} or {ops:[...]}.");
   }
-  const value = await client.project(projectId, payload.action ? "/actions" : "/operations", {
-    method: "POST", write: true, signal, body: { ...parsed.data, expectedRevision, requestId, dryRun }
+  const send = preview => client.project(projectId, payload.action ? "/actions" : "/operations", {
+    method: "POST", write: true, signal, body: { ...parsed.data, expectedRevision, requestId, dryRun: preview }
   });
+  let preview;
+  if (changesStructure(parsed.data)) {
+    const fingerprint = createHash("sha256").update(JSON.stringify([expectedRevision, requestId, parsed.data])).digest("hex");
+    const checked = !dryRun && session.structurePreview === fingerprint;
+    delete session.structurePreview;
+    const current = checked ? undefined : await readSnapshot(client, projectId, signal);
+    // A retry after commit must reach the server's receipt lookup. It cannot
+    // mutate a newer revision because the original expectedRevision is fixed.
+    if (current && (dryRun || current.revision <= expectedRevision)) {
+      checkRevision(current.revision, expectedRevision);
+      preview = await send(true);
+      if (preview.applied !== false || preview.dryRun !== true || preview.projectId !== projectId)
+        throw new Problem("UNEXPECTED_RESPONSE", "无法核对工程预演结果。");
+      try {
+        checkDuplicates(current, preview.project, parsed.data);
+        if (dryRun) session.structurePreview = fingerprint;
+      } catch (error) {
+        // A read-only round-trip check of an export remains useful. A blocked
+        // import never receives a successful preflight and cannot be applied.
+        if (!dryRun || !payload.action?.startsWith("import.") || error.details?.code !== "EXISTING_TARGET") throw error;
+        preview.blocked = error.details;
+      }
+    }
+  }
+  const value = dryRun && preview ? preview : await send(dryRun);
   const { project: snapshot, result, ...receipt } = value;
   return { ...receipt, result: part(client, result ?? {}),
     ...(inspect && { preview: part(client, { project: snapshot }, { pointer: inspect }) }) };
@@ -199,11 +226,26 @@ export function registerContent(tool, client) {
     return part(client, view === "overview" ? { ...overview(value.project), editingGuide:value.editingGuide } : value, range);
   });
 
+  tool("plan_page", "Plan a page write under current AI_RULES.json. Reuse existing pages and Markdown blocks. Pass the returned action and args to preview_changes and apply_changes only after inspection. No write for unchanged.", {
+    ...project, title: z.string().trim().min(1).max(160),
+    pageId: id.optional().describe("Existing target only, never create a replacement for a missing ID"),
+    parentId: id.nullable().optional().describe("Omit for automatic placement, null for root"),
+    directory: z.array(z.string().trim().min(1).max(160).refine(value => !/[/\\\r\n\t]/u.test(value) &&
+      value !== "." && value !== "..")).min(1).max(31).optional().describe("Ancestor titles in order. Use instead of parentId."),
+    kind: z.enum(["document", "smartTable", "spreadsheet", "board"]).default("document"),
+    resourceId: id.optional(), summary: z.string().max(1000).optional(), markdown: z.string().optional(),
+    blockId: id.optional().describe("Stable Markdown block ID. Other blocks are retained."), ...slice
+  }, async ({ projectId, pointer, offset, length, atRevision, ...input }, signal) => {
+    const snapshot = await readSnapshot(client, projectId, signal);
+    checkRevision(snapshot.revision, atRevision);
+    return part(client, { ...planPage(snapshot, input), revision: snapshot.revision }, { pointer, offset, length });
+  });
+
   const edit = {
     ...project, expectedRevision: revision, requestId: key.describe("Unique per edit. Reuse only for the exact same edit in the same session."),
     ...changes.shape, file: z.string().optional().describe("Exchange filename containing {action,args} or {ops} instead of inline changes")
   };
-  tool("preview_changes", "Validate any action or native operation batch with server dryRun. No commit. Optionally inspect a path in the proposed project.", {
+  tool("preview_changes", "Validate changes with server dryRun and check new names against existing originals. Use plan_page for project-aware placement and in-place edits. Optionally inspect the proposed project.", {
     ...edit, inspect: z.string().regex(/^\/project(\/.*)?$/).optional()
   }, (input, signal) => change(client, input, true, signal));
   tool("apply_changes", "Commit any catalog action (including project.batch), or one atomic ops array. Supports whiteboard deltas and history. Re-read after conflicts. May remove data or run automations.",

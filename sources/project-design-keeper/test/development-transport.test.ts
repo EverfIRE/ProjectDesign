@@ -87,6 +87,7 @@ async function fixture(failure = "") {
       return send({
         projectId,
         requestId: parsed.requestId,
+        project,
         dryRun: parsed.dryRun,
         revision: parsed.dryRun ? 7 : failure === "receipt" ? 10 : 8,
         applied: !parsed.dryRun
@@ -459,6 +460,53 @@ it.skipIf(!tools || major < 24)(
         expect(await commit(steps, "wps_edit")).toBe(snapshot.project.revision + 1);
       });
     } finally {
+      await app.close();
+    }
+  },
+  30000
+);
+
+it.skipIf(!tools || major < 24)(
+  "organizes Keeper pages and shared resource under real project policy without cloning across checkouts",
+  async () => {
+    const entry = (file: string) => pathToFileURL(join(tools!, file)).href;
+    const { createApp } = await import(/* @vite-ignore */ entry("server/app.js"));
+    const { saveRulesFromWorkspace, projectRules } = await import(/* @vite-ignore */ entry("tests/helpers/ai-rules-fixture.js"));
+    const app = await createApp({ dataDir: join(home, "rules"), host: "127.0.0.1", port: 0, tls: {}, automationTickMs: 0 });
+    const store = developmentStore(join(home, "bindings"));
+    const keeper = createDevelopment(store, withLuojian, undefined, async () => ({ easyMode: true, revision: "test" }));
+    try {
+      const url = "https://127.0.0.1:" + app.port;
+      const ca = await readFile(app.caPath);
+      const password = "fixture-only-password";
+      const owner = await new Promise<any>((resolve, reject) => {
+        const req = request(url + "/api/projects", { method: "POST", ca, headers: { "content-type": "application/json" } }, res => {
+          let result = "";
+          res.on("data", chunk => result += chunk).on("end", () => resolve(JSON.parse(result)));
+        });
+        req.on("error", reject).end(JSON.stringify({ name: "测试组织", nickname: actor.nickname, password, pages: [] }));
+      });
+      const projectId = owner.project.id;
+      await saveRulesFromWorkspace(app, owner, {
+        ...projectRules, requireSummary: true, uniqueTitles: true, maxDepth: 3,
+        placements: [{ kind: "document", path: "设计/迭代", prefix: "文档-" },
+          { kind: "resource", path: "设计/迭代", prefix: "资料-" }]
+      });
+      await writeFile(join(home, "config.json"), JSON.stringify({ url, caFile: app.caPath, projectId, password, nickname: actor.nickname }));
+      for (const checkout of ["first", "second"]) {
+        const root = join(home, checkout);
+        await mkdir(root);
+        await expect(keeper.development_bind({ root, module: "评审", projectId })).resolves.toMatchObject({
+          status: "bound", revision: 2
+        });
+      }
+      const snapshot = await withLuojian(projectId, undefined, async client => client.snapshot);
+      expect(snapshot.project.pages.map(p => p.title)).toEqual(["设计", "迭代", "文档-评审"]);
+      expect(snapshot.project.pages[2].parentId).toBe(snapshot.project.pages[1].id);
+      expect(snapshot.project.resources.map(r => r.name)).toEqual(["资料-开发跟踪"]);
+      expect(snapshot.project.pages[2].summary).toContain("评审");
+    } finally {
+      keeper.close();
       await app.close();
     }
   },

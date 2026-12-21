@@ -109,19 +109,31 @@ MCP 使用普通项目会话，可执行该会话获准的敏感修改。仅将�
 1. 调用 `connection` 确认目标服务和配置方式，`workspace` 查看工作空间。`join_project` 提交 `{"projectId":"P0123456789AB"}`，记录当前角色和 revision。新建、恢复、改权限后直接使用返回的会话。
 2. 用 `read_project` 查看 overview、layout、search、page、resource 或 document。页面的共享内容按 resourceId 读取。大响应按 `nextOffset` 续读，使用原 `revision` 作为 `atRevision`。`pointer` 可以只取某个字段，例如 `/resource/board/elements/0`。
 3. `catalog` 列出服务端当前支持的命令、操作和限制。`{"name":"page.create"}` 查询一项参数。大字段按 `expandWithPointer` 展开，在 `section: "schema"` 下按名称解析定义。`section: "openapi"` 查看具体接口。
-4. 用 `preview_changes` 试运行下面的示例，替换工程编号和修订号。检查结果后给 `apply_changes` 发送同一份输入。再次读取页面，核对返回的修订和内容。
+4. 用 `plan_page` 定位要维护的页面。将结果中的 `projectId`、`expectedRevision`、`action`、`args` 和本次编辑的 `requestId` 交给 `preview_changes`。检查预演后给 `apply_changes` 发送同一份输入。再次读取页面，核对修订和内容。
+
+### 按项目规则组织页面
+
+例如，用下面的参数调用只读工具 `plan_page`。第一次会生成创建计划，以后沿用页面和正文块的 ID。返回 `outcome: unchanged` 时跳过提交。
 
 ```json
 {
   "projectId": "P0123456789AB",
-  "expectedRevision": 12,
-  "requestId": "reference-page-001",
-  "action": "page.create",
-  "args": { "id": "reference_page", "title": "设计参考", "summary": "整理镜头和素材" }
+  "title": "设计参考",
+  "summary": "整理镜头和素材",
+  "blockId": "camera",
+  "markdown": "镜头采用固定视角。"
 }
 ```
 
+项目的 `AI_RULES.json` 优先。工具从当前修订读取允许的顶层、目录、前缀、层级和摘要要求。按真实父子关系复用目录，只补齐目标路径缺少的层级。项目指定多条可选路径时，可用 `parentId` 指定已有上级，或用 `directory: ["设计", "方案"]` 选择路径。规则中的说明仅供参考，不会执行脚本或扩大权限。
+
+无对应规则时，新正文页默认归入「项目文档」，智能表格和电子表格页归入「表格」，白板页归入「白板」。传 `parentId: null` 可明确选择顶层。已有页面保留原位置、手写区及未指定的摘要。优先传已有 `pageId`，省略时按标题和指定范围查找。专用页按 `resourceId` 或唯一同名且同类型的资料复用原件。多个候选、已归档或规则冲突时先核对原件。
+
 批量编辑可用 `project.batch` 和 `args.steps`，或用 `ops` 提交原子操作。也可将 `{"action":"…","args":{}}` 或 `{"ops":[…]}` 存为交换目录内 JSON，用工具参数 `file` 代替内联内容，工程编号、修订和请求 ID 仍由调用方传入。预演可指定 `inspect`，例如 `/project/pages/0/title`。
+
+直接提交底层操作会保留调用方指定的结构。工具在提交前检查整批结果中的同级重名页、同名资料和图表，以及常见备份和版本后缀。遇到 `EXISTING_TARGET` 请按返回的候选 ID 更新。导入预演带有 `blocked` 时只能核对内容，不能提交重复导入。确实需要保留独立副本时，使用项目允许的复制操作并指定新 ID。工具不会自动清理历史文件。
+
+上传同名附件时，工具核对长度和 SHA-256，相同则返回已有附件。内容不同或无法核实会返回 `EXISTING_ASSET`。核对共享引用和修订后，用 `replace_asset` 替换原件。
 
 每次新编辑生成唯一 requestId。同一会话发生传输异常时先查实际状态，仅对完全相同的内容复用原 ID。遇到 409 要重读并合并差异，遇到 401 或 403 要检查会话和成员权限。工具不会自动提高修订、重发修改或切换身份。
 
