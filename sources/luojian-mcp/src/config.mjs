@@ -73,21 +73,18 @@ export async function loadConfig(env = process.env, profile) {
   }
   const config = configuration(raw);
   config.issuer = "system";
-  const auto = address && config.url !== defaultUrl && !config.caFile && config.url.startsWith("https://") &&
+  const auto = !config.caFile && config.url.startsWith("https://") &&
     new URL(config.url).origin === config.url;
   if (config.caFingerprint || auto) {
-    try {
-      const hasCredentials = Boolean(config.password || config.sessionToken || config.wpsIdentity ||
-        config.newPassword || config.newReaderPassword || config.demoKey);
-      const ca = config.caFingerprint ? await downloadServerCA(config.url, config.caFingerprint)
-        : await localServerCA(config.url, { address, hasCredentials });
-      // Each profile owns its TLS pool. Concurrent calls in a shared MCP
-      // must not replace another origin's trust roots or reuse its sockets.
-      if (ca) {
-        config.issuer = ca.fingerprint256;
-        config.dispatcher = new Agent({ connect: { ca: ca.toString() } });
-      }
-    } catch (error) { throw new Problem("CONFIG", error.message); }
+    if (config.url === defaultUrl && !config.caFingerprint) {
+      // Keep connection usable before the local server starts. Resolve the
+      // issuer before even looking up browser grants on the first real call.
+      let pending;
+      config.prepareTLS = () => pending ??= pairServer(config, address).catch(error => {
+        pending = undefined;
+        throw error;
+      });
+    } else await pairServer(config, address);
   } else if (config.caFile) {
     try {
       const cert = await readFile(config.caFile, "utf8");
@@ -106,5 +103,19 @@ export async function loadConfig(env = process.env, profile) {
     }
   }
   nickname ??= await desktopNickname();
-  return { ...config, nickname, configFile: filename, downloadRoot:config.fileRoot ?? path.join(homedir(), "Downloads", "Luojian") };
+  return Object.assign(config, { nickname, configFile: filename, downloadRoot: config.fileRoot ?? path.join(homedir(), "Downloads", "Luojian") });
+}
+
+async function pairServer(config, address) {
+  try {
+    const hasCredentials = Boolean(config.password || config.sessionToken || config.wpsIdentity ||
+      config.newPassword || config.newReaderPassword || config.demoKey);
+    const ca = config.caFingerprint ? await downloadServerCA(config.url, config.caFingerprint)
+      : await localServerCA(config.url, { address, hasCredentials });
+    if (ca) {
+      // Each profile owns its TLS pool and never replaces process-wide trust.
+      config.issuer = ca.fingerprint256;
+      config.dispatcher = new Agent({ connect: { ca: ca.toString() } });
+    }
+  } catch (error) { throw new Problem("CONFIG", error.message); }
 }

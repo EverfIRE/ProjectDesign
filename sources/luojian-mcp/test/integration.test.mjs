@@ -50,6 +50,33 @@ async function fixture(t, tls = false, address, options = {}) {
   return { files, url, env, login, caFile: app.caPath, fingerprint: app.caFingerprint, app };
 }
 
+test("an unconfigured client pairs with Luojian on its standard local HTTPS port", { skip: !root }, async t => {
+  const { createApp } = await source("server/app.js");
+  const { localHttpsOrigins } = await source("server/windows-local-https.js");
+  const { knownCertificate } = await import("../src/server-ca.mjs");
+  const home = await mkdtemp(path.join(tmpdir(), "luojian-default-"));
+  let app;
+  t.after(async () => {
+    await app?.close();
+    await rm(home, { recursive: true, force: true });
+  });
+  try {
+    app = await createApp({ host: "127.0.0.1", port: 3210, dataDir: path.join(home, "data"), tls: {}, automationTickMs: 0 });
+  } catch (error) {
+    if (error.code === "EADDRINUSE") return t.skip("Port 3210 is in use. Leave the running server untouched.");
+    throw error;
+  }
+  assert.equal(app.port, 3210);
+  const { call } = await connect(t, { HOME: home, USERPROFILE: home });
+  const status = await call("connection");
+  assert.equal(status.url, localHttpsOrigins("0.0.0.0", app.port)[0]);
+  const cert = knownCertificate(status.url, path.join(home, ".config", "luojian-mcp"));
+  await assert.rejects(readFile(cert), { code: "ENOENT" });
+  const workspace = await call("workspace", { pointer: "/workspaceId" });
+  assert.ok(workspace.data);
+  assert.equal((await readFile(cert, "utf8")).trim(), (await readFile(app.caPath, "utf8")).trim());
+});
+
 test("the LAN browser URL discovers the HTTPS port, then downloads project data over TLS", {skip:!root}, async t=>{
   const { lanAddresses, isLanIPv4 } = await source("server/lan-domain.js");
   const ip=lanAddresses("0.0.0.0").find(entry=>isLanIPv4(entry.address))?.address;
