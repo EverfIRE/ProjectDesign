@@ -3,6 +3,7 @@ import { lstat, mkdir, open, realpath, unlink } from "node:fs/promises";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import { Transform } from "node:stream";
+import { profileDirectory } from "./profiles.mjs";
 import { grantRoot } from "./grants.mjs";
 import { Problem } from "./config.mjs";
 
@@ -16,7 +17,7 @@ async function location(config, name) {
   }
   const root = await realpath(config.fileRoot);
   const authorizationDir = await realpath(grantRoot).catch(() => grantRoot);
-  if (path.relative(root, authorizationDir) === "") {
+  if (path.relative(root, authorizationDir) === "" || path.relative(root, profileDirectory()) === "") {
     throw new Problem("INVALID_FILE_ROOT", "Keep grants outside fileRoot.");
   }
   for (const privateFile of [config.configFile, config.caFile].filter(Boolean)) {

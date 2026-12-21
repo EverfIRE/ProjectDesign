@@ -548,3 +548,27 @@ test("typed pages reuse the original shared table and the same page across edits
   await call("apply_changes", { projectId, expectedRevision: result.revision, requestId: "another", file: "ops.json" }, "EXISTING_TARGET");
   assert.equal((await call("read_project", { projectId })).resources, 2);
 });
+
+test("one stdio server keeps independent CA pools for simultaneous Codex connections", { skip: !root }, async t => {
+  const first = await fixture(t, true);
+  const second = await fixture(t, true);
+  const home = first.env.HOME;
+  const profiles = path.join(home, ".config", "luojian-mcp", "profiles");
+  await mkdir(profiles, { recursive: true, mode: 0o700 });
+  const key = "session-" + createHash("sha256").update(JSON.stringify("other")).digest("hex");
+  await writeFile(path.join(profiles, "overrides.json"), JSON.stringify({
+    [key]: { target: { url: second.url } }
+  }), { mode: 0o600 });
+  const { client } = await connect(t, { ...first.env, LUOJIAN_CA_FILE: first.caFile });
+  async function workspace(sessionId) {
+    const response = await client.callTool({
+      name: "workspace", arguments: { pointer: "/workspaceId" }, _meta: { sessionId }
+    });
+    assert.ok(!response.isError, response.content[0].text);
+    return JSON.parse(response.content[0].text).data;
+  }
+  const [a, b] = await Promise.all([workspace("initial"), workspace("other")]);
+  assert.ok(a && b);
+  assert.notEqual(a, b);
+  assert.deepEqual(await Promise.all([workspace("other"), workspace("initial")]), [b, a]);
+});

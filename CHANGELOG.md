@@ -1,5 +1,11 @@
 # Changelog
 
+## [luojian-mcp 1.2.0](docs/releases/luojian-mcp-1.2.0.md) 与 [project-design-keeper 1.5.0](docs/releases/project-design-keeper-1.5.0.md)
+
+- 新安装默认使用 `https://projectdoc.duckdns.org`。在「打开 Keeper 设置」中可调整连接、工程编号和后台同步开关。会话设置优先于 Codex 项目和本机默认值，各项均可恢复继承。
+- Keeper 后台同步默认开启。用户信任插件 Hook 并以编辑身份加入指定工程后，可自动绑定未关联的开发目录。Easy 模式和本地知识包的确认策略保持独立。
+- 共享 MCP 进程按会话隔离连接和证书。不同目标分别保留研发绑定、待发队列及回执。切换后重新核对目标和编辑身份。
+
 ## luojian-mcp 1.1.0
 
 - 新增只读工具 `plan_page`，根据项目的目录、前缀、层级和摘要要求生成写入计划，复用原页面、正文块与共享资料。

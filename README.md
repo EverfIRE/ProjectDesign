@@ -32,17 +32,23 @@ For Luojian, see the [CLI install and local configuration guide](plugins/luojian
 
 You can then invoke a plugin skill directly, for example `$distill-project-design`, `$unreal-chaos-physics`, `$surveying-real-time-physics-research`, or `$reproducing-simulation-papers`.
 
+## Luojian MCP 1.2.0 and Keeper 1.5.0
+
+Both plugins default to `https://projectdoc.duckdns.org`. Keeper enables its background workflow by default. Review the bundled hooks in Codex, then join the intended project as an editor. The server URL alone never selects a project. The first verified editor join can bind an unbound directory and create or reuse its development page and tracking table. Explicitly detached directories stay detached.
+
+Ask “打开 Keeper 设置” to change the default connection, optional Luojian project ID, or background sync switch. Ask “只配置当前项目” or “仅配置本次会话” to start on a narrower scope. Session settings take priority over the Codex project, then your local defaults. Each connection keeps its own bindings and pending work. The Easy switch and local knowledge pack limits stay independent. See the [setup guide](plugins/luojian-mcp/README.md) for details.
+
 ## Luojian MCP 1.1.0 and Keeper 1.4.0
 
 [Luojian MCP 1.1.0](docs/releases/luojian-mcp-1.1.0.md) adds `plan_page` for project-aware page placement and in-place Markdown updates. [Keeper 1.4.0](docs/releases/project-design-keeper-1.4.0.md) reuses existing feature pages and shared tracking tables across checkouts. Both plugins honor the project's structured AI write rules. Update both plugins together to use the new planning and duplicate checks.
 
-[Keeper 1.3.0 中文使用指南](docs/releases/project-design-keeper-1.3.0.md) covers automatic binding and review rules. In Easy mode an authorized Luojian editor join can bind the current directory without a separate Keeper prompt. Existing directory bindings take priority.
+[Keeper 1.3.0 中文使用指南](docs/releases/project-design-keeper-1.3.0.md) covers automatic binding and review rules. From Keeper 1.5.0 onward the separate background sync switch controls automatic binding. Existing directory bindings take priority.
 
 See [Luojian browser authorization](docs/releases/luojian-mcp-1.0.4.md) to sign in to an HTTPS server that supports project grants. The browser authorization belongs to the local user and project. Use `logout_project` before switching accounts.
 
 Review the three Keeper hooks in Codex. Easy mode records your own documented decisions, acceptance and corrections automatically. Sensitive content and changes to other contributors’ records still need review. Normal mode keeps the browser confirmation workflow. Luojian integration requires Node.js 22.13 or newer, preferably Node.js 24. Set `KEEPER_TEST_LUOJIAN_ROOT` to a local Luojian source checkout to include temporary HTTPS server and WPS fixture tests with Node.js 24.
 
-## Keeper settings (1.1.0)
+## Keeper document settings
 
 Ask Keeper “打开 Keeper 设置” to open its clickable local browser panel. The panel contains an **Easy 模式** switch and a **单次更新合计上限** input (1–64 MiB; default 8). Settings persist for the current user's Keeper installation across projects and upgrades. Save applies to the next operation without restarting.
 

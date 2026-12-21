@@ -1,3 +1,5 @@
+import { resolveProfile, saveProfile } from "../../luojian-mcp/src/profiles.mjs";
+import { developmentProfile } from "../src/development/profile.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { once } from "node:events";
@@ -68,7 +70,7 @@ async function fixture(failure = "") {
     }
     if (path === "/api/v1/catalog")
       return send({
-        actions: ["project.batch", "page.create", "page.remove"].map((name) => ({ name })),
+        actions: ["project.batch", "page.create", "page.remove", "smartTable.create", "block.add", "block.update", "smartTable.edit"].map((name) => ({ name })),
         operations: []
       });
     if (path === "/api/v1/projects/" + projectId) {
@@ -512,3 +514,59 @@ it.skipIf(!tools || major < 24)(
   },
   30000
 );
+
+mcpTest("shared MCP sessions use the hook's project and isolate a second server, join and queue", async context => {
+  const first = await fixture();
+  const second = await fixture();
+  context.onTestFinished(first.close);
+  context.onTestFinished(second.close);
+  const root = join(home, "work");
+  await mkdir(root);
+  const settings = async () => ({ easyMode: false, revision: "normal" });
+  const one = { root, sessionId: "one" }, two = { root, sessionId: "two" };
+  const prompt = (session_id: string) => developmentHook({ hook_event_name: "UserPromptSubmit", cwd: root, session_id });
+  await Promise.all([prompt("one"), prompt("two")]);
+  const firstProfile = { target: { url: first.expected.origin, projectId } };
+  const secondProfile = { target: { url: second.expected.origin, projectId } };
+  const beforeRename = async () => {};
+  await saveProfile(one, "project", firstProfile, (await resolveProfile(one)).view.revision, beforeRename);
+  await saveProfile(two, "session", secondProfile, (await resolveProfile(two)).view.revision, beforeRename);
+  const client = new Client({ name: "scoped-fixture", version: "1" });
+  context.onTestFinished(() => client.close());
+  await client.connect(new StdioClientTransport({
+    command: process.execPath, args: [plugin], cwd: home,
+    env: { LUOJIAN_CONFIG: join(home, "config.json"), LUOJIAN_MCP_BROWSER: "manual" }
+  }));
+  const tool = (sessionId: string, name = "connection") =>
+    client.callTool({ name, arguments: name === "connection" ? {} : { projectId }, _meta: { sessionId } });
+  const status = async (id: string) => {
+    const response = await tool(id);
+    expect(response.isError).toBeFalsy();
+    return JSON.parse((response.content as { text: string }[])[0].text);
+  };
+  const [a, b] = await Promise.all([status("one"), status("two")]);
+  expect(a).toMatchObject({ url: first.expected.origin, scope: "project", hookEnabled: true });
+  expect(b).toMatchObject({ url: second.expected.origin, scope: "session", hookEnabled: true });
+  const joined = await tool("one", "join_project");
+  expect(joined.isError).toBeFalsy();
+  expect((await status("two")).joined).toEqual([]);
+  expect((await status("one")).joined).toEqual([projectId]);
+  const post = { hook_event_name: "PostToolUse", tool_name: "mcp__luojian__join_project",
+    tool_input: { projectId }, tool_response: joined, cwd: root, session_id: "one" };
+  expect(await developmentHook({ ...post, session_id: "two" })).toEqual({});
+  expect(second.requests).toEqual([]);
+  expect(await developmentHook(post)).toMatchObject({ hookSpecificOutput: { hookEventName: "PostToolUse" } });
+  expect(first.edits).toHaveLength(2);
+  expect(second.edits).toHaveLength(0);
+  const selected = await developmentProfile(one, settings);
+  expect(await selected.store.find(root)).toBe(root);
+  expect(await (await developmentProfile(two, settings)).store.find(root)).toBeUndefined();
+  const current = (await resolveProfile(one)).view;
+  await saveProfile(one, "session", { hookEnabled: false }, current.revision, beforeRename);
+  expect(await prompt("one")).toEqual({});
+  await expect(selected.readMode()).rejects.toThrow("配置已变化");
+  expect((await status("one")).hookEnabled).toBe(false);
+  expect((await status("two")).hookEnabled).toBe(true);
+  await saveProfile(two, "session", null, (await resolveProfile(two)).view.revision, beforeRename);
+  expect(await status("two")).toMatchObject({ scope: "project", url: first.expected.origin, joined: [] });
+});

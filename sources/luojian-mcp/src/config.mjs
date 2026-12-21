@@ -2,7 +2,8 @@ import { X509Certificate } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
-import tls from "node:tls";
+import { Agent } from "undici";
+import { defaultUrl, resolveProfile } from "./profiles.mjs";
 import { pairing, downloadServerCA, localServerCA, serverAddress } from "./server-ca.mjs";
 import { desktopNickname, loadLocalNickname, nicknameSchema, personalNickname } from "./nickname.mjs";
 import { z } from "zod";
@@ -11,7 +12,7 @@ export const id = z.string().regex(/^[A-Za-z_][A-Za-z0-9_-]{0,63}$/);
 export const key = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
 const absolute = z.string().refine(value => path.isAbsolute(value));
 const settings = z.object({
-  url: z.string().default("https://localhost:3210"),
+  url: z.string().default(defaultUrl),
   projectId: id.optional(),
   role: z.enum(["editor", "reader"]).optional(),
   nickname: nicknameSchema.optional(),
@@ -59,23 +60,11 @@ export function configuration(raw) {
   return { ...config, url: url.href.replace(/\/+$/, "") };
 }
 
-export async function loadConfig(env = process.env) {
-  // Never combine credentials from a saved profile with an environment-supplied origin.
-  let raw = {};
-  const filename = env.LUOJIAN_CONFIG || path.join(homedir(), ".config", "luojian-mcp", "config.json");
-  if (!env.LUOJIAN_CONFIG && Object.keys(settings.shape).some(field => env[envName(field)] !== undefined)) {
-    if (!env.LUOJIAN_URL) throw new Problem("CONFIG", "Set LUOJIAN_URL with environment settings.");
-    for (const field of Object.keys(settings.shape)) {
-      const name = envName(field);
-      if (env[name] !== undefined) raw[field] = env[name];
-    }
-  } else {
-    try {
-      raw = JSON.parse((await readFile(filename, "utf8")).replace(/^\uFEFF/, ""));
-    } catch (error) {
-      if (error.code !== "ENOENT" || env.LUOJIAN_CONFIG) throw new Problem("CONFIG", "Cannot read Luojian configuration JSON.");
-    }
-  }
+export async function loadConfig(env = process.env, profile) {
+  try { profile ??= await resolveProfile({}, env); }
+  catch (error) { throw new Problem("CONFIG", error.message); }
+  const { filename, config: source } = profile;
+  const raw = { ...source };
   if (env.NODE_TLS_REJECT_UNAUTHORIZED === "0") throw new Problem("CONFIG", "TLS verification must be enabled.");
   const address = raw?.url;
   if (typeof address === "string" && address.startsWith("http://")) {
@@ -84,7 +73,7 @@ export async function loadConfig(env = process.env) {
   }
   const config = configuration(raw);
   config.issuer = "system";
-  const auto = address && !config.caFile && config.url.startsWith("https://") &&
+  const auto = address && config.url !== defaultUrl && !config.caFile && config.url.startsWith("https://") &&
     new URL(config.url).origin === config.url;
   if (config.caFingerprint || auto) {
     try {
@@ -92,19 +81,18 @@ export async function loadConfig(env = process.env) {
         config.newPassword || config.newReaderPassword || config.demoKey);
       const ca = config.caFingerprint ? await downloadServerCA(config.url, config.caFingerprint)
         : await localServerCA(config.url, { address, hasCredentials });
-      // The stdio MCP process serves only one configured origin. Pin its
-      // sole issuer in memory before allowing any project request.
+      // Each profile owns its TLS pool. Concurrent calls in a shared MCP
+      // must not replace another origin's trust roots or reuse its sockets.
       if (ca) {
-        if (typeof tls.setDefaultCACertificates !== "function") throw Error("MCP 证书配对需要支持动态 CA 的 Node.js 版本，建议使用 Node.js 24。");
         config.issuer = ca.fingerprint256;
-        tls.setDefaultCACertificates([ca.toString()]);
+        config.dispatcher = new Agent({ connect: { ca: ca.toString() } });
       }
     } catch (error) { throw new Problem("CONFIG", error.message); }
   } else if (config.caFile) {
     try {
       const cert = await readFile(config.caFile, "utf8");
       config.issuer = new X509Certificate(cert).fingerprint256;
-      tls.setDefaultCACertificates([cert]);
+      config.dispatcher = new Agent({ connect: { ca: cert } });
     } catch {
       throw new Problem("CONFIG", "Cannot load caFile. Check the PEM certificate and Node version, or use NODE_EXTRA_CA_CERTS.");
     }
@@ -119,8 +107,4 @@ export async function loadConfig(env = process.env) {
   }
   nickname ??= await desktopNickname();
   return { ...config, nickname, configFile: filename, downloadRoot:config.fileRoot ?? path.join(homedir(), "Downloads", "Luojian") };
-}
-
-function envName(field) {
-  return "LUOJIAN_" + field.replace(/[A-Z]/g, c => "_" + c).toUpperCase();
 }

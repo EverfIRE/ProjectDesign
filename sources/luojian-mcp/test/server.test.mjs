@@ -9,6 +9,11 @@ import { connect } from "./mcp.mjs";
 import { configuration, loadConfig } from "../src/config.mjs";
 import { saveFile, withInput } from "../src/files.mjs";
 
+// Keep this suite independent from any real default or scoped connections.
+const sandbox = await mkdtemp(path.join(tmpdir(), "luojian-test-home-"));
+process.env.HOME = process.env.USERPROFILE = sandbox;
+test.after(() => rm(sandbox, { recursive: true, force: true }));
+
 const projectId = "Pdemo";
 const password = "test-only-password";
 const token = "t".repeat(43);
@@ -246,4 +251,50 @@ test("exchange directory rejects links, out-of-scope paths, overwrites and parti
   assert.equal(saved.size, 8);
   await assert.rejects(saveFile(config, "test.txt", () => new Response("wrong")), { code: "EEXIST" });
   assert.equal(await readFile(path.join(fileRoot, "test.txt"), "utf8"), "verified");
+});
+
+test("fresh install uses the public default without a project, a session or a network login", async t => {
+  const home = await temp(t);
+  const { call } = await connect(t, { HOME: home, USERPROFILE: home });
+  const status = await call("connection");
+  assert.equal(status.url, "https://projectdoc.duckdns.org");
+  assert.equal(status.scope, "builtin");
+  assert.equal(status.hookEnabled, true);
+  assert.equal(status.projectId, undefined);
+  assert.deepEqual(status.joined, []);
+  assert.deepEqual(await readdir(home), []);
+});
+
+test("a new target cannot borrow legacy credentials, private files, cookies or issuer", async t => {
+  const home = await temp(t);
+  const { requests, env } = await service(t, () => ({ value: { token, project, role: "editor", nickname: "Test" } }));
+  const dir = path.join(home, ".config", "luojian-mcp", "profiles");
+  await mkdir(dir, { recursive: true, mode: 0o700 });
+  const legacy = path.join(home, "profile.json");
+  await writeFile(legacy, JSON.stringify({
+    url: "https://legacy.invalid", password, wpsIdentity: "private_cookie", projectId,
+    fileRoot: home, caFile: path.join(home, "unused.crt"), nickname: "Test"
+  }));
+  const profile = path.join(dir, "overrides.json");
+  await writeFile(profile, JSON.stringify({ default: { target: { url: env.LUOJIAN_URL, projectId } } }), { mode: 0o600 });
+  const { call, raw } = await connect(t, { HOME: home, USERPROFILE: home, LUOJIAN_CONFIG: legacy });
+  const state = await call("connection");
+  assert.equal(state.fileRoot, undefined);
+  assert.equal(state.authentication, "passwordless");
+  assert.equal(state.scope, "default");
+  await call("join_project", { projectId });
+  assert.equal(requests[0].body.password, undefined);
+  assert.equal(requests[0].headers.cookie, undefined);
+  await writeFile(profile, "null");
+  assert.equal((await raw("join_project", { projectId })).isError, true);
+  assert.equal(requests.length, 1);
+});
+
+test("credentials formerly bound to implicit localhost never move to the new default", async t => {
+  const filename = path.join(await temp(t), "legacy.json");
+  await writeFile(filename, JSON.stringify({ projectId, password }));
+  const { resolveProfile } = await import("../src/profiles.mjs");
+  const { view } = await resolveProfile({}, { LUOJIAN_CONFIG: filename });
+  assert.equal(view.effective.url, "https://localhost:3210");
+  assert.equal(JSON.stringify(view).includes(password), false);
 });

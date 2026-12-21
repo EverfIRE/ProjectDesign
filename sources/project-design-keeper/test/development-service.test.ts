@@ -139,14 +139,14 @@ test("Easy matches the MCP target, confirms detach and respects the opt-out on s
   expect(snap.project.revision).toBe(1);
 });
 
-test("turning Easy off prevents further automatic writes from an automatically bound directory", async () => {
-  let mode = await easy();
+test("turning the hook off prevents further automatic writes from an automatically bound directory", async () => {
+  let mode = { ...await easy(), hookEnabled: true };
   const { bind, service, snap, record } = await fixture(async () => mode);
   const input = inputs.development_bind.parse({ ...bind, activation });
   await expect(service.development_bind(input)).resolves.toMatchObject({ status: "bound", revision: 1 });
-  mode = { easyMode: false, revision: "normal-2" };
+  mode = { easyMode: true, hookEnabled: false, revision: "paused" };
   await expect(service.development_bind(input)).resolves.toMatchObject({ status: "skipped" });
-  await expect(record("after-disable")).rejects.toThrow(/Easy/);
+  await expect(record("after-disable")).rejects.toThrow(/后台同步/);
   await expect(service.development_context({ root: bind.root })).resolves.toMatchObject({ paused: true, pending: [] });
   expect(snap.project.revision).toBe(1);
 });

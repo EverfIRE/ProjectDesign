@@ -6,10 +6,12 @@
 
 ## 进入工程和首次绑定
 
-1. 调用 `get_settings` 和 `development_context`（当前工程绝对目录 `root`，`localOnly:true`）。已有绑定优先。遇到多个模块按任务和功能匹配，仍有歧义时先问清。遇到 `paused`、`autoBindDisabled` 或用户禁止记录时不要自动绑定或发送。读项目列表、打开插件、浏览其他项目都不能切换目录绑定。
-2. Easy 开启后，络简 MCP 在本次会话成功执行 `join_project` 并取得编辑身份时，`PostToolUse` 会静默建立绑定。默认模块名为「工程名称 研发记录」。首次使用需由本人授权登录 WPS 或受保护的工程。只读身份、登录未完成、工程不明确时跳过。不要根据授权缓存、最近项目、目录同名或唯一可见项目猜测目标。
-3. 首次加入后用 `development_context` 检查。如果客户端未运行加入钩子且 Easy 已开启，仅当本次会话明确加入唯一目标、本人能编辑且当前目录未绑定时，自动调用 `development_bind`。传 `root`、加入回执中的 `projectId`、默认 `module` 和 `activation`。其中 `origin` 取同一络简 MCP 会话的 connection.url，`workspaceId` 来自 workspace，`nickname` 来自 join_project。使用已核对的本机连接，不能传密码、个人授权或替换地址。仅 `status:bound` 或本机回读绑定成功表示启用。出现目标冲突、提交结果不明或检查失败时先核对，不要重放。
-4. 普通模式下只在用户明确要求跟踪时用 `development_bind`。传 `root`、`projectId`、功能名 `module`。按功能长期复用同一页面和跟踪表。指定已有 `pageId`、`resourceId` 或新页的 `parentPageId` 时，先核对原文、共享范围及编辑身份，由本人在浏览器核准。用户要求解绑时传 `detach:true`，本人确认后清除该模块绑定与未发记录，保留已提交资料并停止自动重绑。
+默认地址为 `https://projectdoc.duckdns.org`。用户提出单独配置时，用 `open_settings` 传当前项目的绝对路径 `root`，按要求预选 `scope` 为 `project` 或 `session`。由用户在本机浏览器保存，按会话、项目、本机默认依次继承。换连接后先核对目标并重新加入。不要把一个连接的绑定和待发记录转移给另一个连接。
+
+1. 调用 `get_settings` 和 `development_context`（当前工程绝对目录 `root`，`localOnly:true`）。已有绑定优先。遇到多个模块按任务和功能匹配，仍有歧义时先问清。遇到 `luojian.hookEnabled=false`、`paused`、`autoBindDisabled` 或用户禁止记录时不要自动绑定或发送。读项目列表、打开插件、浏览其他项目都不能切换目录绑定。
+2. 后台同步 Hook 默认开启，首次使用需在 Codex 中核准。络简 MCP 在本次会话成功执行 `join_project` 并取得编辑身份时，`PostToolUse` 会静默建立绑定。默认模块名为「工程名称 研发记录」。首次使用需由本人授权登录 WPS 或受保护的工程。只读身份、登录未完成、工程不明确时跳过。不要根据授权缓存、最近项目、目录同名或唯一可见项目猜测目标。
+3. 首次加入后用 `development_context` 检查。如果客户端未运行加入钩子且后台同步和 Easy 均已开启，仅当本次会话明确加入唯一目标、本人能编辑且当前目录未绑定时，自动调用 `development_bind`。传 `root`、加入回执中的 `projectId`、默认 `module` 和 `activation`。其中 `origin` 取同一络简 MCP 会话的 connection.url，`workspaceId` 来自 workspace，`nickname` 来自 join_project。使用已核对的本机连接，不能传密码、个人授权或替换地址。仅 `status:bound` 或本机回读绑定成功表示启用。出现目标冲突、提交结果不明或检查失败时先核对，不要重放。
+4. 普通模式下只在用户明确要求手动跟踪时用 `development_bind`。传 `root`、`projectId`、功能名 `module`。按功能长期复用同一页面和跟踪表。指定已有 `pageId`、`resourceId` 或新页的 `parentPageId` 时，先核对原文、共享范围及编辑身份，由本人在浏览器核准。用户要求解绑时传 `detach:true`，本人确认后清除该模块绑定与未发记录，保留已提交资料并停止自动重绑。
 
 ## 已绑定工程中的日常工作
 

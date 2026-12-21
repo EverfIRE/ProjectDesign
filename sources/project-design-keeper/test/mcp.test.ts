@@ -213,7 +213,7 @@ describe("Project Design Keeper MCP protocol", () => {
         preview_update: ["root", "path", "changes", "expectedContentHash", "pack", "analysisId", "redundancyDecisions"],
         apply_update: ["root", "changesetId", "changeset"],
         validate_pack: ["root", "pack"],
-        get_settings: [], open_settings: [], read_preview: ["root", "changesetId", "cursor"]
+        get_settings: ["root"], open_settings: ["root", "scope"], read_preview: ["root", "changesetId", "cursor"]
       };
       const expectedRequired: Record<typeof expectedTools[number], string[]> = {
         development_bind: ["root", "projectId", "module"],

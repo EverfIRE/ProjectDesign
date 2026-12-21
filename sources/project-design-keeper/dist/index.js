@@ -412,11 +412,11 @@ var require_codegen = __commonJS({
         const rhs = this.rhs === void 0 ? "" : ` = ${this.rhs}`;
         return `${varKind} ${this.name}${rhs};` + _n;
       }
-      optimizeNames(names, constants) {
+      optimizeNames(names, constants2) {
         if (!names[this.name.str])
           return;
         if (this.rhs)
-          this.rhs = optimizeExpr(this.rhs, names, constants);
+          this.rhs = optimizeExpr(this.rhs, names, constants2);
         return this;
       }
       get names() {
@@ -433,10 +433,10 @@ var require_codegen = __commonJS({
       render({ _n }) {
         return `${this.lhs} = ${this.rhs};` + _n;
       }
-      optimizeNames(names, constants) {
+      optimizeNames(names, constants2) {
         if (this.lhs instanceof code_1.Name && !names[this.lhs.str] && !this.sideEffects)
           return;
-        this.rhs = optimizeExpr(this.rhs, names, constants);
+        this.rhs = optimizeExpr(this.rhs, names, constants2);
         return this;
       }
       get names() {
@@ -497,8 +497,8 @@ var require_codegen = __commonJS({
       optimizeNodes() {
         return `${this.code}` ? this : void 0;
       }
-      optimizeNames(names, constants) {
-        this.code = optimizeExpr(this.code, names, constants);
+      optimizeNames(names, constants2) {
+        this.code = optimizeExpr(this.code, names, constants2);
         return this;
       }
       get names() {
@@ -527,12 +527,12 @@ var require_codegen = __commonJS({
         }
         return nodes.length > 0 ? this : void 0;
       }
-      optimizeNames(names, constants) {
+      optimizeNames(names, constants2) {
         const { nodes } = this;
         let i = nodes.length;
         while (i--) {
           const n = nodes[i];
-          if (n.optimizeNames(names, constants))
+          if (n.optimizeNames(names, constants2))
             continue;
           subtractNames(names, n.names);
           nodes.splice(i, 1);
@@ -585,12 +585,12 @@ var require_codegen = __commonJS({
           return void 0;
         return this;
       }
-      optimizeNames(names, constants) {
+      optimizeNames(names, constants2) {
         var _a;
-        this.else = (_a = this.else) === null || _a === void 0 ? void 0 : _a.optimizeNames(names, constants);
-        if (!(super.optimizeNames(names, constants) || this.else))
+        this.else = (_a = this.else) === null || _a === void 0 ? void 0 : _a.optimizeNames(names, constants2);
+        if (!(super.optimizeNames(names, constants2) || this.else))
           return;
-        this.condition = optimizeExpr(this.condition, names, constants);
+        this.condition = optimizeExpr(this.condition, names, constants2);
         return this;
       }
       get names() {
@@ -613,10 +613,10 @@ var require_codegen = __commonJS({
       render(opts) {
         return `for(${this.iteration})` + super.render(opts);
       }
-      optimizeNames(names, constants) {
-        if (!super.optimizeNames(names, constants))
+      optimizeNames(names, constants2) {
+        if (!super.optimizeNames(names, constants2))
           return;
-        this.iteration = optimizeExpr(this.iteration, names, constants);
+        this.iteration = optimizeExpr(this.iteration, names, constants2);
         return this;
       }
       get names() {
@@ -652,10 +652,10 @@ var require_codegen = __commonJS({
       render(opts) {
         return `for(${this.varKind} ${this.name} ${this.loop} ${this.iterable})` + super.render(opts);
       }
-      optimizeNames(names, constants) {
-        if (!super.optimizeNames(names, constants))
+      optimizeNames(names, constants2) {
+        if (!super.optimizeNames(names, constants2))
           return;
-        this.iterable = optimizeExpr(this.iterable, names, constants);
+        this.iterable = optimizeExpr(this.iterable, names, constants2);
         return this;
       }
       get names() {
@@ -697,11 +697,11 @@ var require_codegen = __commonJS({
         (_b = this.finally) === null || _b === void 0 ? void 0 : _b.optimizeNodes();
         return this;
       }
-      optimizeNames(names, constants) {
+      optimizeNames(names, constants2) {
         var _a, _b;
-        super.optimizeNames(names, constants);
-        (_a = this.catch) === null || _a === void 0 ? void 0 : _a.optimizeNames(names, constants);
-        (_b = this.finally) === null || _b === void 0 ? void 0 : _b.optimizeNames(names, constants);
+        super.optimizeNames(names, constants2);
+        (_a = this.catch) === null || _a === void 0 ? void 0 : _a.optimizeNames(names, constants2);
+        (_b = this.finally) === null || _b === void 0 ? void 0 : _b.optimizeNames(names, constants2);
         return this;
       }
       get names() {
@@ -1002,7 +1002,7 @@ var require_codegen = __commonJS({
     function addExprNames(names, from) {
       return from instanceof code_1._CodeOrName ? addNames(names, from.names) : names;
     }
-    function optimizeExpr(expr, names, constants) {
+    function optimizeExpr(expr, names, constants2) {
       if (expr instanceof code_1.Name)
         return replaceName(expr);
       if (!canOptimize(expr))
@@ -1017,14 +1017,14 @@ var require_codegen = __commonJS({
         return items;
       }, []));
       function replaceName(n) {
-        const c = constants[n.str];
+        const c = constants2[n.str];
         if (c === void 0 || names[n.str] !== 1)
           return n;
         delete names[n.str];
         return c;
       }
       function canOptimize(e) {
-        return e instanceof code_1._Code && e._items.some((c) => c instanceof code_1.Name && names[c.str] === 1 && constants[c.str] !== void 0);
+        return e instanceof code_1._Code && e._items.some((c) => c instanceof code_1.Name && names[c.str] === 1 && constants2[c.str] !== void 0);
       }
     }
     function subtractNames(names, from) {
@@ -1726,12 +1726,12 @@ var require_code2 = __commonJS({
       });
     }
     exports.checkReportMissingProp = checkReportMissingProp;
-    function checkMissingProp({ gen, data: data2, it: { opts } }, properties, missing2) {
-      return (0, codegen_1.or)(...properties.map((prop) => (0, codegen_1.and)(noPropertyInData(gen, data2, prop, opts.ownProperties), (0, codegen_1._)`${missing2} = ${prop}`)));
+    function checkMissingProp({ gen, data: data2, it: { opts } }, properties, missing3) {
+      return (0, codegen_1.or)(...properties.map((prop) => (0, codegen_1.and)(noPropertyInData(gen, data2, prop, opts.ownProperties), (0, codegen_1._)`${missing3} = ${prop}`)));
     }
     exports.checkMissingProp = checkMissingProp;
-    function reportMissingProp(cxt, missing2) {
-      cxt.setParams({ missingProperty: missing2 }, true);
+    function reportMissingProp(cxt, missing3) {
+      cxt.setParams({ missingProperty: missing3 }, true);
       cxt.error();
     }
     exports.reportMissingProp = reportMissingProp;
@@ -3655,10 +3655,10 @@ var require_fast_uri = __commonJS({
       schemelessOptions.skipEscape = true;
       return serialize(resolved, schemelessOptions);
     }
-    function resolveComponent(base, relative7, options2, skipNormalization) {
+    function resolveComponent(base2, relative7, options2, skipNormalization) {
       const target = {};
       if (!skipNormalization) {
-        base = parse5(serialize(base, options2), options2);
+        base2 = parse5(serialize(base2, options2), options2);
         relative7 = parse5(serialize(relative7, options2), options2);
       }
       options2 = options2 || {};
@@ -3678,32 +3678,32 @@ var require_fast_uri = __commonJS({
           target.query = relative7.query;
         } else {
           if (!relative7.path) {
-            target.path = base.path;
+            target.path = base2.path;
             if (relative7.query !== void 0) {
               target.query = relative7.query;
             } else {
-              target.query = base.query;
+              target.query = base2.query;
             }
           } else {
             if (relative7.path[0] === "/") {
               target.path = removeDotSegments(relative7.path);
             } else {
-              if ((base.userinfo !== void 0 || base.host !== void 0 || base.port !== void 0) && !base.path) {
+              if ((base2.userinfo !== void 0 || base2.host !== void 0 || base2.port !== void 0) && !base2.path) {
                 target.path = "/" + relative7.path;
-              } else if (!base.path) {
+              } else if (!base2.path) {
                 target.path = relative7.path;
               } else {
-                target.path = base.path.slice(0, base.path.lastIndexOf("/") + 1) + relative7.path;
+                target.path = base2.path.slice(0, base2.path.lastIndexOf("/") + 1) + relative7.path;
               }
               target.path = removeDotSegments(target.path);
             }
             target.query = relative7.query;
           }
-          target.userinfo = base.userinfo;
-          target.host = base.host;
-          target.port = base.port;
+          target.userinfo = base2.userinfo;
+          target.host = base2.host;
+          target.port = base2.port;
         }
-        target.scheme = base.scheme;
+        target.scheme = base2.scheme;
       }
       target.fragment = relative7.fragment;
       return target;
@@ -4772,8 +4772,8 @@ var require_multipleOf = __commonJS({
         const { gen, data: data2, schemaCode, it } = cxt;
         const prec = it.opts.multipleOfPrecision;
         const res = gen.let("res");
-        const invalid2 = prec ? (0, codegen_1._)`Math.abs(Math.round(${res}) - ${res}) > 1e-${prec}` : (0, codegen_1._)`${res} !== parseInt(${res})`;
-        cxt.fail$data((0, codegen_1._)`(${schemaCode} === 0 || (${res} = ${data2}/${schemaCode}, ${invalid2}))`);
+        const invalid3 = prec ? (0, codegen_1._)`Math.abs(Math.round(${res}) - ${res}) > 1e-${prec}` : (0, codegen_1._)`${res} !== parseInt(${res})`;
+        cxt.fail$data((0, codegen_1._)`(${schemaCode} === 0 || (${res} = ${data2}/${schemaCode}, ${invalid3}))`);
       }
     };
     exports.default = def;
@@ -4953,14 +4953,14 @@ var require_required = __commonJS({
           }
         }
         function exitOnErrorMode() {
-          const missing2 = gen.let("missing");
+          const missing3 = gen.let("missing");
           if (useLoop || $data) {
             const valid = gen.let("valid", true);
-            cxt.block$data(valid, () => loopUntilMissing(missing2, valid));
+            cxt.block$data(valid, () => loopUntilMissing(missing3, valid));
             cxt.ok(valid);
           } else {
-            gen.if((0, code_1.checkMissingProp)(cxt, schema, missing2));
-            (0, code_1.reportMissingProp)(cxt, missing2);
+            gen.if((0, code_1.checkMissingProp)(cxt, schema, missing3));
+            (0, code_1.reportMissingProp)(cxt, missing3);
             gen.else();
           }
         }
@@ -4970,10 +4970,10 @@ var require_required = __commonJS({
             gen.if((0, code_1.noPropertyInData)(gen, data2, prop, opts.ownProperties), () => cxt.error());
           });
         }
-        function loopUntilMissing(missing2, valid) {
-          cxt.setParams({ missingProperty: missing2 });
-          gen.forOf(missing2, schemaCode, () => {
-            gen.assign(valid, (0, code_1.propertyInData)(gen, data2, missing2, opts.ownProperties));
+        function loopUntilMissing(missing3, valid) {
+          cxt.setParams({ missingProperty: missing3 });
+          gen.forOf(missing3, schemaCode, () => {
+            gen.assign(valid, (0, code_1.propertyInData)(gen, data2, missing3, opts.ownProperties));
             gen.if((0, codegen_1.not)(valid), () => {
               cxt.error();
               gen.break();
@@ -5511,7 +5511,7 @@ var require_dependencies = __commonJS({
       const { gen, data: data2, it } = cxt;
       if (Object.keys(propertyDeps).length === 0)
         return;
-      const missing2 = gen.let("missing");
+      const missing3 = gen.let("missing");
       for (const prop in propertyDeps) {
         const deps = propertyDeps[prop];
         if (deps.length === 0)
@@ -5529,8 +5529,8 @@ var require_dependencies = __commonJS({
             }
           });
         } else {
-          gen.if((0, codegen_1._)`${hasProperty} && (${(0, code_1.checkMissingProp)(cxt, deps, missing2)})`);
-          (0, code_1.reportMissingProp)(cxt, missing2);
+          gen.if((0, codegen_1._)`${hasProperty} && (${(0, code_1.checkMissingProp)(cxt, deps, missing3)})`);
+          (0, code_1.reportMissingProp)(cxt, missing3);
           gen.else();
         }
       }
@@ -11071,23 +11071,23 @@ var ZodEffects = class extends ZodType {
     }
     if (effect.type === "transform") {
       if (ctx.common.async === false) {
-        const base = this._def.schema._parseSync({
+        const base2 = this._def.schema._parseSync({
           data: ctx.data,
           path: ctx.path,
           parent: ctx
         });
-        if (!isValid(base))
+        if (!isValid(base2))
           return INVALID;
-        const result = effect.transform(base.value, checkCtx);
+        const result = effect.transform(base2.value, checkCtx);
         if (result instanceof Promise) {
           throw new Error(`Asynchronous transform encountered during synchronous parse operation. Use .parseAsync instead.`);
         }
         return { status: status.value, value: result };
       } else {
-        return this._def.schema._parseAsync({ data: ctx.data, path: ctx.path, parent: ctx }).then((base) => {
-          if (!isValid(base))
+        return this._def.schema._parseAsync({ data: ctx.data, path: ctx.path, parent: ctx }).then((base2) => {
+          if (!isValid(base2))
             return INVALID;
-          return Promise.resolve(effect.transform(base.value, checkCtx)).then((result) => ({
+          return Promise.resolve(effect.transform(base2.value, checkCtx)).then((result) => ({
             status: status.value,
             value: result
           }));
@@ -12877,7 +12877,7 @@ async function validatePack(input, options2 = {}) {
     return true;
   };
   const managedDirectory = resolve(root, "docs", "project-design");
-  async function visit(directory, depth) {
+  async function visit(directory2, depth) {
     budget.deadline.check();
     await assertRootIdentity();
     if (depth > packValidationManagedTreeMaximumDepth) {
@@ -12885,42 +12885,42 @@ async function validatePack(input, options2 = {}) {
         `Pack validation managed-tree depth exceeds the limit of ${packValidationManagedTreeMaximumDepth} levels`
       );
     }
-    const directoryMetadata = await optionalMetadata(directory);
+    const directoryMetadata = await optionalMetadata(directory2);
     if (!directoryMetadata) {
       if (depth === 0) {
-        rememberFinalEvidence({ label: "managed-tree directory", lexical: directory, kind: "missing" });
+        rememberFinalEvidence({ label: "managed-tree directory", lexical: directory2, kind: "missing" });
         return;
       }
       throw new Error("Pack validation managed-tree identity changed during bounded enumeration");
     }
-    const relativeDirectory = relative(root, directory).replaceAll(sep, "/");
+    const relativeDirectory = relative(root, directory2).replaceAll(sep, "/");
     if (directoryMetadata.isSymbolicLink() || !directoryMetadata.isDirectory()) {
       errors.push(validationDiagnostic("managed_document_not_regular", relativeDirectory, "Managed document tree contains a symbolic link or non-directory entry"));
       return;
     }
     let canonicalDirectory;
     try {
-      canonicalDirectory = await realpath(directory);
+      canonicalDirectory = await realpath(directory2);
     } catch {
       errors.push(validationDiagnostic("managed_document_not_regular", relativeDirectory, "Managed document directory cannot be resolved safely"));
       return;
     }
-    if (!isInsideRoot(root, canonicalDirectory) || !sameResolvedPath(canonicalDirectory, directory)) {
+    if (!isInsideRoot(root, canonicalDirectory) || !sameResolvedPath(canonicalDirectory, directory2)) {
       errors.push(validationDiagnostic("managed_document_not_regular", relativeDirectory, "Managed document directory resolves through a symbolic link or outside the repository"));
       return;
     }
     const childNames = [];
-    const directoryHandle = await opendir(directory);
+    const directoryHandle = await opendir(directory2);
     for await (const entry of directoryHandle) {
       budget.deadline.check();
       budget.managedEntries.consume();
       consumeWork();
       childNames.push(entry.name);
     }
-    const afterEnumeration = await optionalMetadata(directory);
+    const afterEnumeration = await optionalMetadata(directory2);
     let afterEnumerationCanonical;
     try {
-      afterEnumerationCanonical = await realpath(directory);
+      afterEnumerationCanonical = await realpath(directory2);
     } catch {
       afterEnumerationCanonical = void 0;
     }
@@ -12930,7 +12930,7 @@ async function validatePack(input, options2 = {}) {
     childNames.sort((left, right) => left.localeCompare(right, "en-US"));
     for (const name of childNames) {
       budget.deadline.check();
-      const lexical = resolve(directory, name);
+      const lexical = resolve(directory2, name);
       const relativePath = relative(root, lexical).replaceAll(sep, "/");
       await options2.io?.beforeManagedDirectoryEntry?.(relativePath, depth);
       budget.deadline.check();
@@ -12971,10 +12971,10 @@ async function validatePack(input, options2 = {}) {
         }
       }
     }
-    const finalDirectory = await optionalMetadata(directory);
+    const finalDirectory = await optionalMetadata(directory2);
     let finalDirectoryCanonical;
     try {
-      finalDirectoryCanonical = await realpath(directory);
+      finalDirectoryCanonical = await realpath(directory2);
     } catch {
       finalDirectoryCanonical = void 0;
     }
@@ -12983,7 +12983,7 @@ async function validatePack(input, options2 = {}) {
     }
     rememberFinalEvidence({
       label: `managed-tree directory ${relativeDirectory || "."}`,
-      lexical: directory,
+      lexical: directory2,
       kind: "directory",
       metadata: finalDirectory,
       canonical: finalDirectoryCanonical
@@ -13152,8 +13152,8 @@ async function validatePack(input, options2 = {}) {
       if (!record2.ownerDocument) {
         errors.push(validationDiagnostic("record_owner_required", `records.${index2}.ownerDocument`, `Schema 2.0 record requires ownerDocument: ${record2.id}`));
       } else {
-        const owner = documentsById.get(record2.ownerDocument);
-        if (!owner) {
+        const owner2 = documentsById.get(record2.ownerDocument);
+        if (!owner2) {
           errors.push(validationDiagnostic("record_owner_missing", `records.${index2}.ownerDocument`, `Owning document is not declared: ${record2.ownerDocument}`));
         } else {
           const expectedPath = {
@@ -13166,9 +13166,9 @@ async function validatePack(input, options2 = {}) {
             verification: "docs/project-design/verification.md",
             "open-question": "docs/project-design/open-questions.md"
           };
-          const compatible = record2.kind === "module" ? owner.path.startsWith("docs/project-design/modules/") && owner.path.endsWith(".md") : Boolean(record2.kind && expectedPath[record2.kind] === owner.path);
+          const compatible = record2.kind === "module" ? owner2.path.startsWith("docs/project-design/modules/") && owner2.path.endsWith(".md") : Boolean(record2.kind && expectedPath[record2.kind] === owner2.path);
           if (!compatible) {
-            errors.push(validationDiagnostic("record_owner_incompatible", `records.${index2}.ownerDocument`, `Record kind ${record2.kind ?? "missing"} cannot be owned by ${owner.path}`));
+            errors.push(validationDiagnostic("record_owner_incompatible", `records.${index2}.ownerDocument`, `Record kind ${record2.kind ?? "missing"} cannot be owned by ${owner2.path}`));
           }
           if (managedBlockOwners.get(record2.id) !== record2.ownerDocument) {
             errors.push(validationDiagnostic("record_owner_mismatch", `records.${index2}.ownerDocument`, `Record ${record2.id} is not rendered in its declared owning document`));
@@ -13284,7 +13284,7 @@ async function validatePack(input, options2 = {}) {
     const rawRecords = Array.isArray(pack.records) ? pack.records.filter((record2) => Boolean(record2) && typeof record2 === "object" && !Array.isArray(record2)) : [];
     const byId = new Map(rawRecords.map((record2) => [String(record2.id), record2]));
     const digestById = /* @__PURE__ */ new Map();
-    const digest = (record2) => {
+    const digest2 = (record2) => {
       const id2 = String(record2.id);
       const existing = digestById.get(id2);
       if (existing) return existing;
@@ -13297,7 +13297,7 @@ async function validatePack(input, options2 = {}) {
       consumeWork();
       const left = byId.get(exception.leftId);
       const right = byId.get(exception.rightId);
-      if (!left || !right || left.id === right.id || digest(left) !== exception.leftDigest || digest(right) !== exception.rightDigest) {
+      if (!left || !right || left.id === right.id || digest2(left) !== exception.leftDigest || digest2(right) !== exception.rightDigest) {
         errors.push(validationDiagnostic("dedupe_exception_invalidated", `dedupeExceptions.${index2}`, "Keep-separate exception IDs and content digests must match the current records"));
       }
     }
@@ -13860,9 +13860,9 @@ function isMissingPathError(error2) {
   return error2.code === "ENOENT" || /path component is missing|no such file|disappeared/i.test(String(error2.message));
 }
 var windowsUnsupportedDirectorySyncCodes = /* @__PURE__ */ new Set(["EINVAL", "EISDIR", "ENOSYS", "ENOTSUP", "EPERM"]);
-async function syncPublicationDirectory(directory, hooks = {}) {
-  await hooks.beforeParentDirectoryOpen?.(directory);
-  const handle = await open2(directory, "r");
+async function syncPublicationDirectory(directory2, hooks = {}) {
+  await hooks.beforeParentDirectoryOpen?.(directory2);
+  const handle = await open2(directory2, "r");
   let outcome = "synced";
   try {
     try {
@@ -13875,7 +13875,7 @@ async function syncPublicationDirectory(directory, hooks = {}) {
   } finally {
     await handle.close();
   }
-  await hooks.afterParentDirectorySync?.(directory, outcome);
+  await hooks.afterParentDirectorySync?.(directory2, outcome);
   return outcome;
 }
 async function syncPublishedTarget(layout, identity, expectedLinks, hooks) {
@@ -14067,13 +14067,13 @@ async function createSecureCacheDirectory(layout, path) {
   }
   return canonical2;
 }
-async function prepareSecureCache(options2 = {}, projectRoot) {
+async function prepareSecureCache(options2 = {}, projectRoot2) {
   const root = resolveCacheDirectory(
     options2,
     options2.environment ?? process.env,
     options2.homeDirectory ?? homedir()
   );
-  const lexicalProject = projectRoot === void 0 ? void 0 : resolve2(projectRoot);
+  const lexicalProject = projectRoot2 === void 0 ? void 0 : resolve2(projectRoot2);
   const project = lexicalProject === void 0 ? void 0 : await realpath2(lexicalProject);
   if (lexicalProject && (sameFilesystemPath(lexicalProject, root) || isStrictlyInside(lexicalProject, root) || isStrictlyInside(root, lexicalProject))) {
     throw new Error("Cache and project roots must be disjoint; neither may contain the other");
@@ -14465,7 +14465,7 @@ async function readBoundedPublicationClaimOwner(layout, identity, metadata, expe
     if ((await handle.read(overflow, 0, 1, size)).bytesRead !== 0) {
       throw new Error("Publication claim owner exceeded its validated byte length during bounded read");
     }
-    const owner = parsePublicationClaimOwner(JSON.parse(bytes.toString("utf8")), expectedTargetName);
+    const owner2 = parsePublicationClaimOwner(JSON.parse(bytes.toString("utf8")), expectedTargetName);
     const [finalPath, finalHandle] = await Promise.all([
       lstat3(identity.path, { bigint: true }),
       handle.stat({ bigint: true })
@@ -14484,9 +14484,9 @@ async function readBoundedPublicationClaimOwner(layout, identity, metadata, expe
     }
     await validateSecurePathIdentity(layout, identity);
     if (settlementTransitionObserved) {
-      throw new PublicationClaimInitializationSettled({ ...identity, kind: "file", owner });
+      throw new PublicationClaimInitializationSettled({ ...identity, kind: "file", owner: owner2 });
     }
-    return owner;
+    return owner2;
   } finally {
     await handle.close();
   }
@@ -14503,9 +14503,9 @@ async function capturePublicationClaim(layout, target, hooks = {}) {
     }
     assertSecureOwnerFileMetadata(metadata, claimPath, metadata.nlink);
     await hooks.afterClaimMetadataCapture?.(claimPath, metadata);
-    let owner;
+    let owner2;
     try {
-      owner = await readBoundedPublicationClaimOwner(layout, identity, metadata, basename2(target));
+      owner2 = await readBoundedPublicationClaimOwner(layout, identity, metadata, basename2(target));
     } catch (error2) {
       if (error2 instanceof PublicationClaimInitializationSettled) {
         if (error2.claim) {
@@ -14518,12 +14518,12 @@ async function capturePublicationClaim(layout, target, hooks = {}) {
       }
       throw error2;
     }
-    const candidate = { ...identity, kind: "file", owner };
+    const candidate = { ...identity, kind: "file", owner: owner2 };
     if (observedClaim && !samePublicationClaimEpoch(observedClaim, candidate)) {
       throw new Error("Publication claim identity or owner metadata changed while initialization settled");
     }
     observedClaim = candidate;
-    const initializationPath = join(identity.parent, owner.initializationName);
+    const initializationPath = join(identity.parent, owner2.initializationName);
     if (metadata.nlink === 1n) {
       const initializationMetadata2 = await optionalLstat(initializationPath);
       if (initializationMetadata2) {
@@ -14533,7 +14533,7 @@ async function capturePublicationClaim(layout, target, hooks = {}) {
         }
         throw new Error("Publication claim initialization path is ambiguous");
       }
-      return { ...identity, kind: "file", owner };
+      return { ...identity, kind: "file", owner: owner2 };
     }
     let initializationMetadata;
     try {
@@ -14575,7 +14575,7 @@ async function capturePublicationClaim(layout, target, hooks = {}) {
       if (isPublicationClaimSettlementTransition(metadata, current)) continue;
       throw new Error("Publication claim identity or metadata changed during capture");
     }
-    return { ...identity, kind: "file", owner, initializationIdentity };
+    return { ...identity, kind: "file", owner: owner2, initializationIdentity };
   }
   throw new Error("Publication claim initialization did not stabilize");
 }
@@ -14599,8 +14599,8 @@ async function createPublicationClaim(layout, target, parent, hooks) {
   const initializationName = `.claim-${randomUUID()}.tmp`;
   const publicationName = `.${randomUUID()}.tmp`;
   const initializationPath = join(parent.path, initializationName);
-  const owner = createPublicationClaimOwner(basename2(target), initializationName, publicationName);
-  const bytes = Buffer.from(`${JSON.stringify(owner)}
+  const owner2 = createPublicationClaimOwner(basename2(target), initializationName, publicationName);
+  const bytes = Buffer.from(`${JSON.stringify(owner2)}
 `, "utf8");
   let initializationIdentity;
   let initializationOwned = false;
@@ -14630,7 +14630,7 @@ async function createPublicationClaim(layout, target, parent, hooks) {
     const completedMetadata = await lstat3(initializationPath, { bigint: true });
     assertSecureOwnerFileMetadata(completedMetadata, initializationPath, 1n);
     const parsed = await readBoundedPublicationClaimOwner(layout, completed, completedMetadata, basename2(target));
-    if (!samePublicationClaimOwner(owner, parsed)) throw new Error("Publication claim owner bytes changed during creation");
+    if (!samePublicationClaimOwner(owner2, parsed)) throw new Error("Publication claim owner bytes changed during creation");
     await validateSecurePathIdentity(layout, parent);
     await validateSecurePathIdentity(layout, completed);
     await hooks.beforeClaimLink?.(initializationPath, claimPath);
@@ -14640,7 +14640,7 @@ async function createPublicationClaim(layout, target, parent, hooks) {
     linked = true;
     await hooks.afterClaimLink?.(initializationPath, claimPath);
     const visible = await capturePublicationClaim(layout, target);
-    if (!sameObjectIdentity(completed, visible) || !samePublicationClaimOwner(owner, visible.owner) || !visible.initializationIdentity || !sameObjectIdentity(completed, visible.initializationIdentity)) {
+    if (!sameObjectIdentity(completed, visible) || !samePublicationClaimOwner(owner2, visible.owner) || !visible.initializationIdentity || !sameObjectIdentity(completed, visible.initializationIdentity)) {
       throw new Error("Publication claim was not atomically published from its complete owner record");
     }
     await syncPublishedTarget(layout, visible, 2n, {
@@ -14662,7 +14662,7 @@ async function createPublicationClaim(layout, target, parent, hooks) {
   if (linked && initializationIdentity) {
     try {
       const visible = await capturePublicationClaim(layout, target);
-      if (!sameObjectIdentity(initializationIdentity, visible) || !samePublicationClaimOwner(owner, visible.owner)) {
+      if (!sameObjectIdentity(initializationIdentity, visible) || !samePublicationClaimOwner(owner2, visible.owner)) {
         throw new Error("Publication claim changed before failed-creation cleanup");
       }
       const settled = await settlePublicationClaimInitialization(layout, visible);
@@ -15118,11 +15118,11 @@ async function withExactRemovalFinalResource(context, kind, acquire, use) {
   await closeExactRemovalFinalResource(resource, kind);
   return result;
 }
-async function syncExactRemovalDirectoryFinal(directory, context) {
+async function syncExactRemovalDirectoryFinal(directory2, context) {
   return withExactRemovalFinalResource(
     context,
     "directory",
-    () => open2(directory, "r"),
+    () => open2(directory2, "r"),
     async (handle) => {
       try {
         await exactRemovalOperation(context, () => handle.sync());
@@ -15979,8 +15979,8 @@ async function scanExactRemovalJournal(layout, hooks, context, invokeHooks = tru
     layout.locks,
     "directory",
     () => opendir2(layout.locks),
-    async (directory) => {
-      for await (const entry of directory) {
+    async (directory2) => {
+      for await (const entry of directory2) {
         entryBudget.consume();
         exactRemovalStep(context);
         totalEntries += 1;
@@ -16024,8 +16024,8 @@ async function scanExactRemovalJournalFinal(layout, context) {
     context,
     "directory",
     () => opendir2(layout.locks),
-    async (directory) => {
-      for await (const entry of directory) {
+    async (directory2) => {
+      for await (const entry of directory2) {
         entryBudget.consume();
         exactRemovalStep(context);
         totalEntries += 1;
@@ -16080,8 +16080,8 @@ async function settleLostIntentTwoLinkQuarantine(layout, quarantine, hooks, cont
       directoryPath,
       "directory",
       () => opendir2(directoryPath),
-      async (directory) => {
-        for await (const entry of directory) {
+      async (directory2) => {
+        for await (const entry of directory2) {
           exactRemovalStep(context);
           const path = join(directoryPath, entry.name);
           if (entry.isSymbolicLink()) throw new Error("Lost-intent recovery encountered a symbolic-link cache entry");
@@ -17108,11 +17108,11 @@ function decodeBase64Url(value, maximumBytes) {
   if (decoded.byteLength > maximumBytes || decoded.toString("base64url") !== value) throw malformedCursor();
   return decoded;
 }
-function exactObject(value, fields2) {
+function exactObject(value, fields3) {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw malformedCursor();
   const object4 = value;
   const actual = Object.keys(object4).sort((left, right) => left.localeCompare(right, "en-US"));
-  const expected = [...fields2].sort((left, right) => left.localeCompare(right, "en-US"));
+  const expected = [...fields3].sort((left, right) => left.localeCompare(right, "en-US"));
   if (actual.length !== expected.length || actual.some((field2, index2) => field2 !== expected[index2])) throw malformedCursor();
   return object4;
 }
@@ -17226,8 +17226,8 @@ function hmacCursorCodec(key) {
     }
   };
 }
-async function createCursorCodec(options2 = {}, projectRoot) {
-  const layout = await prepareSecureCache(options2, projectRoot);
+async function createCursorCodec(options2 = {}, projectRoot2) {
+  const layout = await prepareSecureCache(options2, projectRoot2);
   return hmacCursorCodec(await loadOrCreateCursorKey(layout));
 }
 
@@ -17397,7 +17397,7 @@ async function readIndexedFile(input, io = {}) {
       return budgetOmission(input, "deadline", size);
     }
     const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
-    const digest = createHash2("sha256");
+    const digest2 = createHash2("sha256");
     const evidence = [];
     let bytesRead = 0;
     let prefix = "";
@@ -17486,7 +17486,7 @@ async function readIndexedFile(input, io = {}) {
           stream?.destroy();
           return budgetOmission(input, "unsafe", size);
         }
-        digest.update(chunk);
+        digest2.update(chunk);
         if (chunk.includes(0)) {
           binary = true;
           stream?.destroy();
@@ -17555,7 +17555,7 @@ async function readIndexedFile(input, io = {}) {
     result = {
       file: {
         path: input.outputPath,
-        fingerprint: `sha256:${digest.digest("hex")}`,
+        fingerprint: `sha256:${digest2.digest("hex")}`,
         size,
         lineCount: evidence.length
       },
@@ -17575,14 +17575,14 @@ import { performance as performance3 } from "node:perf_hooks";
 function hashKey(value) {
   return createHash3("sha256").update(value).digest("hex");
 }
-function scopeProjectKey(projectRoot) {
-  return hashKey(resolve4(projectRoot));
+function scopeProjectKey(projectRoot2) {
+  return hashKey(resolve4(projectRoot2));
 }
 function scopePathsKey(scopePaths) {
   return hashKey(JSON.stringify(scopePaths));
 }
-function scopeCursorKey(projectRoot, scopeKey) {
-  return scopeCursorKeyFromProjectKey(scopeProjectKey(projectRoot), scopeKey);
+function scopeCursorKey(projectRoot2, scopeKey) {
+  return scopeCursorKeyFromProjectKey(scopeProjectKey(projectRoot2), scopeKey);
 }
 function scopeCursorKeyFromProjectKey(projectKey, scopeKey) {
   return hashKey(JSON.stringify({ projectKey, scopeKey }));
@@ -17591,16 +17591,16 @@ function jsonLines(values) {
   return values.map((value) => JSON.stringify(value)).join("\n") + (values.length > 0 ? "\n" : "");
 }
 function structuredSnapshotId(sections) {
-  const digest = createHash3("sha256");
+  const digest2 = createHash3("sha256");
   for (const [name, values] of sections) {
-    digest.update(`${name}\0${values.length}\0`, "utf8");
+    digest2.update(`${name}\0${values.length}\0`, "utf8");
     for (const value of values) {
       const serialized = JSON.stringify(canonicalSnapshotValue(value));
-      digest.update(`${Buffer.byteLength(serialized, "utf8")}\0`, "ascii");
-      digest.update(serialized, "utf8");
+      digest2.update(`${Buffer.byteLength(serialized, "utf8")}\0`, "ascii");
+      digest2.update(serialized, "utf8");
     }
   }
-  return `sha256:${digest.digest("hex")}`;
+  return `sha256:${digest2.digest("hex")}`;
 }
 function canonicalSnapshotValue(value) {
   if (Array.isArray(value)) return value.map((item) => canonicalSnapshotValue(item));
@@ -17671,10 +17671,10 @@ var ScopeSnapshotRestartError = class extends Error {
 function missingPath(error2) {
   return error2.code === "ENOENT" || /component is missing|no such file/i.test(String(error2.message));
 }
-function exactKeys(value, fields2) {
+function exactKeys(value, fields3) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const actual = Object.keys(value).sort((left, right) => left.localeCompare(right, "en-US"));
-  const expected = [...fields2].sort((left, right) => left.localeCompare(right, "en-US"));
+  const expected = [...fields3].sort((left, right) => left.localeCompare(right, "en-US"));
   return actual.length === expected.length && actual.every((field2, index2) => field2 === expected[index2]);
 }
 async function readBoundedCacheFile(layout, path, maximumBytes, hooks = {}) {
@@ -17722,15 +17722,15 @@ async function exactSnapshotEntries(target, metadata) {
   const expected = ["evidence.jsonl", "files.jsonl", "metadata.json", ...metadata.shards.details ? ["details.jsonl"] : []].sort((left, right) => left.localeCompare(right, "en-US"));
   const actual = [];
   const budget = new CounterBudget("Scope snapshot directory entries", expected.length + 1);
-  const directory = await opendir3(target);
+  const directory2 = await opendir3(target);
   try {
-    for await (const entry of directory) {
+    for await (const entry of directory2) {
       budget.consume();
       if (!entry.isFile()) throw new Error("Scope snapshot contains a non-file entry");
       actual.push(entry.name);
     }
   } finally {
-    await directory.close().catch(() => void 0);
+    await directory2.close().catch(() => void 0);
   }
   actual.sort((left, right) => left.localeCompare(right, "en-US"));
   if (actual.length !== expected.length || actual.some((entry, index2) => entry !== expected[index2])) {
@@ -17752,7 +17752,7 @@ async function readJsonLinesShard(layout, path, expected, parse5, hooks = {}) {
     }
     assertSecureOwnerFileMetadata(opened, path, 1n);
     if (opened.size !== BigInt(expected.bytes)) throw new Error("Scope shard length does not match metadata");
-    const digest = createHash3("sha256");
+    const digest2 = createHash3("sha256");
     const decoder = new TextDecoder("utf-8", { fatal: true });
     const values = [];
     let consumed = 0;
@@ -17770,7 +17770,7 @@ async function readJsonLinesShard(layout, path, expected, parse5, hooks = {}) {
       consumed += chunk.byteLength;
       if (consumed > expected.bytes) throw new Error("Scope shard length exceeds metadata");
       await hooks.onBoundedFileRead?.(path, chunk.byteLength);
-      digest.update(chunk);
+      digest2.update(chunk);
       const decoded = decoder.decode(chunk, { stream: true });
       let start = 0;
       for (; ; ) {
@@ -17798,7 +17798,7 @@ async function readJsonLinesShard(layout, path, expected, parse5, hooks = {}) {
     if (pending.length > 0 || expected.bytes > 0 && values.length === 0) {
       throw new Error("Scope shard must end with a newline");
     }
-    if (consumed !== expected.bytes || values.length !== expected.count || `sha256:${digest.digest("hex")}` !== expected.hash) {
+    if (consumed !== expected.bytes || values.length !== expected.count || `sha256:${digest2.digest("hex")}` !== expected.hash) {
       throw new Error("Scope shard hash, length, or count does not match metadata");
     }
     const finalHandle = await handle.stat({ bigint: true });
@@ -18759,21 +18759,21 @@ function sameResolvedPath2(left, right) {
 }
 async function boundedDirectoryEntries(path, work, deadline) {
   const values = [];
-  let directory;
+  let directory2;
   try {
-    directory = await opendir3(path);
+    directory2 = await opendir3(path);
   } catch (error2) {
     if (missingPath(error2)) return values;
     throw error2;
   }
   try {
-    for await (const entry of directory) {
+    for await (const entry of directory2) {
       deadline.check();
       work.consume();
       values.push({ name: entry.name, directory: entry.isDirectory() });
     }
   } finally {
-    await directory.close().catch(() => void 0);
+    await directory2.close().catch(() => void 0);
   }
   return values.sort((left, right) => left.name.localeCompare(right.name, "en-US"));
 }
@@ -19511,21 +19511,21 @@ async function discoverRecursive(scope3, state) {
   }
   const pending = [scope3.target];
   while (pending.length > 0 && !state.stopped) {
-    const directory = pending.pop();
-    if (!checkDiscoveryBudget(state, outputPath(state.base, directory))) break;
+    const directory2 = pending.pop();
+    if (!checkDiscoveryBudget(state, outputPath(state.base, directory2))) break;
     const directories2 = [];
     const files = [];
     try {
-      const handle = await opendir4(directory, { bufferSize: 32 });
+      const handle = await opendir4(directory2, { bufferSize: 32 });
       for await (const entry of handle) {
-        const fullPath = join4(directory, entry.name);
+        const fullPath = join4(directory2, entry.name);
         if (!checkDiscoveryBudget(state, outputPath(state.base, fullPath))) break;
         if (generatedPath(relative3(scope3.target, fullPath))) continue;
         if (entry.isDirectory()) directories2.push(fullPath);
         else if (entry.isFile() || entry.isSymbolicLink()) files.push(fullPath);
       }
     } catch {
-      recordDiscoveryOmission(state, outputPath(state.base, directory), "unreadable");
+      recordDiscoveryOmission(state, outputPath(state.base, directory2), "unreadable");
       continue;
     }
     files.sort((left, right) => left.localeCompare(right, "en-US"));
@@ -19600,11 +19600,11 @@ async function discoverScope(scope3, state) {
   }
   await discoverRecursive(scope3, state);
 }
-async function indexScopes(base, scopes, options2, budget = createScopeOperationBudget(options2)) {
+async function indexScopes(base2, scopes, options2, budget = createScopeOperationBudget(options2)) {
   const limits = resolveKeeperLimits(options2.limits).scan;
   const deadline = budget.deadline;
   const state = {
-    base,
+    base: base2,
     deadline,
     budget,
     options: options2,
@@ -19621,7 +19621,7 @@ async function indexScopes(base, scopes, options2, budget = createScopeOperation
     await runBeforeRepositoryDiscoveryHook(options2, scope3.target, budget);
     await discoverScope(scope3, state);
   }
-  const candidates = state.files.sort((left, right) => outputPath(base, left).localeCompare(outputPath(base, right), "en-US"));
+  const candidates = state.files.sort((left, right) => outputPath(base2, left).localeCompare(outputPath(base2, right), "en-US"));
   const aggregate = budget.repositoryBytes;
   const prepared = [];
   for (const candidate of candidates) {
@@ -19633,19 +19633,19 @@ async function indexScopes(base, scopes, options2, budget = createScopeOperation
     } catch (error2) {
       const message = String(error2.message);
       const reason = /deadline/iu.test(message) ? "deadline" : /files?.*exceed|exceed.*files?/iu.test(message) ? "file-limit" : "unreadable";
-      state.omissions.push({ path: outputPath(base, candidate), reason });
+      state.omissions.push({ path: outputPath(base2, candidate), reason });
       if (reason === "deadline" || reason === "file-limit") break;
       continue;
     }
     const size = Number(metadata.size);
     if (!Number.isSafeInteger(size) || size < 0 || size > limits.maxFileBytes) {
-      state.omissions.push({ path: outputPath(base, candidate), reason: "file-bytes", ...Number.isSafeInteger(size) ? { size } : {} });
+      state.omissions.push({ path: outputPath(base2, candidate), reason: "file-bytes", ...Number.isSafeInteger(size) ? { size } : {} });
       continue;
     }
     try {
       aggregate.consume(size);
     } catch {
-      state.omissions.push({ path: outputPath(base, candidate), reason: "aggregate-bytes", size });
+      state.omissions.push({ path: outputPath(base2, candidate), reason: "aggregate-bytes", size });
       continue;
     }
     prepared.push({ path: candidate, size });
@@ -19657,13 +19657,13 @@ async function indexScopes(base, scopes, options2, budget = createScopeOperation
     try {
       deadline.check();
     } catch {
-      recordDiscoveryOmission(state, outputPath(base, prepared[start].path), "deadline");
+      recordDiscoveryOmission(state, outputPath(base2, prepared[start].path), "deadline");
       break;
     }
     const remainingEvidence = Math.max(0, limits.maxEvidence - evidence.length);
     if (remainingEvidence === 0) {
       for (const candidate of prepared.slice(start)) {
-        state.omissions.push({ path: outputPath(base, candidate.path), reason: "evidence-limit", size: candidate.size });
+        state.omissions.push({ path: outputPath(base2, candidate.path), reason: "evidence-limit", size: candidate.size });
       }
       break;
     }
@@ -19680,7 +19680,7 @@ async function indexScopes(base, scopes, options2, budget = createScopeOperation
     }
     const results = await Promise.all(batch.map((candidate) => readIndexedFile({
       absolutePath: candidate.path,
-      outputPath: outputPath(base, candidate.path),
+      outputPath: outputPath(base2, candidate.path),
       bytes: new ByteBudget("scan file bytes", candidate.size),
       evidence: new CounterBudget("scan file evidence", candidate.evidenceCapacity),
       deadline,
@@ -19702,7 +19702,7 @@ async function indexScopes(base, scopes, options2, budget = createScopeOperation
       evidence.push(...result.evidence);
     }
     if (deadlineReached) {
-      if (start < prepared.length) recordDiscoveryOmission(state, outputPath(base, prepared[start].path), "deadline");
+      if (start < prepared.length) recordDiscoveryOmission(state, outputPath(base2, prepared[start].path), "deadline");
       break;
     }
   }
@@ -19816,10 +19816,10 @@ async function snapshotForFingerprint(input, options2 = {}, budget = createScope
     budget
   )).snapshot;
 }
-async function resolveSelectedScope(base, path, budget) {
+async function resolveSelectedScope(base2, path, budget) {
   budget.deadline.check();
-  const lexicalTarget = resolve5(base.root, path);
-  if (!isInside(base.root, lexicalTarget)) throw new Error(`Selected scope path escapes the supplied root: ${path}`);
+  const lexicalTarget = resolve5(base2.root, path);
+  if (!isInside(base2.root, lexicalTarget)) throw new Error(`Selected scope path escapes the supplied root: ${path}`);
   try {
     await lstat6(lexicalTarget);
   } catch (error2) {
@@ -19828,8 +19828,8 @@ async function resolveSelectedScope(base, path, budget) {
   }
   const target = await canonical(lexicalTarget);
   budget.deadline.check();
-  if (!isInside(base.root, target)) throw new Error(`Selected scope path resolves outside the supplied root: ${path}`);
-  return { ...base, target };
+  if (!isInside(base2.root, target)) throw new Error(`Selected scope path resolves outside the supplied root: ${path}`);
+  return { ...base2, target };
 }
 async function scanSelectedPaths(root, requestedPaths, previousSnapshot, options2, persistIndex = true, budget = createScopeOperationBudget(options2)) {
   budget.deadline.check();
@@ -19841,16 +19841,16 @@ async function scanSelectedPaths(root, requestedPaths, previousSnapshot, options
   for (const path of paths) {
     if (!safeRepositoryPath(path)) throw new Error(`Selected scope path is not a safe repository path: ${path}`);
   }
-  const base = await resolveScope({ root }, options2, budget);
+  const base2 = await resolveScope({ root }, options2, budget);
   const selectedScopes = [];
   for (let start = 0; start < paths.length; start += 8) {
     budget.deadline.check();
-    const batch = await Promise.all(paths.slice(start, start + 8).map((path) => resolveSelectedScope(base, path, budget)));
+    const batch = await Promise.all(paths.slice(start, start + 8).map((path) => resolveSelectedScope(base2, path, budget)));
     selectedScopes.push(...batch.filter((scope3) => Boolean(scope3)));
   }
-  const indexed = await indexScopes(base, selectedScopes, options2, budget);
+  const indexed = await indexScopes(base2, selectedScopes, options2, budget);
   return finalizeScan(
-    base,
+    base2,
     indexed.files,
     indexed.evidence,
     indexed.omissions,
@@ -19943,7 +19943,7 @@ function boundedPackRecords(value, options2, budget) {
   return records;
 }
 function textOf(record2) {
-  const fields2 = [
+  const fields3 = [
     "id",
     "domain",
     "scope",
@@ -19963,7 +19963,7 @@ function textOf(record2) {
     "paths",
     "summary"
   ];
-  return fields2.flatMap((field2) => {
+  return fields3.flatMap((field2) => {
     const value = record2[field2];
     return asArray(value).length > 0 ? asArray(value) : value && typeof value === "object" ? [JSON.stringify(value)] : [];
   }).join(" ").toLocaleLowerCase();
@@ -20225,7 +20225,7 @@ function filteredRecords(records, domain, status, options2, budget) {
   return matches;
 }
 function recordSummary(record2) {
-  const fields2 = [
+  const fields3 = [
     "id",
     "domain",
     "scope",
@@ -20243,7 +20243,7 @@ function recordSummary(record2) {
     "supersedes",
     "supersededBy"
   ];
-  return Object.fromEntries(fields2.flatMap((field2) => field2 in record2 ? [[field2, record2[field2]]] : []));
+  return Object.fromEntries(fields3.flatMap((field2) => field2 in record2 ? [[field2, record2[field2]]] : []));
 }
 function documentSummary(document) {
   return Object.fromEntries(["id", "path"].flatMap((field2) => field2 in document ? [[field2, document[field2]]] : []));
@@ -20532,7 +20532,7 @@ async function scanScope(input, options2 = {}) {
     if (decoded.expiresAt !== loaded.expiresAt) {
       throw new ScopeSnapshotRestartError("corrupt");
     }
-    const base2 = {
+    const base3 = {
       schemaVersion: 2,
       snapshotId: loaded.snapshotId,
       scope: { root: binding.root, paths: publicScopePaths(input, binding.root, loaded.scopePaths) },
@@ -20544,7 +20544,7 @@ async function scanScope(input, options2 = {}) {
       candidateModules: loaded.candidateModules.slice(0, 200)
     };
     const limit2 = scanLimit(input.limit);
-    const byteBudget2 = Math.max(16 * 1024, 1024 * 1024 - Buffer.byteLength(JSON.stringify(base2), "utf8") - 4096);
+    const byteBudget2 = Math.max(16 * 1024, 1024 * 1024 - Buffer.byteLength(JSON.stringify(base3), "utf8") - 4096);
     if (view === "files") {
       const page3 = await pageItems({
         items: loaded.files,
@@ -20558,7 +20558,7 @@ async function scanScope(input, options2 = {}) {
         view,
         byteBudget: byteBudget2
       });
-      return { ...base2, ...page3 };
+      return { ...base3, ...page3 };
     }
     const page2 = await pageItems({
       items: loaded.evidence,
@@ -20572,10 +20572,10 @@ async function scanScope(input, options2 = {}) {
       view,
       byteBudget: byteBudget2
     });
-    return { ...base2, ...page2 };
+    return { ...base3, ...page2 };
   }
   const result = await scan(input, options2);
-  const base = {
+  const base2 = {
     schemaVersion: 2,
     snapshotId: result.snapshotId,
     scope: { root: result.root, paths: publicScopePaths(input, result.root, result.scopePaths) },
@@ -20584,7 +20584,7 @@ async function scanScope(input, options2 = {}) {
     candidateModules: result.candidateModules.slice(0, 200)
   };
   if (view === "summary") {
-    return base;
+    return base2;
   }
   const limit = scanLimit(input.limit);
   const now = options2.now?.() ?? Date.now();
@@ -20592,7 +20592,7 @@ async function scanScope(input, options2 = {}) {
   const expiresAt = result.snapshotExpiresAt;
   if (view === "files") {
     const files = result.indexedFiles;
-    const byteBudget2 = Math.max(16 * 1024, 1024 * 1024 - Buffer.byteLength(JSON.stringify(base), "utf8") - 4096);
+    const byteBudget2 = Math.max(16 * 1024, 1024 * 1024 - Buffer.byteLength(JSON.stringify(base2), "utf8") - 4096);
     const page2 = await pageItems({
       items: files,
       limit,
@@ -20605,9 +20605,9 @@ async function scanScope(input, options2 = {}) {
       view,
       byteBudget: byteBudget2
     });
-    return { ...base, ...page2 };
+    return { ...base2, ...page2 };
   }
-  const byteBudget = Math.max(16 * 1024, 1024 * 1024 - Buffer.byteLength(JSON.stringify(base), "utf8") - 4096);
+  const byteBudget = Math.max(16 * 1024, 1024 * 1024 - Buffer.byteLength(JSON.stringify(base2), "utf8") - 4096);
   const page = await pageItems({
     items: result.chunks,
     limit,
@@ -20620,7 +20620,7 @@ async function scanScope(input, options2 = {}) {
     view,
     byteBudget
   });
-  return { ...base, ...page };
+  return { ...base2, ...page };
 }
 async function snapshot(input, options2 = {}) {
   return (await scan(input, options2)).snapshot;
@@ -20952,19 +20952,254 @@ function createScopeService(options2 = {}) {
 }
 
 // src/development/hooks.ts
-import { homedir as homedir5 } from "node:os";
-import { dirname as dirname7, isAbsolute as isAbsolute6, resolve as resolve7 } from "node:path";
+import { homedir as homedir7 } from "node:os";
+import { dirname as dirname8, isAbsolute as isAbsolute7, resolve as resolve7 } from "node:path";
 
-// src/settings/store.ts
-import { randomUUID as randomUUID3 } from "node:crypto";
-import { lstat as lstat8, open as open7, rename as rename3, unlink as unlink2 } from "node:fs/promises";
+// ../luojian-mcp/src/profiles.mjs
+import { createHash as createHash5, randomUUID as randomUUID2 } from "node:crypto";
+import { constants } from "node:fs";
+import { lstat as lstat7, mkdir as mkdir2, open as open6, readFile as readFile3, readdir as readdir2, realpath as realpath5, rename as rename2, unlink } from "node:fs/promises";
 import { homedir as homedir2 } from "node:os";
-import { join as join6 } from "node:path";
+import { dirname as dirname5, isAbsolute as isAbsolute4, join as join5 } from "node:path";
+var defaultUrl = "https://projectdoc.duckdns.org";
+var profileDirectory = () => join5(homedir2(), ".config", "luojian-mcp", "profiles");
+var digest = (value) => createHash5("sha256").update(JSON.stringify(value)).digest("hex");
+var owner = (stat2) => process.platform === "win32" || stat2.uid === process.getuid();
+var missing = (error2) => error2.code === "ENOENT";
+var invalid = () => {
+  throw Error("\u7EDC\u7B80\u914D\u7F6E\u65E0\u6548\uFF0C\u8BF7\u68C0\u67E5\u672C\u673A\u914D\u7F6E\u548C\u6743\u9650\u3002");
+};
+var validId = (value) => typeof value === "string" && /^[A-Za-z_][A-Za-z0-9_-]{0,63}$/.test(value);
+var fields = [
+  "url",
+  "projectId",
+  "role",
+  "nickname",
+  "password",
+  "sessionToken",
+  "wpsIdentity",
+  "newPassword",
+  "newReaderPassword",
+  "demoKey",
+  "fileRoot",
+  "caFile",
+  "caFingerprint"
+];
+var envName = (field2) => "LUOJIAN_" + field2.replace(/[A-Z]/g, (c) => "_" + c).toUpperCase();
+var profileEnvNames = fields.map(envName);
+function sessionFrom(meta, env = process.env) {
+  const turn = meta?.["x-codex-turn-metadata"];
+  const id2 = meta?.sessionId ?? turn?.session_id ?? meta?.threadId ?? turn?.thread_id ?? env.CODEX_SESSION_ID ?? env.CODEX_THREAD_ID;
+  if (id2 === void 0) return;
+  if (typeof id2 !== "string" || !id2 || id2.length > 512) invalid();
+  return id2;
+}
+async function directory(create) {
+  const root = profileDirectory();
+  for (const dir of [dirname5(root), root]) {
+    if (create) await mkdir2(dir, { recursive: true, mode: 448 });
+    let info;
+    try {
+      info = await lstat7(dir);
+    } catch (error2) {
+      if (missing(error2)) return false;
+      throw error2;
+    }
+    if (!info.isDirectory() || !owner(info) || process.platform !== "win32" && info.mode & 18) invalid();
+  }
+  return true;
+}
+async function readLocal(name) {
+  if (!await directory(false)) return;
+  const file = join5(profileDirectory(), name);
+  let before;
+  try {
+    before = await lstat7(file);
+  } catch (error2) {
+    if (missing(error2)) return;
+    throw error2;
+  }
+  if (!before.isFile() || !owner(before) || before.nlink !== 1 || before.size > 1048576 || process.platform !== "win32" && before.mode & 63) invalid();
+  const handle = await open6(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+  try {
+    const info = await handle.stat();
+    if (before.ino !== info.ino || before.dev !== info.dev) invalid();
+    try {
+      return JSON.parse(await handle.readFile("utf8"));
+    } catch {
+      invalid();
+    }
+  } finally {
+    await handle.close();
+  }
+}
+async function publish(name, value, beforeRename) {
+  const root = profileDirectory();
+  const bytes = JSON.stringify(value) + "\n";
+  if (Buffer.byteLength(bytes) > 1048576) invalid();
+  await directory(true);
+  const tmp = join5(root, "." + randomUUID2() + ".tmp");
+  const handle = await open6(tmp, "wx", 384);
+  try {
+    await handle.writeFile(bytes);
+    await handle.sync();
+    await handle.close();
+    await beforeRename?.();
+    await rename2(tmp, join5(root, name));
+  } finally {
+    await handle.close();
+    await unlink(tmp).catch(() => {
+    });
+  }
+}
+async function projectRoot(input, records = {}) {
+  if (typeof input !== "string" || !isAbsolute4(input)) invalid();
+  const root = await realpath5(input);
+  if (!(await lstat7(root)).isDirectory() || root === homedir2() || dirname5(root) === root) invalid();
+  for (let dir = root; dirname5(dir) !== dir && dir !== homedir2(); dir = dirname5(dir)) {
+    if (Object.hasOwn(records, "project-" + digest(dir))) return dir;
+    try {
+      await lstat7(join5(dir, ".git"));
+      return dir;
+    } catch (error2) {
+      if (!missing(error2)) throw error2;
+    }
+  }
+  return root;
+}
+var contextFile = (sessionId) => "cwd-" + digest(sessionId) + ".json";
+async function rememberContext(sessionId, cwd) {
+  if (!sessionId) return;
+  const root = await projectRoot(cwd);
+  const name = contextFile(sessionId);
+  const previous = await readLocal(name);
+  const now = Date.now();
+  if (previous?.root === root && now - previous.at < 864e5) return;
+  await publish(name, { root, at: now });
+  for (const entry of await readdir2(profileDirectory())) {
+    if (!/^cwd-[a-f0-9]{64}\.json$/.test(entry) || entry === name) continue;
+    const file = join5(profileDirectory(), entry);
+    try {
+      if (now - (await lstat7(file)).mtimeMs > 90 * 864e5) await unlink(file);
+    } catch {
+    }
+  }
+}
+function checkKeys(obj, keys) {
+  if (!obj || typeof obj !== "object" || Array.isArray(obj) || Object.keys(obj).some((k) => !keys.includes(k))) invalid();
+}
+function validateOverride(value) {
+  checkKeys(value, ["target", "hookEnabled"]);
+  if (!Object.keys(value).length || "hookEnabled" in value && typeof value.hookEnabled !== "boolean") invalid();
+  if ("target" in value) {
+    checkKeys(value.target, ["url", "projectId"]);
+    const { url, projectId } = value.target;
+    if (typeof url !== "string" || url.length > 2048 || projectId !== void 0 && !validId(projectId)) invalid();
+    const clean = url.replace(/[\u200b-\u200d\ufeff]/gu, "").trim();
+    let parsed;
+    try {
+      parsed = new URL(clean);
+    } catch {
+      invalid();
+    }
+    if (/[?#@\\\s]/u.test(clean) || !/^https?:\/\//i.test(clean) || parsed.pathname !== "/" || parsed.protocol !== "https:" && !(parsed.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname))) invalid();
+    return { ...value, target: { url: parsed.origin, ...projectId && { projectId } } };
+  }
+  return value;
+}
+async function base(env) {
+  let raw = {};
+  const filename = env.LUOJIAN_CONFIG || join5(homedir2(), ".config", "luojian-mcp", "config.json");
+  if (!env.LUOJIAN_CONFIG && profileEnvNames.some((name) => env[name] !== void 0)) {
+    if (!env.LUOJIAN_URL) throw Error("Set LUOJIAN_URL with environment settings.");
+    for (const field2 of fields) if (env[envName(field2)] !== void 0) raw[field2] = env[envName(field2)];
+  } else {
+    try {
+      raw = JSON.parse((await readFile3(filename, "utf8")).replace(/^\uFEFF/, ""));
+    } catch (error2) {
+      if (!missing(error2) || env.LUOJIAN_CONFIG) throw Error("Cannot read Luojian configuration JSON.");
+    }
+  }
+  checkKeys(raw, fields);
+  if (raw.url === void 0 && Object.keys(raw).some((k) => !["nickname", "role", "projectId"].includes(k))) {
+    raw.url = "https://localhost:3210";
+  }
+  let address;
+  try {
+    address = new URL(raw.url ?? defaultUrl);
+  } catch {
+    invalid();
+  }
+  if (address.username || address.password || address.search || address.hash && !/^#sha256=[a-f\d]{64}$/i.test(address.hash) || !["https:", "http:"].includes(address.protocol) || raw.projectId !== void 0 && !validId(raw.projectId)) invalid();
+  address.hash = "";
+  return { filename, raw, url: address.href.replace(/\/+$/, "") };
+}
+async function layers({ root, sessionId } = {}) {
+  const remembered = !root && sessionId ? await readLocal(contextFile(sessionId)) : void 0;
+  if (remembered !== void 0 && typeof remembered?.root !== "string") invalid();
+  const cwd = root ?? remembered?.root;
+  const saved = await readLocal("overrides.json");
+  const records = saved === void 0 ? {} : saved;
+  if (!records || typeof records !== "object" || Array.isArray(records)) invalid();
+  const path = cwd ? await projectRoot(cwd, records) : void 0;
+  const keys = { default: "default" };
+  if (path) keys.project = "project-" + digest(path);
+  if (sessionId) keys.session = "session-" + digest(sessionId);
+  const overrides = {};
+  for (const [scope3, key] of Object.entries(keys)) {
+    if (Object.hasOwn(records, key)) overrides[scope3] = validateOverride(records[key]);
+  }
+  return { keys, path, overrides, records };
+}
+async function resolveProfile(context = {}, env = process.env) {
+  const { keys, path, overrides } = await layers(context);
+  const { filename, raw, url } = await base(env);
+  const initial = { url, projectId: raw.projectId, hookEnabled: true, scope: raw.url ? "local" : "builtin", hookScope: "builtin" };
+  let effective = initial;
+  for (const [scope3, item] of Object.entries(overrides)) {
+    if (item.target) effective = { ...effective, scope: scope3, url: item.target.url, projectId: item.target.projectId };
+    if (item.hookEnabled !== void 0) effective = { ...effective, hookScope: scope3, hookEnabled: item.hookEnabled };
+  }
+  const selected2 = keys[effective.scope];
+  const namespace = selected2 ? digest([selected2, effective.url, effective.projectId]) : void 0;
+  const revision = digest([keys, overrides, initial]);
+  const view = { root: path, session: !!keys.session, initial, overrides, effective, revision };
+  let config2 = raw;
+  if (selected2 && (effective.url !== url || effective.projectId !== raw.projectId)) {
+    config2 = { url: effective.url, projectId: effective.projectId, nickname: raw.nickname, role: raw.role };
+    if (effective.url === url) {
+      config2.url = raw.url ?? url;
+      config2.caFile = raw.caFile;
+      config2.caFingerprint = raw.caFingerprint;
+    }
+  }
+  return { view, namespace, config: config2, filename, identity: digest([namespace, config2, filename]) };
+}
+async function saveProfile(context, scope3, value, revision, beforeRename) {
+  const { keys, records } = await layers(context);
+  if (!Object.hasOwn(keys, scope3)) invalid();
+  const current = await resolveProfile(context);
+  if (current.view.revision !== revision) throw Object.assign(Error("\u8BBE\u7F6E\u5DF2\u53D8\u5316\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002"), { status: 409 });
+  if (value === null) delete records[keys[scope3]];
+  else records[keys[scope3]] = validateOverride(value);
+  await publish("overrides.json", records, beforeRename);
+  return (await resolveProfile(context)).view;
+}
+
+// src/development/profile.ts
+import { homedir as homedir5 } from "node:os";
+import { join as join9 } from "node:path";
+
+// src/development/state.ts
+import { createHash as createHash7, randomUUID as randomUUID4 } from "node:crypto";
+import { lstat as lstat9, open as open8, realpath as realpath7, rename as rename4, unlink as unlink3 } from "node:fs/promises";
+import { homedir as homedir3 } from "node:os";
+import { dirname as dirname6, isAbsolute as isAbsolute5, join as join7, parse as parse2 } from "node:path";
 
 // src/security/process-lock.ts
-import { createHash as createHash5, randomBytes as randomBytes4, randomUUID as randomUUID2 } from "node:crypto";
-import { lstat as lstat7, open as open6, realpath as realpath5, rename as rename2, unlink } from "node:fs/promises";
-import { join as join5 } from "node:path";
+import { createHash as createHash6, randomBytes as randomBytes4, randomUUID as randomUUID3 } from "node:crypto";
+import { lstat as lstat8, open as open7, realpath as realpath6, rename as rename3, unlink as unlink2 } from "node:fs/promises";
+import { join as join6 } from "node:path";
 import { performance as performance5 } from "node:perf_hooks";
 var defaultTimeoutMs = 3e4;
 var defaultLeaseMs = 3e4;
@@ -21118,10 +21353,10 @@ async function mandatoryClose(handle, deadline, context, blockedBy) {
 }
 function canonicalDigest(path) {
   const normalized4 = process.platform === "win32" ? path.toLocaleLowerCase("en-US") : path;
-  return createHash5("sha256").update(normalized4, "utf8").digest("hex");
+  return createHash6("sha256").update(normalized4, "utf8").digest("hex");
 }
 function lockPath(layout, projectDigest2) {
-  return join5(layout.locks, `task8-${projectDigest2}.lock`);
+  return join6(layout.locks, `task8-${projectDigest2}.lock`);
 }
 function sameIdentity2(left, right) {
   return left.dev === right.dev && left.ino === right.ino && left.kind === right.kind && left.parentDev === right.parentDev && left.parentIno === right.parentIno && sameFilesystemPath(left.path, right.path) && sameFilesystemPath(left.parent, right.parent);
@@ -21135,8 +21370,8 @@ function sameLeaseFileVersion(left, right) {
 function sameOwner(left, right) {
   return left.version === right.version && left.pid === right.pid && left.nonce === right.nonce && left.createdAtMs === right.createdAtMs && left.renewedAtMs === right.renewedAtMs && left.leaseMs === right.leaseMs && left.projectDigest === right.projectDigest;
 }
-function ownerBytes(owner) {
-  const bytes = Buffer.from(`${JSON.stringify(owner)}
+function ownerBytes(owner2) {
+  const bytes = Buffer.from(`${JSON.stringify(owner2)}
 `, "utf8");
   if (bytes.byteLength > fixedOwnerBytes) throw new Error("Project lease owner metadata exceeds its bound");
   return Buffer.from(bytes.toString("utf8").padEnd(fixedOwnerBytes, " "), "utf8");
@@ -21164,7 +21399,7 @@ function parseOwner(value, expectedProjectDigest) {
 async function optionalObservedLease(layout, path, projectDigest2, deadline, boundary = "operation", hooks = {}) {
   let metadata;
   try {
-    metadata = await withinDeadline(deadline, "lease-path metadata read", () => lstat7(path, { bigint: true }), { boundary });
+    metadata = await withinDeadline(deadline, "lease-path metadata read", () => lstat8(path, { bigint: true }), { boundary });
   } catch (error2) {
     if (error2.code === "ENOENT") return void 0;
     throw error2;
@@ -21198,7 +21433,7 @@ async function optionalObservedLease(layout, path, projectDigest2, deadline, bou
   let primaryError;
   try {
     try {
-      handle = await withinDeadline(deadline, "lease owner handle open", () => open6(path, "r"), { boundary });
+      handle = await withinDeadline(deadline, "lease owner handle open", () => open7(path, "r"), { boundary });
     } catch (error2) {
       const pending = pendingDeadlineOperation(error2);
       if (pending) deferLateOpenedHandleClose(pending);
@@ -21275,9 +21510,9 @@ async function optionalObservedLease(layout, path, projectDigest2, deadline, bou
     deadline,
     "lease owner final path and parent validation",
     () => Promise.all([
-      lstat7(path, { bigint: true }),
-      lstat7(identity.parent, { bigint: true }),
-      realpath5(path)
+      lstat8(path, { bigint: true }),
+      lstat8(identity.parent, { bigint: true }),
+      realpath6(path)
     ]),
     { boundary }
   );
@@ -21293,14 +21528,14 @@ async function optionalObservedLease(layout, path, projectDigest2, deadline, bou
   deadlineRemaining(deadline, "after lease owner parse", boundary);
   return { owner: parseOwner(parsed, projectDigest2), identity, metadata: finalMetadata };
 }
-async function createLease(layout, path, owner, deadline, hooks) {
+async function createLease(layout, path, owner2, deadline, hooks) {
   let handle;
   let parentIdentity;
   let primaryError;
   let publicationCompleted = false;
   let publishedMetadata;
   try {
-    handle = await withinDeadline(deadline, "exclusive lease create", () => open6(path, "wx", 384));
+    handle = await withinDeadline(deadline, "exclusive lease create", () => open7(path, "wx", 384));
   } catch (error2) {
     if (error2.code === "EEXIST") return void 0;
     const pending = pendingDeadlineOperation(error2);
@@ -21330,7 +21565,7 @@ async function createLease(layout, path, owner, deadline, hooks) {
     }
     if (primaryError === void 0) {
       if (!created) throw new Error("Project lease handle identity was unavailable before owner publication");
-      await withinDeadline(deadline, "lease owner write", () => handle.writeFile(ownerBytes(owner)));
+      await withinDeadline(deadline, "lease owner write", () => handle.writeFile(ownerBytes(owner2)));
       await withinDeadline(deadline, "lease owner file sync", () => handle.sync());
       publishedMetadata = await withinDeadline(
         deadline,
@@ -21413,11 +21648,11 @@ async function createLease(layout, path, owner, deadline, hooks) {
       const observed = await optionalObservedLease(
         layout,
         path,
-        owner.projectDigest,
+        owner2.projectDigest,
         deadline,
         "reconcile"
       );
-      if (!observed || !sameIdentity2(observed.identity, identity) || !sameOwner(observed.owner, owner) || !sameLeaseFileVersion(observed.metadata, publishedMetadata)) {
+      if (!observed || !sameIdentity2(observed.identity, identity) || !sameOwner(observed.owner, owner2) || !sameLeaseFileVersion(observed.metadata, publishedMetadata)) {
         throw new Error("Project lease persisted owner or version changed during exclusive creation");
       }
       verifiedLease = observed;
@@ -21439,11 +21674,11 @@ async function createLease(layout, path, owner, deadline, hooks) {
         const current = await optionalObservedLease(
           layout,
           path,
-          owner.projectDigest,
+          owner2.projectDigest,
           deadline,
           "reconcile"
         );
-        if (!current || !verifiedLease || !sameIdentity2(current.identity, verifiedLease.identity) || !sameOwner(current.owner, owner) || !sameLeaseFileVersion(current.metadata, verifiedLease.metadata)) {
+        if (!current || !verifiedLease || !sameIdentity2(current.identity, verifiedLease.identity) || !sameOwner(current.owner, owner2) || !sameLeaseFileVersion(current.metadata, verifiedLease.metadata)) {
           throw new Error("Project lease persisted owner changed before failed-create cleanup");
         }
         identity = current.identity;
@@ -21457,7 +21692,7 @@ async function createLease(layout, path, owner, deadline, hooks) {
       const cleanupMetadata = await withinDeadline(
         deadline,
         "failed-create exact metadata validation",
-        () => lstat7(identity.path, { bigint: true }),
+        () => lstat8(identity.path, { bigint: true }),
         { boundary: "reconcile" }
       );
       assertSecureOwnerFileMetadata(cleanupMetadata, identity.path, 1n);
@@ -21467,7 +21702,7 @@ async function createLease(layout, path, owner, deadline, hooks) {
       await withinDeadline(
         deadline,
         "failed-create exact unlink",
-        () => unlink(identity.path),
+        () => unlink2(identity.path),
         { boundary: "reconcile" }
       );
     } catch (cleanupError) {
@@ -21495,9 +21730,9 @@ async function removeObservedLease(layout, path, expected, deadline, boundary = 
   if (!current || !sameIdentity2(current.identity, expected.identity) || !sameOwner(current.owner, expected.owner) || !sameLeaseFileVersion(current.metadata, expected.metadata)) {
     throw new Error("Project lease ownership or identity changed before release");
   }
-  const quarantine = join5(layout.locks, `.task8-release-${randomUUID2()}.lock`);
+  const quarantine = join6(layout.locks, `.task8-release-${randomUUID3()}.lock`);
   try {
-    await withinDeadline(deadline, "release quarantine absence check", () => lstat7(quarantine), { boundary });
+    await withinDeadline(deadline, "release quarantine absence check", () => lstat8(quarantine), { boundary });
     throw new Error("Project lease release quarantine was unexpectedly occupied");
   } catch (error2) {
     if (error2.code !== "ENOENT") throw error2;
@@ -21532,7 +21767,7 @@ async function removeObservedLease(layout, path, expected, deadline, boundary = 
     const cleanupMetadata = await withinDeadline(
       deadline,
       "released lease exact metadata validation",
-      () => lstat7(quarantine, { bigint: true }),
+      () => lstat8(quarantine, { bigint: true }),
       { boundary: cleanupBoundary }
     );
     assertSecureOwnerFileMetadata(cleanupMetadata, quarantine, 1n);
@@ -21540,13 +21775,13 @@ async function removeObservedLease(layout, path, expected, deadline, boundary = 
       throw new Error("Project lease quarantine identity changed before exact unlink");
     }
     await withinDeadline(deadline, "released lease quarantine unlink", async () => {
-      await unlink(quarantine);
+      await unlink2(quarantine);
       unlinked = true;
     }, { boundary: cleanupBoundary });
   };
   try {
     await withinDeadline(deadline, "lease release quarantine rename", async () => {
-      await rename2(path, quarantine);
+      await rename3(path, quarantine);
       renamed = true;
     }, { boundary });
     if (hooks.afterLeaseReleaseQuarantineRename) {
@@ -21629,7 +21864,7 @@ async function renewLease(layout, path, observed, now, deadline, hooks = {}) {
   let renewedHandleMetadata;
   try {
     try {
-      handle = await withinDeadline(deadline, "renewal handle open", () => open6(path, "r+"));
+      handle = await withinDeadline(deadline, "renewal handle open", () => open7(path, "r+"));
     } catch (error2) {
       const pending = pendingDeadlineOperation(error2);
       if (pending) deferLateOpenedHandleClose(pending);
@@ -21839,7 +22074,7 @@ async function acquireLease(options2, deadline, path, projectDigest2) {
     const createdAtMs = wallTime(options2.now);
     deadlineRemaining(deadline, "after acquisition wall-clock sample");
     deadlineRemaining(deadline, "before acquisition nonce generation");
-    const owner = {
+    const owner2 = {
       version: 1,
       pid: process.pid,
       nonce: randomBytes4(16).toString("hex"),
@@ -21850,7 +22085,7 @@ async function acquireLease(options2, deadline, path, projectDigest2) {
     };
     deadlineRemaining(deadline, "after acquisition nonce generation");
     deadlineRemaining(deadline, "before exclusive creation");
-    const created = await createLease(options2.layout, path, owner, deadline, options2);
+    const created = await createLease(options2.layout, path, owner2, deadline, options2);
     if (created) {
       let deadlineError;
       try {
@@ -21989,13 +22224,13 @@ async function withProcessLease(options2, operation) {
   const canonicalRoot = await withinDeadline(
     deadline,
     "canonical project-root resolution",
-    () => realpath5(options2.projectRoot)
+    () => realpath6(options2.projectRoot)
   );
-  const digest = canonicalDigest(canonicalRoot);
-  const path = lockPath(options2.layout, digest);
+  const digest2 = canonicalDigest(canonicalRoot);
+  const path = lockPath(options2.layout, digest2);
   return withLocalQueue(path, deadline, async () => {
     deadlineRemaining(deadline, "before process-lease acquisition");
-    const acquired = await acquireLease(normalized4, deadline, path, digest);
+    const acquired = await acquireLease(normalized4, deadline, path, digest2);
     let dispatchError;
     try {
       if (normalized4.afterAcquire) {
@@ -22233,131 +22468,8 @@ async function withProcessLease(options2, operation) {
   });
 }
 
-// src/settings/store.ts
-var valuesSchema = external_exports.object({ easyMode: external_exports.boolean(), maxUpdateMiB: external_exports.number().int().min(1).max(64) }).strict();
-var settingsSchema = valuesSchema.extend({ version: external_exports.literal(1), revision: external_exports.string().min(1).max(128) }).strict();
-var SettingsRevisionConflictError = class extends Error {
-  constructor() {
-    super("Settings revision conflict: \u8BBE\u7F6E\u5DF2\u5728\u5176\u4ED6\u9762\u677F\u66F4\u6539\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002");
-  }
-};
-var defaults = Object.freeze({ version: 1, revision: "default", easyMode: false, maxUpdateMiB: 8 });
-async function readSettings(layout) {
-  const path = join6(layout.root, "settings.json");
-  await validateCacheFile(layout, path, true);
-  let handle;
-  try {
-    handle = await open7(path, "r");
-  } catch (error2) {
-    if (error2.code === "ENOENT") return { ...defaults };
-    throw error2;
-  }
-  try {
-    const identity = await captureSecurePathIdentity(layout, path, "file");
-    const metadata = await handle.stat({ bigint: true });
-    assertSecureOwnerFileMetadata(metadata, path, 1n);
-    if (metadata.dev !== identity.dev || metadata.ino !== identity.ino) throw new Error("Settings file identity changed");
-    if (metadata.size > 4096n) throw new Error("Settings file exceeds the 4096-byte limit");
-    const bytes = Buffer.alloc(4097);
-    const { bytesRead } = await handle.read(bytes, 0, bytes.length, 0);
-    if (bytesRead > 4096) throw new Error("Settings file exceeds the 4096-byte limit");
-    await validateSecurePathIdentity(layout, identity);
-    return settingsSchema.parse(JSON.parse(bytes.subarray(0, bytesRead).toString("utf8")));
-  } catch (error2) {
-    throw new Error("Invalid Keeper settings; repair the settings file before continuing", { cause: error2 });
-  } finally {
-    await handle.close();
-  }
-}
-function createSettingsStore(options2 = {}) {
-  async function locked(operation) {
-    const layout = await prepareSecureCache(options2);
-    return withProcessLease(
-      { layout, projectRoot: layout.root, now: Date.now },
-      (lease) => operation(layout, () => lease.assertOwned())
-    );
-  }
-  return {
-    async read() {
-      const root = resolveCacheDirectory(options2, options2.environment ?? process.env, options2.homeDirectory ?? homedir2());
-      try {
-        await lstat8(join6(root, "settings.json"));
-      } catch (error2) {
-        if (error2.code === "ENOENT") return { ...defaults };
-        throw error2;
-      }
-      return locked((layout) => readSettings(layout));
-    },
-    async save(values, expectedRevision) {
-      const valid = valuesSchema.parse(values);
-      if (typeof expectedRevision !== "string" || !expectedRevision || expectedRevision.length > 128) throw new Error("Invalid settings revision");
-      return locked(async (layout, assertOwned) => {
-        const current = await readSettings(layout);
-        if (current.revision !== expectedRevision) throw new SettingsRevisionConflictError();
-        const next2 = { version: 1, revision: randomUUID3(), ...valid };
-        const target = join6(layout.root, "settings.json");
-        const temporary = join6(layout.root, `.settings-${randomUUID3()}.tmp`);
-        const parent = await captureSecurePathIdentity(layout, layout.root, "directory");
-        const handle = await open7(temporary, "wx", 384);
-        const created = await handle.stat({ bigint: true });
-        let published = false;
-        try {
-          await handle.writeFile(`${JSON.stringify(next2)}
-`, "utf8");
-          await handle.sync();
-          await handle.close();
-          const temporaryIdentity = await captureSecurePathIdentity(layout, temporary, "file");
-          if (temporaryIdentity.dev !== created.dev || temporaryIdentity.ino !== created.ino) throw new Error("Settings temporary file identity changed");
-          await validateCacheFile(layout, temporary, false);
-          await validateSecurePathIdentity(layout, parent);
-          await validateCacheFile(layout, target, true);
-          await assertOwned();
-          await validateSecurePathIdentity(layout, temporaryIdentity);
-          await rename3(temporary, target);
-          published = true;
-          await validateSecurePathIdentity(layout, { ...temporaryIdentity, path: target });
-          const finalHandle = await open7(target, "r+");
-          try {
-            const finalMetadata = await finalHandle.stat({ bigint: true });
-            if (finalMetadata.dev !== created.dev || finalMetadata.ino !== created.ino) throw new Error("Settings replacement identity changed");
-            assertSecureOwnerFileMetadata(finalMetadata, target, 1n);
-            await finalHandle.sync();
-          } finally {
-            await finalHandle.close();
-          }
-          if (process.platform !== "win32") {
-            const directory = await open7(layout.root, "r");
-            try {
-              await directory.sync();
-            } finally {
-              await directory.close();
-            }
-          }
-          return next2;
-        } finally {
-          await handle.close().catch(() => void 0);
-          if (!published) {
-            try {
-              const remaining = await captureSecurePathIdentity(layout, temporary, "file");
-              if (remaining.dev !== created.dev || remaining.ino !== created.ino) throw new Error("Settings temporary cleanup identity changed");
-              await validateSecurePathIdentity(layout, remaining);
-              await unlink2(temporary);
-            } catch (error2) {
-              if (error2.code !== "ENOENT") throw error2;
-            }
-          }
-        }
-      });
-    }
-  };
-}
-
 // src/development/state.ts
-import { createHash as createHash6, randomUUID as randomUUID4 } from "node:crypto";
-import { lstat as lstat9, open as open8, realpath as realpath6, rename as rename4, unlink as unlink3 } from "node:fs/promises";
-import { homedir as homedir3 } from "node:os";
-import { dirname as dirname5, isAbsolute as isAbsolute4, join as join7, parse as parse2 } from "node:path";
-var hash = (value) => createHash6("sha256").update(JSON.stringify(value)).digest("hex");
+var hash = (value) => createHash7("sha256").update(JSON.stringify(value)).digest("hex");
 var short = external_exports.string().trim().min(1).max(128).regex(/^[^\p{C}]+$/u);
 var identifier = external_exports.string().regex(/^[a-zA-Z0-9_][.a-zA-Z0-9_-]{0,79}$/);
 var rootInput = external_exports.string().min(1).max(4096);
@@ -22418,8 +22530,8 @@ function reviewReasons(event, flag, easyMode = false) {
 function developmentStore(cacheDirectory = join7(homedir3(), ".config", "project-design-keeper", "development")) {
   const path = (root) => join7(cacheDirectory, hash(root) + ".json");
   async function canonical2(input) {
-    if (!isAbsolute4(input)) throw Error("\u8BF7\u4F7F\u7528\u5F00\u53D1\u5DE5\u7A0B\u7684\u7EDD\u5BF9\u76EE\u5F55\u3002");
-    const root = await realpath6(input);
+    if (!isAbsolute5(input)) throw Error("\u8BF7\u4F7F\u7528\u5F00\u53D1\u5DE5\u7A0B\u7684\u7EDD\u5BF9\u76EE\u5F55\u3002");
+    const root = await realpath7(input);
     if (!(await lstat9(root)).isDirectory() || root === parse2(root).root || root === homedir3())
       throw Error("\u8BF7\u9009\u62E9\u5177\u4F53\u7684\u5DE5\u7A0B\u76EE\u5F55\u3002");
     return root;
@@ -22435,7 +22547,7 @@ function developmentStore(cacheDirectory = join7(homedir3(), ".config", "project
   }
   async function find(input) {
     let root = await canonical2(input);
-    while (root !== dirname5(root)) {
+    while (root !== dirname6(root)) {
       try {
         await lstat9(path(root));
         return root;
@@ -22443,7 +22555,7 @@ function developmentStore(cacheDirectory = join7(homedir3(), ".config", "project
         if (error2.code !== "ENOENT") throw error2;
       }
       if (await repositoryBoundary(root)) return;
-      root = dirname5(root);
+      root = dirname6(root);
     }
   }
   async function access(root, run, write = false) {
@@ -22492,699 +22604,11 @@ function developmentStore(cacheDirectory = join7(homedir3(), ".config", "project
   return { canonical: canonical2, find, access, read: (root) => access(root, async (s) => s) };
 }
 
-// src/development/service.ts
-import { randomUUID as randomUUID5 } from "node:crypto";
-
-// src/development/plan.ts
-import { createHash as createHash8 } from "node:crypto";
-
-// ../luojian-mcp/src/organization.mjs
-import { createHash as createHash7 } from "node:crypto";
-var normalized = (value) => String(value ?? "").normalize("NFKC").trim().replace(/\s+/gu, " ").toLowerCase();
-var stem = (name) => normalized(name).replace(/(?:[ ._-]*(?:副本|备份|拷贝|旧版)(?:[ _-]*\d+)?|[ ._-]+(?:(?:copy|backup|bak|old)(?:[ _-]*\d+)?|v\d+(?:\.\d+)*|20\d\d[-_]?[01]\d[-_]?[0-3]\d)| *\(\d+\))$/u, "").trim();
-var stableId2 = (kind, ...parts2) => "lj_" + kind + "_" + createHash7("sha256").update(JSON.stringify(parts2)).digest("hex").slice(0, 24);
-var within = (actual, path) => path.every((title, i) => actual[i] === title);
-var parts = (path) => path ? path.split("/") : [];
-var unique = (paths) => [...new Map(paths.map((path) => [JSON.stringify(path), path])).values()];
-function ancestors(pages, id2) {
-  const result = [], seen = /* @__PURE__ */ new Set();
-  while (id2) {
-    const matches = pages.filter((item) => item.id === id2);
-    if (matches.length !== 1 || seen.has(id2) || matches[0].archived)
-      throw Error("\u4E0A\u7EA7\u9875\u9762\u4E0D\u5B58\u5728\u3001\u5DF2\u5F52\u6863\u6216\u5C42\u7EA7\u5F02\u5E38\uFF0C\u8BF7\u6838\u5BF9\u76EE\u5F55\u3002");
-    result.unshift(matches[0].title.trim());
-    seen.add(id2);
-    id2 = matches[0].parentId;
-  }
-  return result;
-}
-function rulesOf(project) {
-  const rules = project.aiRules;
-  if (rules && rules.version !== 1) throw Error("\u65E0\u6CD5\u8BC6\u522B\u9879\u76EE AI \u5199\u5165\u89C4\u5219\u7248\u672C\uFF0C\u5DF2\u505C\u6B62\u5199\u5165\u3002");
-  const { placements = [], rootTitles = [], requiredPaths = [], maxDepth = 0 } = rules ?? {};
-  if (![placements, rootTitles, requiredPaths].every((list) => Array.isArray(list) && list.length <= 64) || !Number.isInteger(maxDepth) || maxDepth < 0 || maxDepth > 32)
-    throw Error("\u9879\u76EE AI \u5199\u5165\u89C4\u5219\u683C\u5F0F\u65E0\u6548\uFF0C\u8BF7\u6838\u5BF9\u9879\u76EE\u914D\u7F6E\u3002");
-  return { placements, rootTitles, requiredPaths, maxDepth };
-}
-function options(placements, kinds) {
-  return kinds.map((kind) => placements.filter((rule) => rule.kind === kind)).filter((group) => group.length);
-}
-function namesFor(groups, base, locations, fixed) {
-  const prefixes = /* @__PURE__ */ new Set(["", ...groups.flat().map((rule) => rule.prefix ?? "")]);
-  const candidates = /* @__PURE__ */ new Set([base]);
-  if (!fixed) {
-    for (const prefix of prefixes) if (!base.startsWith(prefix)) candidates.add(prefix + base);
-  }
-  const valid = [...candidates].filter((name) => groups.every((group) => group.some((rule) => name.startsWith(rule.prefix ?? "") && (!rule.path || locations.some((path) => within(path, parts(rule.path)))))));
-  return valid.includes(base) ? [base] : valid;
-}
-function titleVariants(project, title, kinds) {
-  const groups = options(rulesOf(project).placements, kinds);
-  return /* @__PURE__ */ new Set([normalized(title), ...groups.flat().map(({ prefix = "" }) => normalized(title.startsWith(prefix) ? title.slice(prefix.length) : prefix + title))]);
-}
-function directories(project, path, summaryRequired, declared) {
-  let parentId = null;
-  const steps = [];
-  for (const [index2, title] of path.entries()) {
-    const matches = project.pages.filter((p) => (p.parentId ?? null) === parentId && normalized(p.title) === normalized(title));
-    if (matches.length) {
-      const [item] = matches;
-      if (matches.length !== 1 || item.archived || item.title.trim() !== title || item.kind && item.kind !== "document")
-        throw Error("\u9879\u76EE\u76EE\u5F55\u540C\u540D\u3001\u5DF2\u5F52\u6863\u6216\u7C7B\u578B\u4E0D\u7B26\uFF0C\u8BF7\u6307\u5B9A\u53EF\u7528\u7684\u4E0A\u7EA7\u9875\u9762\u3002");
-      parentId = item.id;
-    } else {
-      const id2 = stableId2("dir", project.id, path.slice(0, index2 + 1));
-      if (project.pages.some((p) => p.id === id2)) throw Error("\u539F\u76EE\u5F55\u5DF2\u66F4\u540D\u6216\u79FB\u52A8\uFF0C\u8BF7\u6838\u5BF9\u76EE\u5F55\u7F16\u53F7\u3002");
-      const structural = declared.some((dir) => within(dir, path.slice(0, index2 + 1)));
-      if (!structural && !namesFor(
-        options(rulesOf(project).placements, ["page", "document"]),
-        title,
-        [path.slice(0, index2)],
-        true
-      ).length)
-        throw Error("\u62DF\u65B0\u5EFA\u7684\u4E0A\u7EA7\u9875\u9762\u4E0D\u7B26\u5408\u9879\u76EE\u76EE\u5F55\u6216\u524D\u7F00\u89C4\u5219\uFF0C\u8BF7\u4F7F\u7528\u89C4\u5B9A\u76EE\u5F55\u3002");
-      const summary2 = summaryRequired && !structural ? { summary: title + "\u7684\u9875\u9762\u76EE\u5F55\u3002" } : {};
-      steps.push({ action: "page.create", args: { id: id2, title, parentId, blocks: [], ...summary2 } });
-      parentId = id2;
-    }
-  }
-  return { parentId, steps };
-}
-function placement(project, input) {
-  const { placements, rootTitles, requiredPaths, maxDepth } = rulesOf(project);
-  const { page, kinds, tracker, resource, parentId, directory, defaultDirectory } = input;
-  const base = (page?.title ?? input.title).trim();
-  const fixed = page ? page.parentId ?? null : parentId;
-  if (page && (page.archived || parentId !== void 0 && fixed !== parentId))
-    throw Error("\u5DF2\u6709\u9875\u9762\u5DF2\u5F52\u6863\u6216\u4E0A\u7EA7\u9875\u9762\u4E0D\u7B26\uFF0C\u8BF7\u6838\u5BF9\u539F\u9875\u9762\u3002");
-  if (directory && fixed !== void 0 && JSON.stringify(ancestors(project.pages, fixed)) !== JSON.stringify(directory))
-    throw Error("\u5DF2\u6709\u9875\u9762\u4E0E\u6307\u5B9A\u76EE\u5F55\u4E0D\u7B26\uFF0C\u8BF7\u6838\u5BF9\u539F\u9875\u9762\u3002");
-  const pageGroups = options(placements, ["page", ...kinds]);
-  const resourceGroups = tracker ? options(placements, ["resource"]) : [];
-  const locations = [];
-  if (resourceGroups.length && resource) {
-    for (const item of project.pages) {
-      if (item.archived || !(item.resourceId === resource.id || item.blocks?.some((b) => b.resourceId === resource.id))) continue;
-      locations.push(ancestors(project.pages, item.id));
-    }
-  }
-  const paths = [...pageGroups, ...resourceGroups].flat().map((rule) => parts(rule.path)).filter((path2) => path2.length);
-  const roots = rootTitles.map((title2) => [title2]);
-  const directoriesInRules = [...roots, ...requiredPaths.map(parts), ...placements.map((rule) => parts(rule.path))];
-  const development = /^(开发|研发|开发记录|研发记录|开发跟踪|研发跟踪|开发任务|研发任务|开发进度|研发进度|development)$/iu;
-  const preferred = input.development ? directoriesInRules.filter((path2) => development.test(path2.at(-1))) : [];
-  const candidates = fixed !== void 0 ? [ancestors(project.pages, fixed)] : directory ? [directory] : unique([[], ...roots, ...paths, ...preferred]);
-  if (fixed === void 0 && !directory && defaultDirectory && !paths.length && !roots.length && !preferred.length && !directoriesInRules.some((path2) => path2[0] === base) && (!maxDepth || maxDepth >= 2) && !pageGroups.length && normalized(base) !== normalized(defaultDirectory)) {
-    const existing = project.pages.filter((p) => !p.parentId && !p.archived && (input.development ? development.test(p.title.trim()) : normalized(p.title) === normalized(defaultDirectory)) && !p.blocks?.some((b) => b.id === "pdk_tracking"));
-    if (existing.length > 1) throw Error("\u5DF2\u6709\u591A\u4E2A\u53EF\u7528\u76EE\u5F55\uFF0C\u8BF7\u660E\u786E\u4E0A\u7EA7\u9875\u9762\u3002");
-    candidates.splice(0, candidates.length, [existing[0]?.title.trim() ?? defaultDirectory]);
-  }
-  const choices = [];
-  for (const path2 of candidates) {
-    if (maxDepth && path2.length + 1 > maxDepth) continue;
-    const isDirectory2 = kinds.length === 1 && kinds[0] === "document" && directoriesInRules.some((dir) => within(dir, [...path2, base]));
-    const titles = isDirectory2 ? [base] : namesFor(pageGroups, base, [path2], !!page);
-    for (const title2 of titles) {
-      if (rootTitles.length && !rootTitles.includes(path2[0] ?? title2)) continue;
-      if (title2.length > 160) continue;
-      const names = tracker ? namesFor(resourceGroups, resource?.name ?? tracker, [...locations, [...path2, title2]], !!resource) : [""];
-      for (const name2 of names) if (name2.length <= 120) choices.push({ path: path2, title: title2, name: name2, isDirectory: isDirectory2 });
-    }
-  }
-  if (!choices.length) throw Error("\u9879\u76EE AI \u5199\u5165\u89C4\u5219\u4E0E\u9875\u9762\u76EE\u5F55\u3001\u524D\u7F00\u3001\u8D44\u6599\u5F15\u7528\u4F4D\u7F6E\u6216\u5C42\u7EA7\u4E0A\u9650\u51B2\u7A81\uFF0C\u8BF7\u6838\u5BF9\u539F\u4EF6\u4E0E\u9879\u76EE\u89C4\u5219\u3002");
-  let valid = choices;
-  if (valid.some((c) => c.title === base)) valid = valid.filter((c) => c.title === base);
-  if (valid.some((c) => preferred.some((p) => within(c.path, p))))
-    valid = valid.filter((c) => preferred.some((p) => within(c.path, p)));
-  valid = valid.filter((c) => !valid.some((other) => other.path.length < c.path.length && within(c.path, other.path) && other.title === c.title && other.name === c.name));
-  if (valid.length !== 1) throw Error("\u9879\u76EE AI \u5199\u5165\u89C4\u5219\u6709\u591A\u4E2A\u53EF\u7528\u76EE\u5F55\u6216\u524D\u7F00\uFF0C\u8BF7\u660E\u786E\u4E0A\u7EA7\u9875\u9762\u548C\u540D\u79F0\u3002");
-  const { path, title, name, isDirectory } = valid[0];
-  const summaryRequired = !!project.aiRules?.requireSummary && !isDirectory;
-  return {
-    ...fixed !== void 0 ? { parentId: fixed, steps: [] } : directories(project, path, project.aiRules?.requireSummary, directoriesInRules),
-    path,
-    title,
-    name,
-    summaryRequired
-  };
-}
-
-// src/development/plan.ts
-var field = (id2, title, type = "text") => ({ id: id2, title, type });
-var link2 = (id2, title, tableId) => ({
-  id: id2,
-  title,
-  type: "recordLink",
-  recordLinkSettings: { tableId, multiple: false }
-});
-var scope = [field("module", "\u529F\u80FD\u6A21\u5757"), field("pageId", "\u529F\u80FD\u9875 ID")];
-var contributor = [field("actor", "\u8D21\u732E\u4EBA"), field("actorId", "\u8D26\u53F7 ID"), field("provider", "\u8EAB\u4EFD\u6765\u6E90")];
-var time = [field("day", "\u65E5\u671F", "date"), field("at", "\u53D1\u751F\u65F6\u95F4\uFF08ISO\uFF09")];
-var taskCode = field("taskId", "\u4EFB\u52A1\u53F7");
-var taskTitle = field("task", "\u4EFB\u52A1");
-var taskLink = link2("taskLink", "\u5173\u8054\u4EFB\u52A1", "tasks");
-var summary = field("summary", "\u8FDB\u5C55\u6458\u8981", "longText");
-var next = field("next", "\u4E0B\u4E00\u6B65", "longText");
-var blocker = field("blocker", "\u963B\u585E\u539F\u56E0", "longText");
-var eventId = field("eventId", "\u8BB0\u5F55\u7F16\u53F7");
-var kindLabels = {
-  development: "\u5F00\u53D1",
-  research: "\u8C03\u7814",
-  fix: "\u4FEE\u590D",
-  test: "\u6D4B\u8BD5",
-  delivery: "\u4EA4\u4ED8",
-  blocker: "\u963B\u585E",
-  decision: "\u51B3\u7B56",
-  acceptance: "\u9A8C\u6536",
-  correction: "\u66F4\u6B63"
-};
-function table(id2, title, fields2, hiddenFieldIds) {
-  return { id: id2, title, fields: fields2, views: [{ id: "grid", title: "\u8868\u683C", type: "grid", options: { hiddenFieldIds } }] };
-}
-var definitions = [
-  table(
-    "tasks",
-    "\u4EFB\u52A1",
-    [
-      taskTitle,
-      taskCode,
-      ...scope,
-      field("owner", "\u8D1F\u8D23\u4EBA"),
-      field("ownerId", "\u8D1F\u8D23\u4EBA ID"),
-      { ...field("status", "\u72B6\u6001", "select"), options: ["\u8FDB\u884C\u4E2D", "\u963B\u585E\u4E2D", "\u5F85\u9A8C\u6536", "\u5DF2\u9A8C\u6536"] },
-      summary,
-      blocker,
-      next,
-      ...time
-    ],
-    ["ownerId", "pageId", "at"]
-  ),
-  table(
-    "events",
-    "\u5F00\u53D1\u8BB0\u5F55",
-    [
-      summary,
-      ...time,
-      ...contributor,
-      taskLink,
-      taskCode,
-      taskTitle,
-      ...scope,
-      field("category", "\u7C7B\u578B"),
-      field("kind", "\u7C7B\u578B\u4EE3\u7801"),
-      field("details", "\u53D8\u66F4\u8BE6\u60C5", "longText"),
-      field("verification", "\u9A8C\u8BC1\u7ED3\u679C", "longText"),
-      field("evidence", "\u4F9D\u636E", "longText"),
-      blocker,
-      next,
-      field("current", "\u529F\u80FD\u6458\u8981\u5FEB\u7167", "longText"),
-      field("confirmed", "\u5DF2\u786E\u8BA4", "checkbox"),
-      eventId,
-      field("corrects", "\u66F4\u6B63\u7684\u8BB0\u5F55\u7F16\u53F7"),
-      field("digest", "\u5185\u5BB9\u6307\u7EB9"),
-      field("status", "\u4EFB\u52A1\u72B6\u6001\u5FEB\u7167"),
-      field("historyId", "\u5386\u7A0B\u5757 ID"),
-      field("historyHash", "\u5386\u7A0B\u5757\u6307\u7EB9")
-    ],
-    ["at", "actorId", "provider", "pageId", "task", "kind", "current", "digest", "historyId", "historyHash"]
-  ),
-  table(
-    "artifacts",
-    "\u4EA4\u4ED8\u6210\u679C",
-    [
-      field("name", "\u6210\u679C"),
-      field("version", "\u7248\u672C"),
-      field("reference", "\u4EA4\u4ED8\u4F4D\u7F6E", "longText"),
-      ...time,
-      ...contributor,
-      taskLink,
-      link2("eventLink", "\u5173\u8054\u5F00\u53D1\u8BB0\u5F55", "events"),
-      taskCode,
-      ...scope,
-      eventId
-    ],
-    ["actorId", "provider", "pageId", "at", "eventId"]
-  )
-];
-function hash2(...parts2) {
-  return createHash8("sha256").update(JSON.stringify(parts2)).digest("hex");
-}
-var stable = (prefix, ...parts2) => "pdk_" + prefix + "_" + hash2(...parts2).slice(0, 24);
-var currentId = "pdk_current";
-var historyHeading = "pdk_history_heading";
-function locate(snapshot2, target) {
-  const { project } = snapshot2;
-  if (project.id !== target.projectId) throw new Error("\u5F53\u524D\u5DE5\u7A0B\u4E0E\u7ED1\u5B9A\u7684\u5DE5\u7A0B\u4E0D\u7B26\u3002");
-  const page = project.pages.find((item) => item.id === target.pageId);
-  if (page && (page.archived || page.kind && page.kind !== "document" || !Array.isArray(page.blocks))) {
-    throw new Error("\u529F\u80FD\u9875\u5DF2\u5F52\u6863\u6216\u4E0D\u662F\u666E\u901A\u6587\u6863\uFF0C\u65E0\u6CD5\u5199\u5165\u3002");
-  }
-  const resource = project.resources.find((item) => item.id === target.resourceId);
-  if (resource && (resource.archived || resource.type !== "smartTable" || !Array.isArray(resource.smartTable?.tables))) {
-    throw new Error("\u7ED1\u5B9A\u7684\u8D44\u6599\u4E0D\u662F\u667A\u80FD\u8868\u683C\u3002");
-  }
-  const tables = resource?.smartTable.tables ?? [];
-  for (const spec of definitions) {
-    const existing = tables.find((item) => item.id === spec.id);
-    if (!existing) continue;
-    for (const wanted of spec.fields) {
-      const found = existing.fields.find((f) => f.id === wanted.id);
-      if (!found || found.type !== wanted.type || wanted.recordLinkSettings && (found.recordLinkSettings?.tableId !== wanted.recordLinkSettings.tableId || Object.hasOwn(found.recordLinkSettings, "sourceResourceId")) || wanted.options?.some((option) => !found.options?.includes(option))) {
-        throw new Error("\u8FFD\u8E2A\u8868\u5B57\u6BB5\u4E0D\u517C\u5BB9\uFF0C\u8BF7\u68C0\u67E5 " + spec.title + " / " + wanted.title);
-      }
-    }
-  }
-  const blocks = page?.blocks ?? [];
-  return { page, blocks, resource, tables };
-}
-function template(target) {
-  return [
-    { id: "pdk_manual_heading", type: "heading", content: "\u529F\u80FD\u8BF4\u660E" },
-    { id: "pdk_manual", type: "markdown", content: "" },
-    { id: "pdk_current_heading", type: "heading", content: "\u5F53\u524D\u5B9E\u73B0\uFF08AI \u6458\u8981\uFF09" },
-    { id: currentId, type: "markdown", content: "" },
-    { id: "pdk_tracking", type: "smartTable", resourceId: target.resourceId },
-    { id: historyHeading, type: "heading", content: "\u5F00\u53D1\u5386\u7A0B" }
-  ];
-}
-var trackingName = "\u5F00\u53D1\u8DDF\u8E2A";
-function routeFor(snapshot2, target) {
-  const { page, resource, blocks } = locate(snapshot2, target);
-  const route = placement(snapshot2.project, {
-    title: target.module,
-    kinds: blocks.some((b) => b.type === "diagram") ? ["document", "graph"] : ["document"],
-    page,
-    parentId: target.parentPageId,
-    tracker: trackingName,
-    resource,
-    development: true,
-    defaultDirectory: target.pageId.startsWith("pdk_feature_") ? "\u7814\u53D1\u8BB0\u5F55" : void 0
-  });
-  if (route.summaryRequired && page && !page.summary?.trim())
-    throw Error("\u9879\u76EE AI \u5199\u5165\u89C4\u5219\u8981\u6C42\u6458\u8981\uFF0C\u8BF7\u5148\u4E3A\u5DF2\u6709\u529F\u80FD\u9875\u8865\u5145\u6458\u8981\u3002");
-  return route;
-}
-function resolveTarget(snapshot2, requested, options2) {
-  const { project } = snapshot2;
-  const target = { ...requested };
-  const pageNames = titleVariants(project, target.module, ["page", "document"]);
-  const matches = project.pages.filter((p) => p.id === target.pageId || pageNames.has(normalized(p.title)));
-  if (!matches.length && options2.joined) {
-    for (const p of project.pages) {
-      if (!p.blocks?.some((b) => b.id === "pdk_tracking")) continue;
-      const prefixes = (project.aiRules?.placements ?? []).map((r) => r.prefix).filter(Boolean);
-      for (const prefix of ["", ...prefixes]) {
-        if (!p.title.startsWith(prefix)) continue;
-        const module = p.title.slice(prefix.length);
-        if (module.endsWith(" \u7814\u53D1\u8BB0\u5F55") && p.id === "pdk_feature_" + hash2(project.id, module).slice(0, 20)) {
-          matches.push(p);
-          target.module = module;
-          break;
-        }
-      }
-    }
-  }
-  if (matches.length > 1) throw Error("\u5DF2\u6709\u540C\u540D\u6216\u591A\u4E2A\u5019\u9009\u529F\u80FD\u9875\uFF0C\u8BF7\u5148\u6838\u5BF9\u539F\u9875\u9762\u3002");
-  const [page] = matches;
-  if (!page && project.pages.some((p) => [...pageNames].some((title) => stem(title) === stem(p.title))))
-    throw Error("\u5DF2\u6709\u7591\u4F3C\u540C\u4E00\u6A21\u5757\u7684\u529F\u80FD\u9875\uFF0C\u8BF7\u6838\u5BF9\u539F\u4EF6\uFF0C\u907F\u514D\u53E6\u5EFA\u7248\u672C\u6216\u5907\u4EFD\u9875\u3002");
-  if (options2.bound && (!page || page.id !== target.pageId)) throw Error("\u5DF2\u7ED1\u5B9A\u7684\u529F\u80FD\u9875\u4E0D\u5B58\u5728\uFF0C\u8BF7\u6838\u5BF9\u539F\u4EF6\u3002");
-  const tracking = page?.blocks?.find((b) => b.id === "pdk_tracking");
-  if (page && page.id !== target.pageId) {
-    if (options2.pageId || !tracking?.resourceId)
-      throw Error("\u5DF2\u6709\u540C\u540D\u9875\u9762\uFF0C\u8BF7\u4F7F\u7528\u539F\u9875\u9762 ID \u6838\u5BF9\u7ED1\u5B9A\uFF0C\u4E0D\u80FD\u53E6\u5EFA\u526F\u672C\u3002");
-    target.pageId = page.id;
-  }
-  const trackerNames = titleVariants(project, trackingName, ["resource"]);
-  const embedded = new Set(project.pages.flatMap((p) => (p.blocks ?? []).filter((b) => b.id === "pdk_tracking" && b.type === "smartTable" && b.resourceId).map((b) => b.resourceId)));
-  const wanted = options2.resourceId ?? (options2.bound ? target.resourceId : tracking?.resourceId);
-  const resources = project.resources.filter((r) => r.id === (wanted ?? target.resourceId) || trackerNames.has(normalized(r.name)) || !wanted && embedded.has(r.id));
-  if (resources.length > 1 || wanted && resources.length && resources[0].id !== wanted)
-    throw Error("\u5DF2\u6709\u540C\u540D\u6216\u591A\u4E2A\u5019\u9009\u5F00\u53D1\u8DDF\u8E2A\u8868\uFF0C\u8BF7\u6838\u5BF9\u539F\u8D44\u6599 ID\u3002");
-  const [resource] = resources;
-  if (!resource && (options2.bound || tracking || !wanted && embedded.size))
-    throw Error("\u539F\u5F00\u53D1\u8DDF\u8E2A\u8868\u4E0D\u5B58\u5728\uFF0C\u8BF7\u68C0\u67E5\u5DF2\u6709\u5F15\u7528\u3002");
-  if (resource) {
-    if (!options2.resourceId && !options2.bound && !embedded.has(resource.id))
-      throw Error("\u5DF2\u6709\u540C\u540D\u8D44\u6599\uFF0C\u65E0\u6CD5\u786E\u8BA4\u5C5E\u4E8E Keeper\uFF0C\u8BF7\u6838\u5BF9\u539F\u8D44\u6599 ID\u3002");
-    target.resourceId = resource.id;
-  }
-  if (target.pageId !== requested.pageId || !options2.resourceId && resource && !options2.bound && !options2.pageId)
-    assertAutomaticTarget(snapshot2, target);
-  return target;
-}
-function assertAutomaticTarget(snapshot2, target) {
-  const { page, resource, tables } = locate(snapshot2, target);
-  const { pages, resources } = snapshot2.project;
-  const name = normalized;
-  const pageNames = titleVariants(snapshot2.project, target.module, ["page", "document"]);
-  const names = titleVariants(snapshot2.project, trackingName, ["resource"]);
-  if (resource?.name) names.add(name(resource.name));
-  if (pages.some((p) => p !== page && (p.id === target.pageId || pageNames.has(name(p.title)))) || resources.some((r) => r !== resource && (r.id === target.resourceId || names.has(name(r.name))))) {
-    throw Error("\u5DF2\u6709\u540C\u540D\u6216\u91CD\u590D\u7F16\u53F7\u7684\u9875\u9762\u6216\u8D44\u6599\uFF0C\u65E0\u6CD5\u81EA\u52A8\u7ED1\u5B9A\u3002");
-  }
-  if (page && (!pageNames.has(name(page.title)) || target.parentPageId && page.parentId !== target.parentPageId)) {
-    throw Error("\u5DF2\u6709\u529F\u80FD\u9875\u540D\u79F0\u6216\u4E0A\u7EA7\u9875\u9762\u4E0D\u7B26\uFF0C\u65E0\u6CD5\u81EA\u52A8\u7ED1\u5B9A\u3002");
-  }
-  const ancestors2 = /* @__PURE__ */ new Set([target.pageId]);
-  let parent = target.parentPageId ?? page?.parentId;
-  while (parent) {
-    const matches = pages.filter((p) => p.id === parent);
-    if (matches.length !== 1 || matches[0].archived || ancestors2.has(parent))
-      throw Error("\u4E0A\u7EA7\u9875\u9762\u4E0D\u5B58\u5728\u3001\u5DF2\u5F52\u6863\u6216\u5C42\u7EA7\u5F02\u5E38\uFF0C\u65E0\u6CD5\u81EA\u52A8\u7ED1\u5B9A\u3002");
-    ancestors2.add(parent);
-    parent = matches[0].parentId;
-  }
-  const expected = template(target);
-  const managed = /* @__PURE__ */ new Set();
-  for (const item of pages) {
-    const blocks = item.blocks ?? [];
-    const refs = blocks.filter((b) => b.resourceId === target.resourceId);
-    if (item !== page && !refs.length && item.resourceId !== target.resourceId) continue;
-    if (!resource || item.archived || item.kind && item.kind !== "document" || item.resourceId === target.resourceId || managed.has(item.id) || refs.length !== 1 || expected.some((spec) => {
-      const matches = blocks.filter((b) => b.id === spec.id);
-      const block = matches[0];
-      return matches.length !== 1 || block.type !== spec.type || (block.resourceId || "") !== (spec.resourceId || "") || spec.type === "heading" && block.content !== spec.content || spec.type === "markdown" && typeof block.content !== "string";
-    })) {
-      throw Error("\u5DF2\u6709\u9875\u9762\u7F3A\u5C11\u5B8C\u6574\u7684 Keeper \u6A21\u677F\u6216\u5B58\u5728\u5176\u4ED6\u9875\u9762\u5F15\u7528\uFF0C\u65E0\u6CD5\u81EA\u52A8\u7ED1\u5B9A\u3002");
-    }
-    managed.add(item.id);
-  }
-  if (!resource) return;
-  if (resource.archived || !managed.size) throw Error("\u5F00\u53D1\u8DDF\u8E2A\u8868\u5DF2\u5F52\u6863\u6216\u6CA1\u6709\u5BF9\u5E94\u7684 Keeper \u529F\u80FD\u9875\u3002");
-  for (const spec of definitions) {
-    const matches = tables.filter((t) => t.id === spec.id);
-    const table2 = matches[0];
-    if (matches.length !== 1 || !Array.isArray(table2.records) || spec.fields.some((field2) => {
-      const columns = table2.fields.filter((f) => f.id === field2.id);
-      return columns.length !== 1 || field2.recordLinkSettings && columns[0].recordLinkSettings?.multiple !== false;
-    })) {
-      throw Error("Keeper \u5F00\u53D1\u8DDF\u8E2A\u8868\u4E0D\u5B8C\u6574\u6216\u5173\u8054\u914D\u7F6E\u4E0D\u7B26\uFF0C\u65E0\u6CD5\u81EA\u52A8\u7ED1\u5B9A\u3002");
-    }
-    for (const { values } of table2.records) {
-      if ((values.pageId === target.pageId || name(values.module) === name(target.module)) && (!page || values.pageId !== target.pageId || values.module !== target.module)) {
-        throw Error("\u5F00\u53D1\u8DDF\u8E2A\u8868\u4E2D\u7684\u6A21\u5757\u548C\u529F\u80FD\u9875\u5BF9\u5E94\u5173\u7CFB\u4E0D\u7B26\uFF0C\u65E0\u6CD5\u81EA\u52A8\u7ED1\u5B9A\u3002");
-      }
-    }
-  }
-}
-function setupPlan(snapshot2, target) {
-  const { page, blocks, resource, tables } = locate(snapshot2, target);
-  const route = routeFor(snapshot2, target);
-  const steps = [...route.steps];
-  const missing2 = structuredClone(definitions.filter((spec) => !tables.some((item) => item.id === spec.id)));
-  if (!resource) {
-    const first = missing2.shift();
-    steps.push({
-      action: "smartTable.create",
-      args: {
-        id: target.resourceId,
-        name: route.name,
-        tableId: first.id,
-        tableTitle: first.title,
-        fields: first.fields,
-        views: first.views
-      }
-    });
-  }
-  if (missing2.length) {
-    const operations = missing2.map((table2) => ({ type: "table:add", table: table2 }));
-    operations.push({ type: "table:activate", tableId: resource?.smartTable.activeTableId ?? "tasks" });
-    steps.push({ action: "smartTable.edit", args: { resourceId: target.resourceId, operations } });
-  }
-  if (!page) {
-    if (target.parentPageId && !snapshot2.project.pages.some((item) => item.id === target.parentPageId && !item.archived)) {
-      throw new Error("\u627E\u4E0D\u5230\u53EF\u7528\u7684\u4E0A\u7EA7\u9875\u9762\u3002");
-    }
-    steps.push({
-      action: "page.create",
-      args: {
-        id: target.pageId,
-        title: route.title,
-        parentId: route.parentId,
-        ...route.summaryRequired && { summary: target.module + "\u7684\u5F53\u524D\u5B9E\u73B0\u3001\u4EFB\u52A1\u548C\u5F00\u53D1\u5386\u7A0B\u3002" },
-        blocks: template(target)
-      }
-    });
-  } else {
-    for (const block of template(target)) {
-      const existing = blocks.find((item) => item.id === block.id);
-      if (!existing) steps.push({ action: "block.add", args: { pageId: page.id, ...block } });
-      else if (existing.type !== block.type || (existing.resourceId || "") !== (block.resourceId || "")) {
-        throw new Error("\u5DF2\u6709\u529F\u80FD\u9875\u7684\u5185\u5BB9\u5757\u4E0E\u7ED1\u5B9A\u4E0D\u7B26\uFF0C\u8BF7\u6838\u5BF9\u76EE\u6807\u3002");
-      }
-    }
-  }
-  return { steps, reasons: [] };
-}
-function trackingData(snapshot2, target) {
-  const { page, blocks, tables } = locate(snapshot2, target);
-  const current = blocks.find((block) => block.id === currentId && block.type === "markdown");
-  if (!page || !current || typeof current.content !== "string" || !blocks.some(
-    (block) => block.id === "pdk_tracking" && block.type === "smartTable" && block.resourceId === target.resourceId
-  ) || !blocks.some((block) => block.id === historyHeading && block.type === "heading") || !definitions.every((spec) => tables.some((item) => item.id === spec.id))) {
-    throw new Error("\u7ED1\u5B9A\u7684\u529F\u80FD\u9875\u6216\u5F00\u53D1\u8DDF\u8E2A\u8868\u4E0D\u5B8C\u6574\uFF0C\u8BF7\u91CD\u65B0\u68C0\u67E5\u7ED1\u5B9A\u3002");
-  }
-  const rows = (id2) => tables.find((table2) => table2.id === id2).records;
-  return {
-    page,
-    blocks,
-    current: current.content,
-    tasks: rows("tasks"),
-    events: rows("events"),
-    artifacts: rows("artifacts")
-  };
-}
-function sameActor(actor, name, id2) {
-  return actor.nickname === name && (actor.userId || "") === (id2 || "");
-}
-var newest = (a, b) => (Date.parse(b.values.at) || 0) - (Date.parse(a.values.at) || 0);
-function sameTask(a, b) {
-  return a.values.pageId === b.values.pageId && a.values.taskId === b.values.taskId && a.values.taskLink?.length === 1 && b.values.taskLink?.length === 1 && a.values.taskLink[0] === b.values.taskLink[0];
-}
-function eventLinks(events, artifacts) {
-  const byId = new Map(events.map((row) => [row.id, row]));
-  const outputs = /* @__PURE__ */ new Map();
-  const corrections = /* @__PURE__ */ new Map();
-  for (const row of artifacts) {
-    const link3 = row.values.eventLink;
-    const event = link3?.length === 1 && byId.get(link3[0]);
-    if (!event || event.values.eventId !== row.values.eventId || !sameTask(event, row)) continue;
-    if (!outputs.has(event.id)) outputs.set(event.id, []);
-    outputs.get(event.id).push(row);
-  }
-  for (const row of events.filter((r) => r.values.corrects).sort(newest)) {
-    const source = byId.get(stable("event", row.values.corrects));
-    if (!source || source.values.eventId !== row.values.corrects || !sameTask(row, source) || source.id === row.id || corrections.has(source.id))
-      continue;
-    corrections.set(source.id, row);
-  }
-  return { outputs, corrections };
-}
-var clip = (text, limit) => text.length <= limit ? text : text.slice(0, limit - 1) + "\u2026";
-var dayOf = (at) => new Date(Date.parse(at) + 8 * 36e5).toISOString().slice(0, 10);
-function appendHistory(steps, blocks, events, target, event, actor) {
-  const lines = [dayOf(event.at), actor.nickname, kindLabels[event.kind], event.taskId, event.summary];
-  const line = "- " + clip(lines.map((text) => text.replace(/\s+/g, " ").trim()).join(" \xB7 "), 500).replace(/[\\[\]*_~`<>]/g, "\\$&");
-  const last = events.find((row) => row.values.historyId)?.values;
-  const tail = blocks.find((block) => block.id === last?.historyId && block.id.startsWith("pdk_log_"));
-  if (tail?.type === "markdown" && typeof tail.content === "string" && tail.content.length + line.length < 8e3 && hash2(tail.content) === last?.historyHash) {
-    const content = tail.content + "\n" + line;
-    steps.push({ action: "block.update", args: { pageId: target.pageId, blockId: tail.id, patch: { content } } });
-    return { historyId: tail.id, historyHash: hash2(content) };
-  }
-  if (blocks.length >= 249) return {};
-  const id2 = stable("log", target.pageId, event.id);
-  if (blocks.some((block) => block.id === id2)) throw new Error("\u5F00\u53D1\u5386\u7A0B\u5DF2\u6709\u540C\u7F16\u53F7\u5185\u5BB9\uFF0C\u8BF7\u6838\u5BF9\u8BB0\u5F55\u3002");
-  steps.push({ action: "block.add", args: { pageId: target.pageId, id: id2, type: "markdown", content: line } });
-  return { historyId: id2, historyHash: hash2(line) };
-}
-function taskStatus(event, prior) {
-  if (prior === "\u5DF2\u9A8C\u6536") return prior;
-  if (event.blocker || event.kind === "blocker") return "\u963B\u585E\u4E2D";
-  if (event.kind === "acceptance") return "\u5DF2\u9A8C\u6536";
-  if (event.kind === "delivery" || prior === "\u5F85\u9A8C\u6536") return "\u5F85\u9A8C\u6536";
-  return "\u8FDB\u884C\u4E2D";
-}
-function progressPlan(snapshot2, target, event, confirmed) {
-  routeFor(snapshot2, target);
-  const { page, blocks, current, tasks, events, artifacts } = trackingData(snapshot2, target);
-  const { actor } = snapshot2;
-  const { module, pageId, resourceId } = target;
-  const steps = [], reasons = [];
-  const { id: id2, at, kind, task, taskId, summary: summary2, details, verification, evidence, next: next2, blocker: blocker2, corrects } = event;
-  const eventRowId = stable("event", id2);
-  const fingerprint2 = (eventId2) => hash2(
-    pageId,
-    actor.authProvider,
-    actor.userId || actor.nickname,
-    eventId2,
-    kind,
-    task,
-    taskId,
-    summary2,
-    details,
-    verification,
-    evidence,
-    next2,
-    blocker2,
-    event.current,
-    corrects ?? "",
-    event.artifacts.map((item) => [item.name, item.version, item.reference])
-  );
-  const digest = fingerprint2(id2);
-  const existing = events.filter((row) => row.id === eventRowId || row.values.eventId === id2);
-  if (existing.length) {
-    if (existing.length !== 1 || existing[0].id !== eventRowId || existing[0].values.digest !== digest) {
-      throw new Error("\u8BB0\u5F55\u7F16\u53F7\u5DF2\u7528\u4E8E\u5176\u4ED6\u5185\u5BB9\uFF0C\u8BF7\u6838\u5BF9\u540E\u4F7F\u7528\u65B0\u7684\u7F16\u53F7\u3002");
-    }
-    return { steps, reasons, duplicate: true };
-  }
-  const local = events.filter((row) => row.values.pageId === pageId).reverse().sort(newest);
-  if (local.some((row) => row.values.module && row.values.module !== module))
-    reasons.push("\u7ED1\u5B9A\u7684\u529F\u80FD\u9875\u5DF2\u6709\u5176\u4ED6\u6A21\u5757\u7684\u5F00\u53D1\u8BB0\u5F55");
-  if (kind === "correction" && !corrects) throw new Error("\u66F4\u6B63\u65F6\u8BF7\u63D0\u4F9B\u539F\u8BB0\u5F55\u7F16\u53F7\u3002");
-  const matches = tasks.filter(
-    (row) => row.values.taskId === taskId && (row.values.pageId === pageId || !row.values.pageId && row.values.module === module)
-  );
-  if (matches.length > 1) throw new Error("\u529F\u80FD\u6A21\u5757\u5185\u5B58\u5728\u91CD\u590D\u4EFB\u52A1\u53F7\uFF0C\u8BF7\u5148\u6838\u5BF9\u4EFB\u52A1\u3002");
-  const prior = matches[0];
-  const last = local.find((row) => row.values.taskId === taskId);
-  const previous = last?.values;
-  if (prior && last && previous && !corrects && !["decision", "acceptance"].includes(kind) && typeof previous.eventId === "string" && last.id === stable("event", previous.eventId) && previous.taskLink?.length === 1 && previous.taskLink[0] === prior.id && sameActor(actor, previous.actor, previous.actorId) && previous.provider === actor.authProvider && (!event.current || current === event.current) && previous.digest === fingerprint2(previous.eventId)) {
-    return { steps, reasons, duplicate: true, duplicateOf: previous.eventId };
-  }
-  const taskRowId = prior?.id ?? stable("task", pageId, taskId);
-  if (!prior && tasks.some((row) => row.id === taskRowId)) throw new Error("\u4EFB\u52A1\u53F7\u5DF2\u88AB\u624B\u52A8\u4FEE\u6539\uFF0C\u8BF7\u6838\u5BF9\u73B0\u6709\u4EFB\u52A1\u3002");
-  if (corrects) {
-    const source = local.find(
-      (row) => row.id === stable("event", corrects) && row.values.eventId === corrects && row.values.taskId === taskId
-    );
-    if (!source || !prior || source.values.taskLink?.length !== 1 || source.values.taskLink[0] !== prior.id) {
-      throw new Error("\u627E\u4E0D\u5230\u6B64\u4EFB\u52A1\u4E0B\u8981\u66F4\u6B63\u7684\u539F\u8BB0\u5F55\u3002");
-    }
-    if (local.some((row) => row.values.corrects === corrects)) throw new Error("\u8BE5\u8BB0\u5F55\u5DF2\u6709\u66F4\u6B63\uFF0C\u8BF7\u5F15\u7528\u6700\u65B0\u66F4\u6B63\u8BB0\u5F55\u3002");
-    if (!sameActor(actor, source.values.actor, source.values.actorId)) reasons.push("\u66F4\u6B63\u6D89\u53CA\u5176\u4ED6\u6210\u5458\u7684\u5F00\u53D1\u8BB0\u5F55");
-  }
-  const operations = [];
-  const common = { at, day: dayOf(at), taskId, module, pageId };
-  const author = { actor: actor.nickname, actorId: actor.userId ?? "", provider: actor.authProvider };
-  const stale = Boolean(corrects) || prior && Date.parse(prior.values.at) > Date.parse(at);
-  const status = stale ? prior.values.status : taskStatus(event, prior?.values.status);
-  const changes = { ...common, status, summary: summary2, next: next2, blocker: status === "\u963B\u585E\u4E2D" ? blocker2 || summary2 : "" };
-  if (!prior) {
-    operations.push({
-      type: "record:add",
-      tableId: "tasks",
-      record: { id: taskRowId, values: { ...changes, task, owner: actor.nickname, ownerId: actor.userId ?? "" } }
-    });
-  } else if (prior.values.status !== "\u5DF2\u9A8C\u6536" && !stale) {
-    if (!sameActor(actor, prior.values.owner, prior.values.ownerId)) reasons.push("\u66F4\u65B0\u5176\u4ED6\u6210\u5458\u8D1F\u8D23\u7684\u4EFB\u52A1");
-    const previous2 = local.find((row) => row.values.taskId === taskId && !row.values.corrects)?.values;
-    if (previous2 && !sameActor(actor, previous2.actor, previous2.actorId)) reasons.push("\u66F4\u65B0\u5176\u4ED6\u6210\u5458\u6700\u8FD1\u7EF4\u62A4\u7684\u4EFB\u52A1\u8FDB\u5C55");
-    if (!previous2 || ["at", "day", "module", "pageId", "summary", "next", "blocker", "status"].some(
-      (key) => (prior.values[key] || "") !== (previous2[key] || "")
-    )) {
-      reasons.push("\u4EFB\u52A1\u8FDB\u5C55\u5DF2\u7531\u4EBA\u5DE5\u7EF4\u62A4\u6216\u4E0E\u6700\u8FD1\u8BB0\u5F55\u4E0D\u4E00\u81F4");
-    }
-    operations.push({ type: "record:update", tableId: "tasks", recordId: taskRowId, values: changes });
-  }
-  const lastSummary = local.find((row) => !row.values.corrects && row.values.current)?.values;
-  const isLatest = !stale && (!lastSummary || !(Date.parse(lastSummary.at) > Date.parse(at)));
-  const updateCurrent = isLatest && !!event.current && event.current !== current;
-  if (updateCurrent) {
-    if (current !== (lastSummary?.current ?? "")) reasons.push("AI \u6458\u8981\u5DF2\u88AB\u624B\u52A8\u4FEE\u6539");
-    if (lastSummary && !sameActor(actor, lastSummary.actor, lastSummary.actorId))
-      reasons.push("\u66F4\u65B0\u5176\u4ED6\u6210\u5458\u7684 AI \u6458\u8981");
-    if (page.updatedBy && page.updatedBy !== actor.nickname) reasons.push("\u66F4\u65B0\u5176\u4ED6\u6210\u5458\u6700\u8FD1\u7EF4\u62A4\u7684\u529F\u80FD\u9875");
-    steps.push({ action: "block.update", args: { pageId, blockId: currentId, patch: { content: event.current } } });
-  }
-  const history = appendHistory(steps, blocks, local, target, event, actor);
-  const eventValues = {
-    ...common,
-    ...author,
-    ...history,
-    task,
-    taskLink: [taskRowId],
-    eventId: id2,
-    digest,
-    kind,
-    category: kindLabels[kind],
-    status,
-    summary: summary2,
-    details,
-    verification,
-    evidence: evidence.join("\n"),
-    next: next2,
-    blocker: blocker2 || (kind === "blocker" ? summary2 : ""),
-    current: updateCurrent || corrects ? event.current : "",
-    corrects: corrects ?? "",
-    confirmed
-  };
-  operations.push({ type: "record:add", tableId: "events", record: { id: eventRowId, values: eventValues } });
-  const outputs = /* @__PURE__ */ new Map();
-  for (const { name, version: version2, reference } of event.artifacts) {
-    const artifactId = stable("artifact", id2, name, version2, reference);
-    if (artifacts.some((row) => row.id === artifactId)) throw new Error("\u4EA4\u4ED8\u6210\u679C\u7F16\u53F7\u5DF2\u4F7F\u7528\uFF0C\u8BF7\u6838\u5BF9\u539F\u8BB0\u5F55\u3002");
-    outputs.set(artifactId, {
-      id: artifactId,
-      values: {
-        ...common,
-        ...author,
-        name,
-        version: version2,
-        reference,
-        eventId: id2,
-        taskLink: [taskRowId],
-        eventLink: [eventRowId]
-      }
-    });
-  }
-  if (outputs.size) operations.push({ type: "record:addMany", tableId: "artifacts", records: [...outputs.values()] });
-  steps.push({ action: "smartTable.edit", args: { resourceId, operations } });
-  return { steps, reasons };
-}
-function readContext(snapshot2, target, taskId) {
-  const { blocks, current, tasks, events, artifacts } = trackingData(snapshot2, target);
-  const local = (row) => row.values.pageId === target.pageId && (!taskId || row.values.taskId === taskId);
-  const { outputs, corrections } = eventLinks(events, artifacts);
-  const values = (row, keys) => Object.fromEntries(keys.map((key) => [key, clip(String(row.values[key] ?? ""), 400)]));
-  const recent = (rows) => rows.filter(local).reverse().sort(newest);
-  const records = recent(events);
-  const manual = blocks.find((block) => block.id === "pdk_manual" && block.type === "markdown");
-  return {
-    module: target.module,
-    pageId: target.pageId,
-    resourceId: target.resourceId,
-    revision: snapshot2.project.revision,
-    current: clip(current, 3e3),
-    manual: clip(manual?.content ?? "", 2e3),
-    tasks: recent(tasks).slice(0, 12).map((row) => values(row, ["taskId", "task", "owner", "ownerId", "status", "summary", "blocker", "next", "at"])),
-    events: records.slice(0, 8).map((row) => ({
-      ...values(row, [
-        "eventId",
-        "at",
-        "taskId",
-        "actor",
-        "actorId",
-        "provider",
-        "kind",
-        "summary",
-        "verification",
-        "evidence",
-        "corrects"
-      ]),
-      correctedBy: corrections.get(row.id)?.values.eventId
-    })),
-    artifacts: records.flatMap((row) => outputs.get(row.id) ?? []).slice(0, 5).map((row) => values(row, ["eventId", "at", "taskId", "name", "version", "reference"]))
-  };
-}
-
 // src/development/transport.ts
-import { createHash as createHash9 } from "node:crypto";
-import { lstat as lstat10, readFile as readFile3, realpath as realpath7 } from "node:fs/promises";
+import { createHash as createHash8 } from "node:crypto";
+import { lstat as lstat10, readFile as readFile4, realpath as realpath8 } from "node:fs/promises";
 import { homedir as homedir4 } from "node:os";
-import { basename as basename5, dirname as dirname6, isAbsolute as isAbsolute5, join as join8, resolve as resolve6 } from "node:path";
+import { basename as basename5, dirname as dirname7, isAbsolute as isAbsolute6, join as join8, resolve as resolve6 } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // node_modules/zod/v4/core/core.js
@@ -23929,7 +23353,7 @@ function timeSource(args) {
   const regex = typeof args.precision === "number" ? args.precision === -1 ? `${hhmm}` : args.precision === 0 ? `${hhmm}:[0-5]\\d` : `${hhmm}:[0-5]\\d\\.\\d{${args.precision}}` : `${hhmm}(?::[0-5]\\d(?:\\.\\d+)?)?`;
   return regex;
 }
-function time2(args) {
+function time(args) {
   return new RegExp(`^${timeSource(args)}$`);
 }
 function datetime(args) {
@@ -24607,7 +24031,7 @@ var $ZodISODate = /* @__PURE__ */ $constructor("$ZodISODate", (inst, def) => {
   $ZodStringFormat.init(inst, def);
 });
 var $ZodISOTime = /* @__PURE__ */ $constructor("$ZodISOTime", (inst, def) => {
-  def.pattern ?? (def.pattern = time2(def));
+  def.pattern ?? (def.pattern = time(def));
   $ZodStringFormat.init(inst, def);
 });
 var $ZodISODuration = /* @__PURE__ */ $constructor("$ZodISODuration", (inst, def) => {
@@ -27209,7 +26633,7 @@ __export(iso_exports2, {
   date: () => date2,
   datetime: () => datetime2,
   duration: () => duration3,
-  time: () => time3
+  time: () => time2
 });
 var ZodISODateTime = /* @__PURE__ */ $constructor("ZodISODateTime", (inst, def) => {
   $ZodISODateTime.init(inst, def);
@@ -27229,7 +26653,7 @@ var ZodISOTime = /* @__PURE__ */ $constructor("ZodISOTime", (inst, def) => {
   $ZodISOTime.init(inst, def);
   ZodStringFormat.init(inst, def);
 });
-function time3(params) {
+function time2(params) {
   return _isoTime(ZodISOTime, params);
 }
 var ZodISODuration = /* @__PURE__ */ $constructor("ZodISODuration", (inst, def) => {
@@ -27397,7 +26821,7 @@ var ZodString2 = /* @__PURE__ */ $constructor("ZodString", (inst, def) => {
   inst.e164 = (params) => inst.check(_e164(ZodE164, params));
   inst.datetime = (params) => inst.check(datetime2(params));
   inst.date = (params) => inst.check(date2(params));
-  inst.time = (params) => inst.check(time3(params));
+  inst.time = (params) => inst.check(time2(params));
   inst.duration = (params) => inst.check(duration3(params));
 });
 function string2(params) {
@@ -30277,19 +29701,19 @@ function parseNullableDef(def, refs) {
     };
   }
   if (refs.target === "openApi3") {
-    const base2 = parseDef(def.innerType._def, {
+    const base3 = parseDef(def.innerType._def, {
       ...refs,
       currentPath: [...refs.currentPath]
     });
-    if (base2 && "$ref" in base2)
-      return { allOf: [base2], nullable: true };
-    return base2 && { ...base2, nullable: true };
+    if (base3 && "$ref" in base3)
+      return { allOf: [base3], nullable: true };
+    return base3 && { ...base3, nullable: true };
   }
-  const base = parseDef(def.innerType._def, {
+  const base2 = parseDef(def.innerType._def, {
     ...refs,
     currentPath: [...refs.currentPath, "anyOf", "0"]
   });
-  return base && { anyOf: [base, { type: "null" }] };
+  return base2 && { anyOf: [base2, { type: "null" }] };
 }
 
 // node_modules/zod-to-json-schema/dist/esm/parsers/number.js
@@ -31693,8 +31117,8 @@ var Protocol = class {
 function isPlainObject2(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
-function mergeCapabilities(base, additional) {
-  const result = { ...base };
+function mergeCapabilities(base2, additional) {
+  const result = { ...base2 };
   for (const key in additional) {
     const k = key;
     const addValue = additional[k];
@@ -32693,20 +32117,21 @@ var StdioClientTransport = class {
 
 // src/development/transport.ts
 var allowed = /* @__PURE__ */ new Set(["page.create", "block.add", "block.update", "smartTable.create", "smartTable.edit"]);
-var missing = "\u672A\u627E\u5230\u53EF\u4FE1\u7684\u7EDC\u7B80 MCP\uFF0C\u8BF7\u5B89\u88C5\u5B98\u65B9\u63D2\u4EF6\u6216\u7531\u672C\u673A\u7528\u6237\u8BBE\u7F6E KEEPER_LUOJIAN_MCP \u6307\u5411\u5176 dist/server.cjs\u3002";
-var invalid = "\u7EDC\u7B80 MCP \u8FD4\u56DE\u7684\u6570\u636E\u4E0D\u5B8C\u6574\u6216\u4E0E\u76EE\u6807\u5DE5\u7A0B\u4E0D\u7B26\uFF0C\u5DF2\u505C\u6B62\u540C\u6B65\u3002";
+var missing2 = "\u672A\u627E\u5230\u53EF\u4FE1\u7684\u7EDC\u7B80 MCP\uFF0C\u8BF7\u5B89\u88C5\u5B98\u65B9\u63D2\u4EF6\u6216\u7531\u672C\u673A\u7528\u6237\u8BBE\u7F6E KEEPER_LUOJIAN_MCP \u6307\u5411\u5176 dist/server.cjs\u3002";
+var invalid2 = "\u7EDC\u7B80 MCP \u8FD4\u56DE\u7684\u6570\u636E\u4E0D\u5B8C\u6574\u6216\u4E0E\u76EE\u6807\u5DE5\u7A0B\u4E0D\u7B26\uFF0C\u5DF2\u505C\u6B62\u540C\u6B65\u3002";
 var conflict = "\u7EDC\u7B80\u5DE5\u7A0B\u4FEE\u8BA2\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u5E76\u9884\u6F14\u3002";
 var denied = "\u8BF7\u5148\u5728\u672C\u673A\u7EDC\u7B80 MCP \u4E2D\u4EE5\u672C\u4EBA\u8EAB\u4EFD\u5B8C\u6210\u76EE\u6807\u5DE5\u7A0B\u7684\u7F16\u8F91\u6388\u6743\u3002";
 var uncertain = "\u672A\u80FD\u6838\u5B9E\u7EDC\u7B80\u5199\u5165\u56DE\u6267\uFF0C\u8BF7\u5148\u6838\u5BF9\u5DE5\u7A0B\u4E2D\u7684\u4E8B\u4EF6\u8BB0\u5F55\uFF0C\u907F\u514D\u91CD\u590D\u63D0\u4EA4\u3002";
 var unavailable = "\u65E0\u6CD5\u8FDE\u63A5\u7EDC\u7B80 MCP\uFF0C\u8BF7\u68C0\u67E5\u672C\u673A\u914D\u7F6E\u3001\u670D\u52A1\u5730\u5740\u548C\u8BC1\u4E66\u3002";
 var releases = /* @__PURE__ */ new Map([
+  ["1.2.0", "fd9ef6e408f1351846148d33fa9e29620e3364abe1677f9bef83c5aa3864852a"],
   ["1.1.0", "aaf18a0fdd298ac98515d151fee85b78a75678386973bdf66970973c5ce55549"],
   ["1.0.4", "41a2e891bb9ed601905378c799f75c4a9504c5128fdb56d5640c3c3addb3e22d"],
   ["1.0.3", "3e5f340ac12dca80bfd9f0e664079941d1b52cbd4b1ea02260e1274ae5e151db"]
 ]);
 async function installedEntry() {
   const selected2 = process.env.KEEPER_LUOJIAN_MCP;
-  const here = dirname6(fileURLToPath(import.meta.url));
+  const here = dirname7(fileURLToPath(import.meta.url));
   const plugin = resolve6(here, basename5(here) === "dist" ? ".." : "../..");
   const cache = join8(homedir4(), ".codex", "plugins", "cache", "project-design", "luojian-mcp");
   const candidates = selected2 !== void 0 ? [selected2] : [
@@ -32715,31 +32140,31 @@ async function installedEntry() {
     resolve6(plugin, "../../plugins/luojian-mcp/dist/server.cjs")
   ];
   for (const file of candidates) {
-    if (!isAbsolute5(file) || basename5(file) !== "server.cjs" || basename5(dirname6(file)) !== "dist") continue;
+    if (!isAbsolute6(file) || basename5(file) !== "server.cjs" || basename5(dirname7(file)) !== "dist") continue;
     try {
-      const root = dirname6(dirname6(file));
+      const root = dirname7(dirname7(file));
       const info = await lstat10(file);
-      if (!info.isFile() || info.size > 16 * 1024 * 1024 || !info.size || await realpath7(file) !== join8(await realpath7(root), "dist", "server.cjs"))
+      if (!info.isFile() || info.size > 16 * 1024 * 1024 || !info.size || await realpath8(file) !== join8(await realpath8(root), "dist", "server.cjs"))
         continue;
-      const manifest2 = JSON.parse(await readFile3(join8(root, ".codex-plugin", "plugin.json"), "utf8"));
+      const manifest2 = JSON.parse(await readFile4(join8(root, ".codex-plugin", "plugin.json"), "utf8"));
       if (manifest2.name !== "luojian-mcp" || manifest2.author?.name !== "EverfIRE") continue;
-      if (!selected2 && releases.get(manifest2.version) !== createHash9("sha256").update(await readFile3(file)).digest("hex"))
+      if (!selected2 && releases.get(manifest2.version) !== createHash8("sha256").update(await readFile4(file)).digest("hex"))
         continue;
-      return await realpath7(file);
+      return await realpath8(file);
     } catch {
     }
   }
-  throw new Error(missing);
+  throw new Error(missing2);
 }
 function data(value) {
-  if (typeof value !== "object" || !value || Array.isArray(value)) throw new Error(invalid);
+  if (typeof value !== "object" || !value || Array.isArray(value)) throw new Error(invalid2);
   return value;
 }
 function object3(text) {
   try {
     return data(JSON.parse(text));
   } catch {
-    throw new Error(invalid);
+    throw new Error(invalid2);
   }
 }
 function toolError(value) {
@@ -32758,7 +32183,7 @@ async function invoke(client, name, args = {}) {
     throw new Error(name === "apply_changes" ? uncertain : unavailable);
   });
   const item = Array.isArray(response.content) && response.content.length === 1 && response.content[0];
-  if (item?.type !== "text" || typeof item.text !== "string") throw new Error(invalid);
+  if (item?.type !== "text" || typeof item.text !== "string") throw new Error(invalid2);
   if (response.isError && name === "connection") throw new Error(unavailable);
   const value = object3(item.text);
   if (response.isError) {
@@ -32785,7 +32210,7 @@ async function readProject(client, projectId, revision, resourceCount) {
       break;
     }
     if (page.offset !== offset || typeof page.jsonChunk !== "string" || !page.jsonChunk.length || typeof page.total !== "number" || !Number.isSafeInteger(page.total) || page.total > 32 * 1024 * 1024 || total !== void 0 && total !== page.total || chunks.length >= 1024)
-      throw new Error(invalid);
+      throw new Error(invalid2);
     total = page.total;
     offset += page.jsonChunk.length;
     chunks.push(page.jsonChunk);
@@ -32793,7 +32218,7 @@ async function readProject(client, projectId, revision, resourceCount) {
       envelope = object3(chunks.join(""));
       break;
     }
-    if (offset >= total || page.nextOffset !== offset) throw new Error(invalid);
+    if (offset >= total || page.nextOffset !== offset) throw new Error(invalid2);
   }
   const project = data(envelope.project);
   if (!project.aiRules && envelope.editingGuide) {
@@ -32802,13 +32227,15 @@ async function readProject(client, projectId, revision, resourceCount) {
   }
   if (project.resources === void 0 && (resourceCount === 0 || resourceCount === void 0)) project.resources = [];
   if (envelope.projectId !== projectId || envelope.revision !== revision || project.id !== projectId || project.revision !== revision || typeof project.name !== "string" || !Array.isArray(project.pages) || !Array.isArray(project.resources) || resourceCount !== void 0 && resourceCount !== project.resources.length)
-    throw new Error(invalid);
+    throw new Error(invalid2);
   return project;
 }
-async function openSession(client, projectId, expected) {
+async function openSession(client, projectId, expected, selection) {
   const connection = await invoke(client, "connection");
   if (typeof connection.url !== "string" || connection.projectId && connection.projectId !== projectId)
-    throw new Error(invalid);
+    throw new Error(invalid2);
+  if (selection && (selection.scoped || connection.profileRevision !== void 0) && connection.profileRevision !== selection.revision)
+    throw Error("\u7EDC\u7B80 MCP \u672A\u4F7F\u7528\u5F53\u524D\u914D\u7F6E\uFF0C\u8BF7\u66F4\u65B0\u63D2\u4EF6\u5E76\u68C0\u67E5\u76EE\u6807\u3002");
   const origin = connection.url;
   if (expected && origin !== expected.origin) throw new Error("\u7EDC\u7B80\u670D\u52A1\u5730\u5740\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u7ED1\u5B9A\u3002");
   const workspaceId = (await invoke(client, "workspace", { pointer: "/workspaceId" })).data;
@@ -32817,7 +32244,7 @@ async function openSession(client, projectId, expected) {
   }
   const joined = await invoke(client, "join_project", { projectId });
   if (joined.projectId !== projectId || typeof joined.revision !== "number" || !Number.isSafeInteger(joined.revision) || joined.revision < 0)
-    throw new Error(invalid);
+    throw new Error(invalid2);
   if (joined.role !== "editor" || joined.readOnlyProfile !== false || typeof joined.nickname !== "string" || !joined.nickname.trim() || joined.authProvider !== void 0 && joined.authProvider !== "wps")
     throw new Error(denied);
   const access = data(joined.access);
@@ -32848,8 +32275,9 @@ async function openSession(client, projectId, expected) {
       };
       const preview = await invoke(client, "preview_changes", args);
       if (preview.projectId !== projectId || preview.requestId !== requestId || preview.dryRun !== true || preview.applied !== false || preview.revision !== revision)
-        throw new Error(invalid);
+        throw new Error(invalid2);
       await beforeWrite?.();
+      await selection?.check();
       const receipt3 = await invoke(client, "apply_changes", args);
       if (receipt3.projectId !== projectId || receipt3.requestId !== requestId || receipt3.dryRun !== false || receipt3.applied !== true || receipt3.revision !== revision + 1)
         throw new Error(uncertain);
@@ -32857,7 +32285,7 @@ async function openSession(client, projectId, expected) {
     }
   };
 }
-async function withLuojian(projectId, expected, operation) {
+async function withLuojian(projectId, expected, operation, selection) {
   if (!/^[A-Za-z_][A-Za-z0-9_-]{0,63}$/.test(projectId)) throw new Error("\u7EDC\u7B80\u9879\u76EE\u7F16\u53F7\u65E0\u6548\u3002");
   const file = await installedEntry();
   const [major, minor] = process.versions.node.split(".").map(Number);
@@ -32865,27 +32293,876 @@ async function withLuojian(projectId, expected, operation) {
     throw new Error("\u672C\u673A\u7EDC\u7B80 MCP \u9700\u8981 Node.js 22.13 \u6216\u66F4\u9AD8\u7248\u672C\uFF0C\u5EFA\u8BAE\u4F7F\u7528 Node.js 24\u3002");
   const env = { LUOJIAN_MCP_BROWSER: "manual" };
   if (process.env.LUOJIAN_CONFIG) {
-    if (!isAbsolute5(process.env.LUOJIAN_CONFIG)) throw new Error("\u8BF7\u4E3A\u7EDC\u7B80 MCP \u914D\u7F6E\u6587\u4EF6\u4F7F\u7528\u7EDD\u5BF9\u8DEF\u5F84\u3002");
+    if (!isAbsolute6(process.env.LUOJIAN_CONFIG)) throw new Error("\u8BF7\u4E3A\u7EDC\u7B80 MCP \u914D\u7F6E\u6587\u4EF6\u4F7F\u7528\u7EDD\u5BF9\u8DEF\u5F84\u3002");
     env.LUOJIAN_CONFIG = process.env.LUOJIAN_CONFIG;
+  }
+  if (selection) {
+    if (!env.LUOJIAN_CONFIG) for (const name of profileEnvNames) {
+      const value = process.env[name];
+      if (value !== void 0) env[name] = value;
+    }
+    if (selection.root) env.LUOJIAN_CONTEXT_ROOT = selection.root;
+    if (selection.sessionId) env.LUOJIAN_CONTEXT_SESSION = selection.sessionId;
+    env.LUOJIAN_PROFILE_IDENTITY = selection.identity;
   }
   const transport = new StdioClientTransport({
     command: process.execPath,
     args: [file],
-    cwd: dirname6(dirname6(file)),
+    cwd: dirname7(dirname7(file)),
     stderr: "ignore",
     env
   });
-  const client = new Client({ name: "project-design-keeper", version: "1.4.0" });
+  const client = new Client({ name: "project-design-keeper", version: "1.5.0" });
   try {
     await client.connect(transport, { timeout: 2e4 }).catch(() => {
       throw new Error(unavailable);
     });
-    if (client.getServerVersion()?.name !== "luojian-mcp") throw new Error(missing);
-    return await operation(await openSession(client, projectId, expected));
+    if (client.getServerVersion()?.name !== "luojian-mcp") throw new Error(missing2);
+    return await operation(await openSession(client, projectId, expected, selection));
   } finally {
     await client.close().catch(() => {
     });
   }
+}
+
+// src/development/profile.ts
+async function developmentProfile(context, settings) {
+  const { namespace, view, identity } = await resolveProfile(context);
+  const store = developmentStore(namespace ? join9(homedir5(), ".config", "project-design-keeper", "development", namespace) : void 0);
+  const check2 = async () => {
+    const current = await resolveProfile(context);
+    if (current.view.revision !== view.revision || current.identity !== identity)
+      throw Error("\u7EDC\u7B80\u914D\u7F6E\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u68C0\u67E5\u76EE\u6807\u3002");
+  };
+  const readMode = async () => {
+    await check2();
+    const mode = await settings();
+    return { ...mode, hookEnabled: view.effective.hookEnabled, revision: hash([mode.revision, view.revision]) };
+  };
+  const online = async (id2, expected, run) => {
+    await check2();
+    if (view.effective.projectId && view.effective.projectId !== id2)
+      throw Error("\u76EE\u6807\u5DE5\u7A0B\u4E0E\u5F53\u524D\u7EDC\u7B80\u914D\u7F6E\u4E0D\u7B26\u3002");
+    return withLuojian(id2, expected, run, {
+      ...context,
+      identity,
+      revision: view.revision,
+      scoped: !!namespace,
+      check: check2
+    });
+  };
+  return { store, readMode, online, view };
+}
+
+// src/settings/store.ts
+import { randomUUID as randomUUID5 } from "node:crypto";
+import { lstat as lstat11, open as open9, rename as rename5, unlink as unlink4 } from "node:fs/promises";
+import { homedir as homedir6 } from "node:os";
+import { join as join10 } from "node:path";
+var valuesSchema = external_exports.object({ easyMode: external_exports.boolean(), maxUpdateMiB: external_exports.number().int().min(1).max(64) }).strict();
+var settingsSchema = valuesSchema.extend({ version: external_exports.literal(1), revision: external_exports.string().min(1).max(128) }).strict();
+var SettingsRevisionConflictError = class extends Error {
+  constructor() {
+    super("Settings revision conflict: \u8BBE\u7F6E\u5DF2\u5728\u5176\u4ED6\u9762\u677F\u66F4\u6539\uFF0C\u8BF7\u5237\u65B0\u540E\u91CD\u8BD5\u3002");
+  }
+};
+var defaults = Object.freeze({ version: 1, revision: "default", easyMode: false, maxUpdateMiB: 8 });
+async function readSettings(layout) {
+  const path = join10(layout.root, "settings.json");
+  await validateCacheFile(layout, path, true);
+  let handle;
+  try {
+    handle = await open9(path, "r");
+  } catch (error2) {
+    if (error2.code === "ENOENT") return { ...defaults };
+    throw error2;
+  }
+  try {
+    const identity = await captureSecurePathIdentity(layout, path, "file");
+    const metadata = await handle.stat({ bigint: true });
+    assertSecureOwnerFileMetadata(metadata, path, 1n);
+    if (metadata.dev !== identity.dev || metadata.ino !== identity.ino) throw new Error("Settings file identity changed");
+    if (metadata.size > 4096n) throw new Error("Settings file exceeds the 4096-byte limit");
+    const bytes = Buffer.alloc(4097);
+    const { bytesRead } = await handle.read(bytes, 0, bytes.length, 0);
+    if (bytesRead > 4096) throw new Error("Settings file exceeds the 4096-byte limit");
+    await validateSecurePathIdentity(layout, identity);
+    return settingsSchema.parse(JSON.parse(bytes.subarray(0, bytesRead).toString("utf8")));
+  } catch (error2) {
+    throw new Error("Invalid Keeper settings; repair the settings file before continuing", { cause: error2 });
+  } finally {
+    await handle.close();
+  }
+}
+function createSettingsStore(options2 = {}) {
+  async function locked(operation) {
+    const layout = await prepareSecureCache(options2);
+    return withProcessLease(
+      { layout, projectRoot: layout.root, now: Date.now },
+      (lease) => operation(layout, () => lease.assertOwned())
+    );
+  }
+  return {
+    async read() {
+      const root = resolveCacheDirectory(options2, options2.environment ?? process.env, options2.homeDirectory ?? homedir6());
+      try {
+        await lstat11(join10(root, "settings.json"));
+      } catch (error2) {
+        if (error2.code === "ENOENT") return { ...defaults };
+        throw error2;
+      }
+      return locked((layout) => readSettings(layout));
+    },
+    async save(values, expectedRevision) {
+      const valid = valuesSchema.parse(values);
+      if (typeof expectedRevision !== "string" || !expectedRevision || expectedRevision.length > 128) throw new Error("Invalid settings revision");
+      return locked(async (layout, assertOwned) => {
+        const current = await readSettings(layout);
+        if (current.revision !== expectedRevision) throw new SettingsRevisionConflictError();
+        const next2 = { version: 1, revision: randomUUID5(), ...valid };
+        const target = join10(layout.root, "settings.json");
+        const temporary = join10(layout.root, `.settings-${randomUUID5()}.tmp`);
+        const parent = await captureSecurePathIdentity(layout, layout.root, "directory");
+        const handle = await open9(temporary, "wx", 384);
+        const created = await handle.stat({ bigint: true });
+        let published = false;
+        try {
+          await handle.writeFile(`${JSON.stringify(next2)}
+`, "utf8");
+          await handle.sync();
+          await handle.close();
+          const temporaryIdentity = await captureSecurePathIdentity(layout, temporary, "file");
+          if (temporaryIdentity.dev !== created.dev || temporaryIdentity.ino !== created.ino) throw new Error("Settings temporary file identity changed");
+          await validateCacheFile(layout, temporary, false);
+          await validateSecurePathIdentity(layout, parent);
+          await validateCacheFile(layout, target, true);
+          await assertOwned();
+          await validateSecurePathIdentity(layout, temporaryIdentity);
+          await rename5(temporary, target);
+          published = true;
+          await validateSecurePathIdentity(layout, { ...temporaryIdentity, path: target });
+          const finalHandle = await open9(target, "r+");
+          try {
+            const finalMetadata = await finalHandle.stat({ bigint: true });
+            if (finalMetadata.dev !== created.dev || finalMetadata.ino !== created.ino) throw new Error("Settings replacement identity changed");
+            assertSecureOwnerFileMetadata(finalMetadata, target, 1n);
+            await finalHandle.sync();
+          } finally {
+            await finalHandle.close();
+          }
+          if (process.platform !== "win32") {
+            const directory2 = await open9(layout.root, "r");
+            try {
+              await directory2.sync();
+            } finally {
+              await directory2.close();
+            }
+          }
+          return next2;
+        } finally {
+          await handle.close().catch(() => void 0);
+          if (!published) {
+            try {
+              const remaining = await captureSecurePathIdentity(layout, temporary, "file");
+              if (remaining.dev !== created.dev || remaining.ino !== created.ino) throw new Error("Settings temporary cleanup identity changed");
+              await validateSecurePathIdentity(layout, remaining);
+              await unlink4(temporary);
+            } catch (error2) {
+              if (error2.code !== "ENOENT") throw error2;
+            }
+          }
+        }
+      });
+    }
+  };
+}
+
+// src/development/service.ts
+import { randomUUID as randomUUID6 } from "node:crypto";
+
+// src/development/plan.ts
+import { createHash as createHash10 } from "node:crypto";
+
+// ../luojian-mcp/src/organization.mjs
+import { createHash as createHash9 } from "node:crypto";
+var normalized = (value) => String(value ?? "").normalize("NFKC").trim().replace(/\s+/gu, " ").toLowerCase();
+var stem = (name) => normalized(name).replace(/(?:[ ._-]*(?:副本|备份|拷贝|旧版)(?:[ _-]*\d+)?|[ ._-]+(?:(?:copy|backup|bak|old)(?:[ _-]*\d+)?|v\d+(?:\.\d+)*|20\d\d[-_]?[01]\d[-_]?[0-3]\d)| *\(\d+\))$/u, "").trim();
+var stableId2 = (kind, ...parts2) => "lj_" + kind + "_" + createHash9("sha256").update(JSON.stringify(parts2)).digest("hex").slice(0, 24);
+var within = (actual, path) => path.every((title, i) => actual[i] === title);
+var parts = (path) => path ? path.split("/") : [];
+var unique = (paths) => [...new Map(paths.map((path) => [JSON.stringify(path), path])).values()];
+function ancestors(pages, id2) {
+  const result = [], seen = /* @__PURE__ */ new Set();
+  while (id2) {
+    const matches = pages.filter((item) => item.id === id2);
+    if (matches.length !== 1 || seen.has(id2) || matches[0].archived)
+      throw Error("\u4E0A\u7EA7\u9875\u9762\u4E0D\u5B58\u5728\u3001\u5DF2\u5F52\u6863\u6216\u5C42\u7EA7\u5F02\u5E38\uFF0C\u8BF7\u6838\u5BF9\u76EE\u5F55\u3002");
+    result.unshift(matches[0].title.trim());
+    seen.add(id2);
+    id2 = matches[0].parentId;
+  }
+  return result;
+}
+function rulesOf(project) {
+  const rules = project.aiRules;
+  if (rules && rules.version !== 1) throw Error("\u65E0\u6CD5\u8BC6\u522B\u9879\u76EE AI \u5199\u5165\u89C4\u5219\u7248\u672C\uFF0C\u5DF2\u505C\u6B62\u5199\u5165\u3002");
+  const { placements = [], rootTitles = [], requiredPaths = [], maxDepth = 0 } = rules ?? {};
+  if (![placements, rootTitles, requiredPaths].every((list) => Array.isArray(list) && list.length <= 64) || !Number.isInteger(maxDepth) || maxDepth < 0 || maxDepth > 32)
+    throw Error("\u9879\u76EE AI \u5199\u5165\u89C4\u5219\u683C\u5F0F\u65E0\u6548\uFF0C\u8BF7\u6838\u5BF9\u9879\u76EE\u914D\u7F6E\u3002");
+  return { placements, rootTitles, requiredPaths, maxDepth };
+}
+function options(placements, kinds) {
+  return kinds.map((kind) => placements.filter((rule) => rule.kind === kind)).filter((group) => group.length);
+}
+function namesFor(groups, base2, locations, fixed) {
+  const prefixes = /* @__PURE__ */ new Set(["", ...groups.flat().map((rule) => rule.prefix ?? "")]);
+  const candidates = /* @__PURE__ */ new Set([base2]);
+  if (!fixed) {
+    for (const prefix of prefixes) if (!base2.startsWith(prefix)) candidates.add(prefix + base2);
+  }
+  const valid = [...candidates].filter((name) => groups.every((group) => group.some((rule) => name.startsWith(rule.prefix ?? "") && (!rule.path || locations.some((path) => within(path, parts(rule.path)))))));
+  return valid.includes(base2) ? [base2] : valid;
+}
+function titleVariants(project, title, kinds) {
+  const groups = options(rulesOf(project).placements, kinds);
+  return /* @__PURE__ */ new Set([normalized(title), ...groups.flat().map(({ prefix = "" }) => normalized(title.startsWith(prefix) ? title.slice(prefix.length) : prefix + title))]);
+}
+function directories(project, path, summaryRequired, declared) {
+  let parentId = null;
+  const steps = [];
+  for (const [index2, title] of path.entries()) {
+    const matches = project.pages.filter((p) => (p.parentId ?? null) === parentId && normalized(p.title) === normalized(title));
+    if (matches.length) {
+      const [item] = matches;
+      if (matches.length !== 1 || item.archived || item.title.trim() !== title || item.kind && item.kind !== "document")
+        throw Error("\u9879\u76EE\u76EE\u5F55\u540C\u540D\u3001\u5DF2\u5F52\u6863\u6216\u7C7B\u578B\u4E0D\u7B26\uFF0C\u8BF7\u6307\u5B9A\u53EF\u7528\u7684\u4E0A\u7EA7\u9875\u9762\u3002");
+      parentId = item.id;
+    } else {
+      const id2 = stableId2("dir", project.id, path.slice(0, index2 + 1));
+      if (project.pages.some((p) => p.id === id2)) throw Error("\u539F\u76EE\u5F55\u5DF2\u66F4\u540D\u6216\u79FB\u52A8\uFF0C\u8BF7\u6838\u5BF9\u76EE\u5F55\u7F16\u53F7\u3002");
+      const structural = declared.some((dir) => within(dir, path.slice(0, index2 + 1)));
+      if (!structural && !namesFor(
+        options(rulesOf(project).placements, ["page", "document"]),
+        title,
+        [path.slice(0, index2)],
+        true
+      ).length)
+        throw Error("\u62DF\u65B0\u5EFA\u7684\u4E0A\u7EA7\u9875\u9762\u4E0D\u7B26\u5408\u9879\u76EE\u76EE\u5F55\u6216\u524D\u7F00\u89C4\u5219\uFF0C\u8BF7\u4F7F\u7528\u89C4\u5B9A\u76EE\u5F55\u3002");
+      const summary2 = summaryRequired && !structural ? { summary: title + "\u7684\u9875\u9762\u76EE\u5F55\u3002" } : {};
+      steps.push({ action: "page.create", args: { id: id2, title, parentId, blocks: [], ...summary2 } });
+      parentId = id2;
+    }
+  }
+  return { parentId, steps };
+}
+function placement(project, input) {
+  const { placements, rootTitles, requiredPaths, maxDepth } = rulesOf(project);
+  const { page, kinds, tracker, resource, parentId, directory: directory2, defaultDirectory } = input;
+  const base2 = (page?.title ?? input.title).trim();
+  const fixed = page ? page.parentId ?? null : parentId;
+  if (page && (page.archived || parentId !== void 0 && fixed !== parentId))
+    throw Error("\u5DF2\u6709\u9875\u9762\u5DF2\u5F52\u6863\u6216\u4E0A\u7EA7\u9875\u9762\u4E0D\u7B26\uFF0C\u8BF7\u6838\u5BF9\u539F\u9875\u9762\u3002");
+  if (directory2 && fixed !== void 0 && JSON.stringify(ancestors(project.pages, fixed)) !== JSON.stringify(directory2))
+    throw Error("\u5DF2\u6709\u9875\u9762\u4E0E\u6307\u5B9A\u76EE\u5F55\u4E0D\u7B26\uFF0C\u8BF7\u6838\u5BF9\u539F\u9875\u9762\u3002");
+  const pageGroups = options(placements, ["page", ...kinds]);
+  const resourceGroups = tracker ? options(placements, ["resource"]) : [];
+  const locations = [];
+  if (resourceGroups.length && resource) {
+    for (const item of project.pages) {
+      if (item.archived || !(item.resourceId === resource.id || item.blocks?.some((b) => b.resourceId === resource.id))) continue;
+      locations.push(ancestors(project.pages, item.id));
+    }
+  }
+  const paths = [...pageGroups, ...resourceGroups].flat().map((rule) => parts(rule.path)).filter((path2) => path2.length);
+  const roots = rootTitles.map((title2) => [title2]);
+  const directoriesInRules = [...roots, ...requiredPaths.map(parts), ...placements.map((rule) => parts(rule.path))];
+  const development = /^(开发|研发|开发记录|研发记录|开发跟踪|研发跟踪|开发任务|研发任务|开发进度|研发进度|development)$/iu;
+  const preferred = input.development ? directoriesInRules.filter((path2) => development.test(path2.at(-1))) : [];
+  const candidates = fixed !== void 0 ? [ancestors(project.pages, fixed)] : directory2 ? [directory2] : unique([[], ...roots, ...paths, ...preferred]);
+  if (fixed === void 0 && !directory2 && defaultDirectory && !paths.length && !roots.length && !preferred.length && !directoriesInRules.some((path2) => path2[0] === base2) && (!maxDepth || maxDepth >= 2) && !pageGroups.length && normalized(base2) !== normalized(defaultDirectory)) {
+    const existing = project.pages.filter((p) => !p.parentId && !p.archived && (input.development ? development.test(p.title.trim()) : normalized(p.title) === normalized(defaultDirectory)) && !p.blocks?.some((b) => b.id === "pdk_tracking"));
+    if (existing.length > 1) throw Error("\u5DF2\u6709\u591A\u4E2A\u53EF\u7528\u76EE\u5F55\uFF0C\u8BF7\u660E\u786E\u4E0A\u7EA7\u9875\u9762\u3002");
+    candidates.splice(0, candidates.length, [existing[0]?.title.trim() ?? defaultDirectory]);
+  }
+  const choices = [];
+  for (const path2 of candidates) {
+    if (maxDepth && path2.length + 1 > maxDepth) continue;
+    const isDirectory2 = kinds.length === 1 && kinds[0] === "document" && directoriesInRules.some((dir) => within(dir, [...path2, base2]));
+    const titles = isDirectory2 ? [base2] : namesFor(pageGroups, base2, [path2], !!page);
+    for (const title2 of titles) {
+      if (rootTitles.length && !rootTitles.includes(path2[0] ?? title2)) continue;
+      if (title2.length > 160) continue;
+      const names = tracker ? namesFor(resourceGroups, resource?.name ?? tracker, [...locations, [...path2, title2]], !!resource) : [""];
+      for (const name2 of names) if (name2.length <= 120) choices.push({ path: path2, title: title2, name: name2, isDirectory: isDirectory2 });
+    }
+  }
+  if (!choices.length) throw Error("\u9879\u76EE AI \u5199\u5165\u89C4\u5219\u4E0E\u9875\u9762\u76EE\u5F55\u3001\u524D\u7F00\u3001\u8D44\u6599\u5F15\u7528\u4F4D\u7F6E\u6216\u5C42\u7EA7\u4E0A\u9650\u51B2\u7A81\uFF0C\u8BF7\u6838\u5BF9\u539F\u4EF6\u4E0E\u9879\u76EE\u89C4\u5219\u3002");
+  let valid = choices;
+  if (valid.some((c) => c.title === base2)) valid = valid.filter((c) => c.title === base2);
+  if (valid.some((c) => preferred.some((p) => within(c.path, p))))
+    valid = valid.filter((c) => preferred.some((p) => within(c.path, p)));
+  valid = valid.filter((c) => !valid.some((other) => other.path.length < c.path.length && within(c.path, other.path) && other.title === c.title && other.name === c.name));
+  if (valid.length !== 1) throw Error("\u9879\u76EE AI \u5199\u5165\u89C4\u5219\u6709\u591A\u4E2A\u53EF\u7528\u76EE\u5F55\u6216\u524D\u7F00\uFF0C\u8BF7\u660E\u786E\u4E0A\u7EA7\u9875\u9762\u548C\u540D\u79F0\u3002");
+  const { path, title, name, isDirectory } = valid[0];
+  const summaryRequired = !!project.aiRules?.requireSummary && !isDirectory;
+  return {
+    ...fixed !== void 0 ? { parentId: fixed, steps: [] } : directories(project, path, project.aiRules?.requireSummary, directoriesInRules),
+    path,
+    title,
+    name,
+    summaryRequired
+  };
+}
+
+// src/development/plan.ts
+var field = (id2, title, type = "text") => ({ id: id2, title, type });
+var link2 = (id2, title, tableId) => ({
+  id: id2,
+  title,
+  type: "recordLink",
+  recordLinkSettings: { tableId, multiple: false }
+});
+var scope = [field("module", "\u529F\u80FD\u6A21\u5757"), field("pageId", "\u529F\u80FD\u9875 ID")];
+var contributor = [field("actor", "\u8D21\u732E\u4EBA"), field("actorId", "\u8D26\u53F7 ID"), field("provider", "\u8EAB\u4EFD\u6765\u6E90")];
+var time3 = [field("day", "\u65E5\u671F", "date"), field("at", "\u53D1\u751F\u65F6\u95F4\uFF08ISO\uFF09")];
+var taskCode = field("taskId", "\u4EFB\u52A1\u53F7");
+var taskTitle = field("task", "\u4EFB\u52A1");
+var taskLink = link2("taskLink", "\u5173\u8054\u4EFB\u52A1", "tasks");
+var summary = field("summary", "\u8FDB\u5C55\u6458\u8981", "longText");
+var next = field("next", "\u4E0B\u4E00\u6B65", "longText");
+var blocker = field("blocker", "\u963B\u585E\u539F\u56E0", "longText");
+var eventId = field("eventId", "\u8BB0\u5F55\u7F16\u53F7");
+var kindLabels = {
+  development: "\u5F00\u53D1",
+  research: "\u8C03\u7814",
+  fix: "\u4FEE\u590D",
+  test: "\u6D4B\u8BD5",
+  delivery: "\u4EA4\u4ED8",
+  blocker: "\u963B\u585E",
+  decision: "\u51B3\u7B56",
+  acceptance: "\u9A8C\u6536",
+  correction: "\u66F4\u6B63"
+};
+function table(id2, title, fields3, hiddenFieldIds) {
+  return { id: id2, title, fields: fields3, views: [{ id: "grid", title: "\u8868\u683C", type: "grid", options: { hiddenFieldIds } }] };
+}
+var definitions = [
+  table(
+    "tasks",
+    "\u4EFB\u52A1",
+    [
+      taskTitle,
+      taskCode,
+      ...scope,
+      field("owner", "\u8D1F\u8D23\u4EBA"),
+      field("ownerId", "\u8D1F\u8D23\u4EBA ID"),
+      { ...field("status", "\u72B6\u6001", "select"), options: ["\u8FDB\u884C\u4E2D", "\u963B\u585E\u4E2D", "\u5F85\u9A8C\u6536", "\u5DF2\u9A8C\u6536"] },
+      summary,
+      blocker,
+      next,
+      ...time3
+    ],
+    ["ownerId", "pageId", "at"]
+  ),
+  table(
+    "events",
+    "\u5F00\u53D1\u8BB0\u5F55",
+    [
+      summary,
+      ...time3,
+      ...contributor,
+      taskLink,
+      taskCode,
+      taskTitle,
+      ...scope,
+      field("category", "\u7C7B\u578B"),
+      field("kind", "\u7C7B\u578B\u4EE3\u7801"),
+      field("details", "\u53D8\u66F4\u8BE6\u60C5", "longText"),
+      field("verification", "\u9A8C\u8BC1\u7ED3\u679C", "longText"),
+      field("evidence", "\u4F9D\u636E", "longText"),
+      blocker,
+      next,
+      field("current", "\u529F\u80FD\u6458\u8981\u5FEB\u7167", "longText"),
+      field("confirmed", "\u5DF2\u786E\u8BA4", "checkbox"),
+      eventId,
+      field("corrects", "\u66F4\u6B63\u7684\u8BB0\u5F55\u7F16\u53F7"),
+      field("digest", "\u5185\u5BB9\u6307\u7EB9"),
+      field("status", "\u4EFB\u52A1\u72B6\u6001\u5FEB\u7167"),
+      field("historyId", "\u5386\u7A0B\u5757 ID"),
+      field("historyHash", "\u5386\u7A0B\u5757\u6307\u7EB9")
+    ],
+    ["at", "actorId", "provider", "pageId", "task", "kind", "current", "digest", "historyId", "historyHash"]
+  ),
+  table(
+    "artifacts",
+    "\u4EA4\u4ED8\u6210\u679C",
+    [
+      field("name", "\u6210\u679C"),
+      field("version", "\u7248\u672C"),
+      field("reference", "\u4EA4\u4ED8\u4F4D\u7F6E", "longText"),
+      ...time3,
+      ...contributor,
+      taskLink,
+      link2("eventLink", "\u5173\u8054\u5F00\u53D1\u8BB0\u5F55", "events"),
+      taskCode,
+      ...scope,
+      eventId
+    ],
+    ["actorId", "provider", "pageId", "at", "eventId"]
+  )
+];
+function hash2(...parts2) {
+  return createHash10("sha256").update(JSON.stringify(parts2)).digest("hex");
+}
+var stable = (prefix, ...parts2) => "pdk_" + prefix + "_" + hash2(...parts2).slice(0, 24);
+var currentId = "pdk_current";
+var historyHeading = "pdk_history_heading";
+function locate(snapshot2, target) {
+  const { project } = snapshot2;
+  if (project.id !== target.projectId) throw new Error("\u5F53\u524D\u5DE5\u7A0B\u4E0E\u7ED1\u5B9A\u7684\u5DE5\u7A0B\u4E0D\u7B26\u3002");
+  const page = project.pages.find((item) => item.id === target.pageId);
+  if (page && (page.archived || page.kind && page.kind !== "document" || !Array.isArray(page.blocks))) {
+    throw new Error("\u529F\u80FD\u9875\u5DF2\u5F52\u6863\u6216\u4E0D\u662F\u666E\u901A\u6587\u6863\uFF0C\u65E0\u6CD5\u5199\u5165\u3002");
+  }
+  const resource = project.resources.find((item) => item.id === target.resourceId);
+  if (resource && (resource.archived || resource.type !== "smartTable" || !Array.isArray(resource.smartTable?.tables))) {
+    throw new Error("\u7ED1\u5B9A\u7684\u8D44\u6599\u4E0D\u662F\u667A\u80FD\u8868\u683C\u3002");
+  }
+  const tables = resource?.smartTable.tables ?? [];
+  for (const spec of definitions) {
+    const existing = tables.find((item) => item.id === spec.id);
+    if (!existing) continue;
+    for (const wanted of spec.fields) {
+      const found = existing.fields.find((f) => f.id === wanted.id);
+      if (!found || found.type !== wanted.type || wanted.recordLinkSettings && (found.recordLinkSettings?.tableId !== wanted.recordLinkSettings.tableId || Object.hasOwn(found.recordLinkSettings, "sourceResourceId")) || wanted.options?.some((option) => !found.options?.includes(option))) {
+        throw new Error("\u8FFD\u8E2A\u8868\u5B57\u6BB5\u4E0D\u517C\u5BB9\uFF0C\u8BF7\u68C0\u67E5 " + spec.title + " / " + wanted.title);
+      }
+    }
+  }
+  const blocks = page?.blocks ?? [];
+  return { page, blocks, resource, tables };
+}
+function template(target) {
+  return [
+    { id: "pdk_manual_heading", type: "heading", content: "\u529F\u80FD\u8BF4\u660E" },
+    { id: "pdk_manual", type: "markdown", content: "" },
+    { id: "pdk_current_heading", type: "heading", content: "\u5F53\u524D\u5B9E\u73B0\uFF08AI \u6458\u8981\uFF09" },
+    { id: currentId, type: "markdown", content: "" },
+    { id: "pdk_tracking", type: "smartTable", resourceId: target.resourceId },
+    { id: historyHeading, type: "heading", content: "\u5F00\u53D1\u5386\u7A0B" }
+  ];
+}
+var trackingName = "\u5F00\u53D1\u8DDF\u8E2A";
+function routeFor(snapshot2, target) {
+  const { page, resource, blocks } = locate(snapshot2, target);
+  const route = placement(snapshot2.project, {
+    title: target.module,
+    kinds: blocks.some((b) => b.type === "diagram") ? ["document", "graph"] : ["document"],
+    page,
+    parentId: target.parentPageId,
+    tracker: trackingName,
+    resource,
+    development: true,
+    defaultDirectory: target.pageId.startsWith("pdk_feature_") ? "\u7814\u53D1\u8BB0\u5F55" : void 0
+  });
+  if (route.summaryRequired && page && !page.summary?.trim())
+    throw Error("\u9879\u76EE AI \u5199\u5165\u89C4\u5219\u8981\u6C42\u6458\u8981\uFF0C\u8BF7\u5148\u4E3A\u5DF2\u6709\u529F\u80FD\u9875\u8865\u5145\u6458\u8981\u3002");
+  return route;
+}
+function resolveTarget(snapshot2, requested, options2) {
+  const { project } = snapshot2;
+  const target = { ...requested };
+  const pageNames = titleVariants(project, target.module, ["page", "document"]);
+  const matches = project.pages.filter((p) => p.id === target.pageId || pageNames.has(normalized(p.title)));
+  if (!matches.length && options2.joined) {
+    for (const p of project.pages) {
+      if (!p.blocks?.some((b) => b.id === "pdk_tracking")) continue;
+      const prefixes = (project.aiRules?.placements ?? []).map((r) => r.prefix).filter(Boolean);
+      for (const prefix of ["", ...prefixes]) {
+        if (!p.title.startsWith(prefix)) continue;
+        const module = p.title.slice(prefix.length);
+        if (module.endsWith(" \u7814\u53D1\u8BB0\u5F55") && p.id === "pdk_feature_" + hash2(project.id, module).slice(0, 20)) {
+          matches.push(p);
+          target.module = module;
+          break;
+        }
+      }
+    }
+  }
+  if (matches.length > 1) throw Error("\u5DF2\u6709\u540C\u540D\u6216\u591A\u4E2A\u5019\u9009\u529F\u80FD\u9875\uFF0C\u8BF7\u5148\u6838\u5BF9\u539F\u9875\u9762\u3002");
+  const [page] = matches;
+  if (!page && project.pages.some((p) => [...pageNames].some((title) => stem(title) === stem(p.title))))
+    throw Error("\u5DF2\u6709\u7591\u4F3C\u540C\u4E00\u6A21\u5757\u7684\u529F\u80FD\u9875\uFF0C\u8BF7\u6838\u5BF9\u539F\u4EF6\uFF0C\u907F\u514D\u53E6\u5EFA\u7248\u672C\u6216\u5907\u4EFD\u9875\u3002");
+  if (options2.bound && (!page || page.id !== target.pageId)) throw Error("\u5DF2\u7ED1\u5B9A\u7684\u529F\u80FD\u9875\u4E0D\u5B58\u5728\uFF0C\u8BF7\u6838\u5BF9\u539F\u4EF6\u3002");
+  const tracking = page?.blocks?.find((b) => b.id === "pdk_tracking");
+  if (page && page.id !== target.pageId) {
+    if (options2.pageId || !tracking?.resourceId)
+      throw Error("\u5DF2\u6709\u540C\u540D\u9875\u9762\uFF0C\u8BF7\u4F7F\u7528\u539F\u9875\u9762 ID \u6838\u5BF9\u7ED1\u5B9A\uFF0C\u4E0D\u80FD\u53E6\u5EFA\u526F\u672C\u3002");
+    target.pageId = page.id;
+  }
+  const trackerNames = titleVariants(project, trackingName, ["resource"]);
+  const embedded = new Set(project.pages.flatMap((p) => (p.blocks ?? []).filter((b) => b.id === "pdk_tracking" && b.type === "smartTable" && b.resourceId).map((b) => b.resourceId)));
+  const wanted = options2.resourceId ?? (options2.bound ? target.resourceId : tracking?.resourceId);
+  const resources = project.resources.filter((r) => r.id === (wanted ?? target.resourceId) || trackerNames.has(normalized(r.name)) || !wanted && embedded.has(r.id));
+  if (resources.length > 1 || wanted && resources.length && resources[0].id !== wanted)
+    throw Error("\u5DF2\u6709\u540C\u540D\u6216\u591A\u4E2A\u5019\u9009\u5F00\u53D1\u8DDF\u8E2A\u8868\uFF0C\u8BF7\u6838\u5BF9\u539F\u8D44\u6599 ID\u3002");
+  const [resource] = resources;
+  if (!resource && (options2.bound || tracking || !wanted && embedded.size))
+    throw Error("\u539F\u5F00\u53D1\u8DDF\u8E2A\u8868\u4E0D\u5B58\u5728\uFF0C\u8BF7\u68C0\u67E5\u5DF2\u6709\u5F15\u7528\u3002");
+  if (resource) {
+    if (!options2.resourceId && !options2.bound && !embedded.has(resource.id))
+      throw Error("\u5DF2\u6709\u540C\u540D\u8D44\u6599\uFF0C\u65E0\u6CD5\u786E\u8BA4\u5C5E\u4E8E Keeper\uFF0C\u8BF7\u6838\u5BF9\u539F\u8D44\u6599 ID\u3002");
+    target.resourceId = resource.id;
+  }
+  if (target.pageId !== requested.pageId || !options2.resourceId && resource && !options2.bound && !options2.pageId)
+    assertAutomaticTarget(snapshot2, target);
+  return target;
+}
+function assertAutomaticTarget(snapshot2, target) {
+  const { page, resource, tables } = locate(snapshot2, target);
+  const { pages, resources } = snapshot2.project;
+  const name = normalized;
+  const pageNames = titleVariants(snapshot2.project, target.module, ["page", "document"]);
+  const names = titleVariants(snapshot2.project, trackingName, ["resource"]);
+  if (resource?.name) names.add(name(resource.name));
+  if (pages.some((p) => p !== page && (p.id === target.pageId || pageNames.has(name(p.title)))) || resources.some((r) => r !== resource && (r.id === target.resourceId || names.has(name(r.name))))) {
+    throw Error("\u5DF2\u6709\u540C\u540D\u6216\u91CD\u590D\u7F16\u53F7\u7684\u9875\u9762\u6216\u8D44\u6599\uFF0C\u65E0\u6CD5\u81EA\u52A8\u7ED1\u5B9A\u3002");
+  }
+  if (page && (!pageNames.has(name(page.title)) || target.parentPageId && page.parentId !== target.parentPageId)) {
+    throw Error("\u5DF2\u6709\u529F\u80FD\u9875\u540D\u79F0\u6216\u4E0A\u7EA7\u9875\u9762\u4E0D\u7B26\uFF0C\u65E0\u6CD5\u81EA\u52A8\u7ED1\u5B9A\u3002");
+  }
+  const ancestors2 = /* @__PURE__ */ new Set([target.pageId]);
+  let parent = target.parentPageId ?? page?.parentId;
+  while (parent) {
+    const matches = pages.filter((p) => p.id === parent);
+    if (matches.length !== 1 || matches[0].archived || ancestors2.has(parent))
+      throw Error("\u4E0A\u7EA7\u9875\u9762\u4E0D\u5B58\u5728\u3001\u5DF2\u5F52\u6863\u6216\u5C42\u7EA7\u5F02\u5E38\uFF0C\u65E0\u6CD5\u81EA\u52A8\u7ED1\u5B9A\u3002");
+    ancestors2.add(parent);
+    parent = matches[0].parentId;
+  }
+  const expected = template(target);
+  const managed = /* @__PURE__ */ new Set();
+  for (const item of pages) {
+    const blocks = item.blocks ?? [];
+    const refs = blocks.filter((b) => b.resourceId === target.resourceId);
+    if (item !== page && !refs.length && item.resourceId !== target.resourceId) continue;
+    if (!resource || item.archived || item.kind && item.kind !== "document" || item.resourceId === target.resourceId || managed.has(item.id) || refs.length !== 1 || expected.some((spec) => {
+      const matches = blocks.filter((b) => b.id === spec.id);
+      const block = matches[0];
+      return matches.length !== 1 || block.type !== spec.type || (block.resourceId || "") !== (spec.resourceId || "") || spec.type === "heading" && block.content !== spec.content || spec.type === "markdown" && typeof block.content !== "string";
+    })) {
+      throw Error("\u5DF2\u6709\u9875\u9762\u7F3A\u5C11\u5B8C\u6574\u7684 Keeper \u6A21\u677F\u6216\u5B58\u5728\u5176\u4ED6\u9875\u9762\u5F15\u7528\uFF0C\u65E0\u6CD5\u81EA\u52A8\u7ED1\u5B9A\u3002");
+    }
+    managed.add(item.id);
+  }
+  if (!resource) return;
+  if (resource.archived || !managed.size) throw Error("\u5F00\u53D1\u8DDF\u8E2A\u8868\u5DF2\u5F52\u6863\u6216\u6CA1\u6709\u5BF9\u5E94\u7684 Keeper \u529F\u80FD\u9875\u3002");
+  for (const spec of definitions) {
+    const matches = tables.filter((t) => t.id === spec.id);
+    const table2 = matches[0];
+    if (matches.length !== 1 || !Array.isArray(table2.records) || spec.fields.some((field2) => {
+      const columns = table2.fields.filter((f) => f.id === field2.id);
+      return columns.length !== 1 || field2.recordLinkSettings && columns[0].recordLinkSettings?.multiple !== false;
+    })) {
+      throw Error("Keeper \u5F00\u53D1\u8DDF\u8E2A\u8868\u4E0D\u5B8C\u6574\u6216\u5173\u8054\u914D\u7F6E\u4E0D\u7B26\uFF0C\u65E0\u6CD5\u81EA\u52A8\u7ED1\u5B9A\u3002");
+    }
+    for (const { values } of table2.records) {
+      if ((values.pageId === target.pageId || name(values.module) === name(target.module)) && (!page || values.pageId !== target.pageId || values.module !== target.module)) {
+        throw Error("\u5F00\u53D1\u8DDF\u8E2A\u8868\u4E2D\u7684\u6A21\u5757\u548C\u529F\u80FD\u9875\u5BF9\u5E94\u5173\u7CFB\u4E0D\u7B26\uFF0C\u65E0\u6CD5\u81EA\u52A8\u7ED1\u5B9A\u3002");
+      }
+    }
+  }
+}
+function setupPlan(snapshot2, target) {
+  const { page, blocks, resource, tables } = locate(snapshot2, target);
+  const route = routeFor(snapshot2, target);
+  const steps = [...route.steps];
+  const missing3 = structuredClone(definitions.filter((spec) => !tables.some((item) => item.id === spec.id)));
+  if (!resource) {
+    const first = missing3.shift();
+    steps.push({
+      action: "smartTable.create",
+      args: {
+        id: target.resourceId,
+        name: route.name,
+        tableId: first.id,
+        tableTitle: first.title,
+        fields: first.fields,
+        views: first.views
+      }
+    });
+  }
+  if (missing3.length) {
+    const operations = missing3.map((table2) => ({ type: "table:add", table: table2 }));
+    operations.push({ type: "table:activate", tableId: resource?.smartTable.activeTableId ?? "tasks" });
+    steps.push({ action: "smartTable.edit", args: { resourceId: target.resourceId, operations } });
+  }
+  if (!page) {
+    if (target.parentPageId && !snapshot2.project.pages.some((item) => item.id === target.parentPageId && !item.archived)) {
+      throw new Error("\u627E\u4E0D\u5230\u53EF\u7528\u7684\u4E0A\u7EA7\u9875\u9762\u3002");
+    }
+    steps.push({
+      action: "page.create",
+      args: {
+        id: target.pageId,
+        title: route.title,
+        parentId: route.parentId,
+        ...route.summaryRequired && { summary: target.module + "\u7684\u5F53\u524D\u5B9E\u73B0\u3001\u4EFB\u52A1\u548C\u5F00\u53D1\u5386\u7A0B\u3002" },
+        blocks: template(target)
+      }
+    });
+  } else {
+    for (const block of template(target)) {
+      const existing = blocks.find((item) => item.id === block.id);
+      if (!existing) steps.push({ action: "block.add", args: { pageId: page.id, ...block } });
+      else if (existing.type !== block.type || (existing.resourceId || "") !== (block.resourceId || "")) {
+        throw new Error("\u5DF2\u6709\u529F\u80FD\u9875\u7684\u5185\u5BB9\u5757\u4E0E\u7ED1\u5B9A\u4E0D\u7B26\uFF0C\u8BF7\u6838\u5BF9\u76EE\u6807\u3002");
+      }
+    }
+  }
+  return { steps, reasons: [] };
+}
+function trackingData(snapshot2, target) {
+  const { page, blocks, tables } = locate(snapshot2, target);
+  const current = blocks.find((block) => block.id === currentId && block.type === "markdown");
+  if (!page || !current || typeof current.content !== "string" || !blocks.some(
+    (block) => block.id === "pdk_tracking" && block.type === "smartTable" && block.resourceId === target.resourceId
+  ) || !blocks.some((block) => block.id === historyHeading && block.type === "heading") || !definitions.every((spec) => tables.some((item) => item.id === spec.id))) {
+    throw new Error("\u7ED1\u5B9A\u7684\u529F\u80FD\u9875\u6216\u5F00\u53D1\u8DDF\u8E2A\u8868\u4E0D\u5B8C\u6574\uFF0C\u8BF7\u91CD\u65B0\u68C0\u67E5\u7ED1\u5B9A\u3002");
+  }
+  const rows = (id2) => tables.find((table2) => table2.id === id2).records;
+  return {
+    page,
+    blocks,
+    current: current.content,
+    tasks: rows("tasks"),
+    events: rows("events"),
+    artifacts: rows("artifacts")
+  };
+}
+function sameActor(actor, name, id2) {
+  return actor.nickname === name && (actor.userId || "") === (id2 || "");
+}
+var newest = (a, b) => (Date.parse(b.values.at) || 0) - (Date.parse(a.values.at) || 0);
+function sameTask(a, b) {
+  return a.values.pageId === b.values.pageId && a.values.taskId === b.values.taskId && a.values.taskLink?.length === 1 && b.values.taskLink?.length === 1 && a.values.taskLink[0] === b.values.taskLink[0];
+}
+function eventLinks(events, artifacts) {
+  const byId = new Map(events.map((row) => [row.id, row]));
+  const outputs = /* @__PURE__ */ new Map();
+  const corrections = /* @__PURE__ */ new Map();
+  for (const row of artifacts) {
+    const link3 = row.values.eventLink;
+    const event = link3?.length === 1 && byId.get(link3[0]);
+    if (!event || event.values.eventId !== row.values.eventId || !sameTask(event, row)) continue;
+    if (!outputs.has(event.id)) outputs.set(event.id, []);
+    outputs.get(event.id).push(row);
+  }
+  for (const row of events.filter((r) => r.values.corrects).sort(newest)) {
+    const source = byId.get(stable("event", row.values.corrects));
+    if (!source || source.values.eventId !== row.values.corrects || !sameTask(row, source) || source.id === row.id || corrections.has(source.id))
+      continue;
+    corrections.set(source.id, row);
+  }
+  return { outputs, corrections };
+}
+var clip = (text, limit) => text.length <= limit ? text : text.slice(0, limit - 1) + "\u2026";
+var dayOf = (at) => new Date(Date.parse(at) + 8 * 36e5).toISOString().slice(0, 10);
+function appendHistory(steps, blocks, events, target, event, actor) {
+  const lines = [dayOf(event.at), actor.nickname, kindLabels[event.kind], event.taskId, event.summary];
+  const line = "- " + clip(lines.map((text) => text.replace(/\s+/g, " ").trim()).join(" \xB7 "), 500).replace(/[\\[\]*_~`<>]/g, "\\$&");
+  const last = events.find((row) => row.values.historyId)?.values;
+  const tail = blocks.find((block) => block.id === last?.historyId && block.id.startsWith("pdk_log_"));
+  if (tail?.type === "markdown" && typeof tail.content === "string" && tail.content.length + line.length < 8e3 && hash2(tail.content) === last?.historyHash) {
+    const content = tail.content + "\n" + line;
+    steps.push({ action: "block.update", args: { pageId: target.pageId, blockId: tail.id, patch: { content } } });
+    return { historyId: tail.id, historyHash: hash2(content) };
+  }
+  if (blocks.length >= 249) return {};
+  const id2 = stable("log", target.pageId, event.id);
+  if (blocks.some((block) => block.id === id2)) throw new Error("\u5F00\u53D1\u5386\u7A0B\u5DF2\u6709\u540C\u7F16\u53F7\u5185\u5BB9\uFF0C\u8BF7\u6838\u5BF9\u8BB0\u5F55\u3002");
+  steps.push({ action: "block.add", args: { pageId: target.pageId, id: id2, type: "markdown", content: line } });
+  return { historyId: id2, historyHash: hash2(line) };
+}
+function taskStatus(event, prior) {
+  if (prior === "\u5DF2\u9A8C\u6536") return prior;
+  if (event.blocker || event.kind === "blocker") return "\u963B\u585E\u4E2D";
+  if (event.kind === "acceptance") return "\u5DF2\u9A8C\u6536";
+  if (event.kind === "delivery" || prior === "\u5F85\u9A8C\u6536") return "\u5F85\u9A8C\u6536";
+  return "\u8FDB\u884C\u4E2D";
+}
+function progressPlan(snapshot2, target, event, confirmed) {
+  routeFor(snapshot2, target);
+  const { page, blocks, current, tasks, events, artifacts } = trackingData(snapshot2, target);
+  const { actor } = snapshot2;
+  const { module, pageId, resourceId } = target;
+  const steps = [], reasons = [];
+  const { id: id2, at, kind, task, taskId, summary: summary2, details, verification, evidence, next: next2, blocker: blocker2, corrects } = event;
+  const eventRowId = stable("event", id2);
+  const fingerprint2 = (eventId2) => hash2(
+    pageId,
+    actor.authProvider,
+    actor.userId || actor.nickname,
+    eventId2,
+    kind,
+    task,
+    taskId,
+    summary2,
+    details,
+    verification,
+    evidence,
+    next2,
+    blocker2,
+    event.current,
+    corrects ?? "",
+    event.artifacts.map((item) => [item.name, item.version, item.reference])
+  );
+  const digest2 = fingerprint2(id2);
+  const existing = events.filter((row) => row.id === eventRowId || row.values.eventId === id2);
+  if (existing.length) {
+    if (existing.length !== 1 || existing[0].id !== eventRowId || existing[0].values.digest !== digest2) {
+      throw new Error("\u8BB0\u5F55\u7F16\u53F7\u5DF2\u7528\u4E8E\u5176\u4ED6\u5185\u5BB9\uFF0C\u8BF7\u6838\u5BF9\u540E\u4F7F\u7528\u65B0\u7684\u7F16\u53F7\u3002");
+    }
+    return { steps, reasons, duplicate: true };
+  }
+  const local = events.filter((row) => row.values.pageId === pageId).reverse().sort(newest);
+  if (local.some((row) => row.values.module && row.values.module !== module))
+    reasons.push("\u7ED1\u5B9A\u7684\u529F\u80FD\u9875\u5DF2\u6709\u5176\u4ED6\u6A21\u5757\u7684\u5F00\u53D1\u8BB0\u5F55");
+  if (kind === "correction" && !corrects) throw new Error("\u66F4\u6B63\u65F6\u8BF7\u63D0\u4F9B\u539F\u8BB0\u5F55\u7F16\u53F7\u3002");
+  const matches = tasks.filter(
+    (row) => row.values.taskId === taskId && (row.values.pageId === pageId || !row.values.pageId && row.values.module === module)
+  );
+  if (matches.length > 1) throw new Error("\u529F\u80FD\u6A21\u5757\u5185\u5B58\u5728\u91CD\u590D\u4EFB\u52A1\u53F7\uFF0C\u8BF7\u5148\u6838\u5BF9\u4EFB\u52A1\u3002");
+  const prior = matches[0];
+  const last = local.find((row) => row.values.taskId === taskId);
+  const previous = last?.values;
+  if (prior && last && previous && !corrects && !["decision", "acceptance"].includes(kind) && typeof previous.eventId === "string" && last.id === stable("event", previous.eventId) && previous.taskLink?.length === 1 && previous.taskLink[0] === prior.id && sameActor(actor, previous.actor, previous.actorId) && previous.provider === actor.authProvider && (!event.current || current === event.current) && previous.digest === fingerprint2(previous.eventId)) {
+    return { steps, reasons, duplicate: true, duplicateOf: previous.eventId };
+  }
+  const taskRowId = prior?.id ?? stable("task", pageId, taskId);
+  if (!prior && tasks.some((row) => row.id === taskRowId)) throw new Error("\u4EFB\u52A1\u53F7\u5DF2\u88AB\u624B\u52A8\u4FEE\u6539\uFF0C\u8BF7\u6838\u5BF9\u73B0\u6709\u4EFB\u52A1\u3002");
+  if (corrects) {
+    const source = local.find(
+      (row) => row.id === stable("event", corrects) && row.values.eventId === corrects && row.values.taskId === taskId
+    );
+    if (!source || !prior || source.values.taskLink?.length !== 1 || source.values.taskLink[0] !== prior.id) {
+      throw new Error("\u627E\u4E0D\u5230\u6B64\u4EFB\u52A1\u4E0B\u8981\u66F4\u6B63\u7684\u539F\u8BB0\u5F55\u3002");
+    }
+    if (local.some((row) => row.values.corrects === corrects)) throw new Error("\u8BE5\u8BB0\u5F55\u5DF2\u6709\u66F4\u6B63\uFF0C\u8BF7\u5F15\u7528\u6700\u65B0\u66F4\u6B63\u8BB0\u5F55\u3002");
+    if (!sameActor(actor, source.values.actor, source.values.actorId)) reasons.push("\u66F4\u6B63\u6D89\u53CA\u5176\u4ED6\u6210\u5458\u7684\u5F00\u53D1\u8BB0\u5F55");
+  }
+  const operations = [];
+  const common = { at, day: dayOf(at), taskId, module, pageId };
+  const author = { actor: actor.nickname, actorId: actor.userId ?? "", provider: actor.authProvider };
+  const stale = Boolean(corrects) || prior && Date.parse(prior.values.at) > Date.parse(at);
+  const status = stale ? prior.values.status : taskStatus(event, prior?.values.status);
+  const changes = { ...common, status, summary: summary2, next: next2, blocker: status === "\u963B\u585E\u4E2D" ? blocker2 || summary2 : "" };
+  if (!prior) {
+    operations.push({
+      type: "record:add",
+      tableId: "tasks",
+      record: { id: taskRowId, values: { ...changes, task, owner: actor.nickname, ownerId: actor.userId ?? "" } }
+    });
+  } else if (prior.values.status !== "\u5DF2\u9A8C\u6536" && !stale) {
+    if (!sameActor(actor, prior.values.owner, prior.values.ownerId)) reasons.push("\u66F4\u65B0\u5176\u4ED6\u6210\u5458\u8D1F\u8D23\u7684\u4EFB\u52A1");
+    const previous2 = local.find((row) => row.values.taskId === taskId && !row.values.corrects)?.values;
+    if (previous2 && !sameActor(actor, previous2.actor, previous2.actorId)) reasons.push("\u66F4\u65B0\u5176\u4ED6\u6210\u5458\u6700\u8FD1\u7EF4\u62A4\u7684\u4EFB\u52A1\u8FDB\u5C55");
+    if (!previous2 || ["at", "day", "module", "pageId", "summary", "next", "blocker", "status"].some(
+      (key) => (prior.values[key] || "") !== (previous2[key] || "")
+    )) {
+      reasons.push("\u4EFB\u52A1\u8FDB\u5C55\u5DF2\u7531\u4EBA\u5DE5\u7EF4\u62A4\u6216\u4E0E\u6700\u8FD1\u8BB0\u5F55\u4E0D\u4E00\u81F4");
+    }
+    operations.push({ type: "record:update", tableId: "tasks", recordId: taskRowId, values: changes });
+  }
+  const lastSummary = local.find((row) => !row.values.corrects && row.values.current)?.values;
+  const isLatest = !stale && (!lastSummary || !(Date.parse(lastSummary.at) > Date.parse(at)));
+  const updateCurrent = isLatest && !!event.current && event.current !== current;
+  if (updateCurrent) {
+    if (current !== (lastSummary?.current ?? "")) reasons.push("AI \u6458\u8981\u5DF2\u88AB\u624B\u52A8\u4FEE\u6539");
+    if (lastSummary && !sameActor(actor, lastSummary.actor, lastSummary.actorId))
+      reasons.push("\u66F4\u65B0\u5176\u4ED6\u6210\u5458\u7684 AI \u6458\u8981");
+    if (page.updatedBy && page.updatedBy !== actor.nickname) reasons.push("\u66F4\u65B0\u5176\u4ED6\u6210\u5458\u6700\u8FD1\u7EF4\u62A4\u7684\u529F\u80FD\u9875");
+    steps.push({ action: "block.update", args: { pageId, blockId: currentId, patch: { content: event.current } } });
+  }
+  const history = appendHistory(steps, blocks, local, target, event, actor);
+  const eventValues = {
+    ...common,
+    ...author,
+    ...history,
+    task,
+    taskLink: [taskRowId],
+    eventId: id2,
+    digest: digest2,
+    kind,
+    category: kindLabels[kind],
+    status,
+    summary: summary2,
+    details,
+    verification,
+    evidence: evidence.join("\n"),
+    next: next2,
+    blocker: blocker2 || (kind === "blocker" ? summary2 : ""),
+    current: updateCurrent || corrects ? event.current : "",
+    corrects: corrects ?? "",
+    confirmed
+  };
+  operations.push({ type: "record:add", tableId: "events", record: { id: eventRowId, values: eventValues } });
+  const outputs = /* @__PURE__ */ new Map();
+  for (const { name, version: version2, reference } of event.artifacts) {
+    const artifactId = stable("artifact", id2, name, version2, reference);
+    if (artifacts.some((row) => row.id === artifactId)) throw new Error("\u4EA4\u4ED8\u6210\u679C\u7F16\u53F7\u5DF2\u4F7F\u7528\uFF0C\u8BF7\u6838\u5BF9\u539F\u8BB0\u5F55\u3002");
+    outputs.set(artifactId, {
+      id: artifactId,
+      values: {
+        ...common,
+        ...author,
+        name,
+        version: version2,
+        reference,
+        eventId: id2,
+        taskLink: [taskRowId],
+        eventLink: [eventRowId]
+      }
+    });
+  }
+  if (outputs.size) operations.push({ type: "record:addMany", tableId: "artifacts", records: [...outputs.values()] });
+  steps.push({ action: "smartTable.edit", args: { resourceId, operations } });
+  return { steps, reasons };
+}
+function readContext(snapshot2, target, taskId) {
+  const { blocks, current, tasks, events, artifacts } = trackingData(snapshot2, target);
+  const local = (row) => row.values.pageId === target.pageId && (!taskId || row.values.taskId === taskId);
+  const { outputs, corrections } = eventLinks(events, artifacts);
+  const values = (row, keys) => Object.fromEntries(keys.map((key) => [key, clip(String(row.values[key] ?? ""), 400)]));
+  const recent = (rows) => rows.filter(local).reverse().sort(newest);
+  const records = recent(events);
+  const manual = blocks.find((block) => block.id === "pdk_manual" && block.type === "markdown");
+  return {
+    module: target.module,
+    pageId: target.pageId,
+    resourceId: target.resourceId,
+    revision: snapshot2.project.revision,
+    current: clip(current, 3e3),
+    manual: clip(manual?.content ?? "", 2e3),
+    tasks: recent(tasks).slice(0, 12).map((row) => values(row, ["taskId", "task", "owner", "ownerId", "status", "summary", "blocker", "next", "at"])),
+    events: records.slice(0, 8).map((row) => ({
+      ...values(row, [
+        "eventId",
+        "at",
+        "taskId",
+        "actor",
+        "actorId",
+        "provider",
+        "kind",
+        "summary",
+        "verification",
+        "evidence",
+        "corrects"
+      ]),
+      correctedBy: corrections.get(row.id)?.values.eventId
+    })),
+    artifacts: records.flatMap((row) => outputs.get(row.id) ?? []).slice(0, 5).map((row) => values(row, ["eventId", "at", "taskId", "name", "version", "reference"]))
+  };
 }
 
 // src/development/report.ts
@@ -33033,11 +33310,47 @@ import { createServer } from "node:http";
 import { promisify as promisify2 } from "node:util";
 
 // src/settings/ui.ts
-function settingsHtml(nonce) {
+function settingsHtml(nonce, initialScope = "default") {
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Keeper \u8BBE\u7F6E</title>
-<style nonce="${nonce}">:root{font-family:system-ui,sans-serif;color:#e5eaf2;background:#111722;color-scheme:dark}body{max-width:640px;margin:8vh auto;padding:24px}main{background:#1b2433;border:1px solid #39465d;border-radius:18px;padding:30px}h1{font-size:28px;margin-top:0}p{line-height:1.7;color:#b8c4d6}label{display:block;font-weight:650;margin:24px 0 10px}input[type=checkbox]{width:22px;height:22px;vertical-align:middle;margin-right:12px;accent-color:#80b8ff}input[type=number]{width:100px;padding:10px;border:1px solid #68778f;border-radius:6px;font-size:17px}button{margin:18px 10px 0 0;padding:12px 16px;border-radius:7px;border:1px solid #8298b5;font:inherit;cursor:pointer}button[type=submit]{background:#9ac5ff;color:#11213a}button:disabled{opacity:.5;cursor:wait}:focus-visible{outline:3px solid #ffc85c;outline-offset:4px}#status{min-height:3em;white-space:pre-wrap}#current{border-top:1px solid #39465d;padding-top:18px;font-size:14px}.error{color:#ffadad!important}</style></head>
-<body><main><h1>Keeper \u8BBE\u7F6E</h1><p>\u4F5C\u7528\u57DF\uFF1A\u672C\u673A\u5F53\u524D\u7528\u6237\u7684 Keeper \u5B89\u88C5\uFF0C\u8DE8\u9879\u76EE\u4E0E\u4EFB\u52A1\u4FDD\u7559\u3002\u4FDD\u5B58\u540E\u5728\u4E0B\u4E00\u6B21\u64CD\u4F5C\u751F\u6548\uFF0C\u6B63\u5728\u6267\u884C\u7684\u64CD\u4F5C\u7EE7\u7EED\u4F7F\u7528\u539F\u8BBE\u7F6E\u3002</p>
-<form id="settings"><fieldset id="fields" disabled><legend>\u66F4\u65B0\u7B56\u7565</legend><label><input id="easy" type="checkbox" role="switch">Easy \u6A21\u5F0F</label><p>\u5F00\u542F\u540E\uFF0C\u7EDC\u7B80 MCP \u4EE5\u7F16\u8F91\u8EAB\u4EFD\u8FDB\u5165\u5DE5\u7A0B\u65F6\uFF0CKeeper \u4F1A\u5C06\u672A\u7ED1\u5B9A\u7684\u5F00\u53D1\u76EE\u5F55\u5173\u8054\u5230\u8BE5\u5DE5\u7A0B\uFF0C\u81EA\u52A8\u521B\u5EFA\u7814\u53D1\u9875\u548C\u8DDF\u8E2A\u8868\u3002\u5DF2\u6709\u7ED1\u5B9A\u4F18\u5148\u3002\u8FDB\u5C55\u3001\u4EA4\u4ED8\u3001\u672C\u4EBA\u7684\u51B3\u5B9A\u3001\u9A8C\u6536\u548C\u66F4\u6B63\u81EA\u52A8\u5199\u5165\u3002\u654F\u611F\u5185\u5BB9\u53CA\u4FEE\u6539\u4ED6\u4EBA\u8BB0\u5F55\u4ECD\u9700\u590D\u6838\u3002</p><p>\u5173\u95ED\u540E\u6682\u505C\u81EA\u52A8\u7ED1\u5B9A\u76EE\u5F55\u7684\u5199\u5165\uFF0C\u4FDD\u7559\u624B\u52A8\u7ED1\u5B9A\u548C\u5DF2\u6709\u6570\u636E\u3002\u672C\u5730\u77E5\u8BC6\u5305\u66F4\u65B0\u4ECD\u6267\u884C\u81EA\u52A8\u6821\u9A8C\u548C\u51B2\u7A81\u68C0\u67E5\u3002\u5BBF\u4E3B\u5DE5\u5177\u6743\u9650\u4E0D\u53D8\u3002</p><label for="limit">\u5355\u6B21\u66F4\u65B0\u5408\u8BA1\u4E0A\u9650\uFF08MiB\uFF09</label><input id="limit" type="number" min="1" max="64" step="1" required value="8" aria-describedby="range"><p id="range">1\u201364 \u7684\u6574\u6570\u3002\u6309\u672C\u6B21\u5168\u90E8\u5F85\u5199\u5165\u6587\u4EF6\u7684\u6700\u7EC8 UTF-8 \u5185\u5BB9\u8BA1\u91CF\u3002</p><p id="single">\u666E\u901A\u6A21\u5F0F\uFF1A\u5355\u6587\u4EF6\u4E0A\u9650 2 MiB\u3002</p><button type="submit">\u4FDD\u5B58\u8BBE\u7F6E</button><button type="button" id="reset">\u6062\u590D\u9ED8\u8BA4\u503C</button></fieldset></form>
+<style nonce="${nonce}">:root{font-family:system-ui,sans-serif;color:#e5eaf2;background:#111722;color-scheme:dark}body{max-width:640px;margin:8vh auto;padding:24px}main{background:#1b2433;border:1px solid #39465d;border-radius:18px;padding:30px}h1{font-size:28px;margin-top:0}p{line-height:1.7;color:#b8c4d6}label{display:block;font-weight:650;margin:24px 0 10px}input[type=checkbox]{width:22px;height:22px;vertical-align:middle;margin-right:12px;accent-color:#80b8ff}input[type=number]{width:100px;padding:10px;border:1px solid #68778f;border-radius:6px;font-size:17px}button{margin:18px 10px 0 0;padding:12px 16px;border-radius:7px;border:1px solid #8298b5;font:inherit;cursor:pointer}button[type=submit]{background:#9ac5ff;color:#11213a}button:disabled{opacity:.5;cursor:wait}:focus-visible{outline:3px solid #ffc85c;outline-offset:4px}#status{min-height:3em;white-space:pre-wrap}#current{border-top:1px solid #39465d;padding-top:18px;font-size:14px}.error{color:#ffadad!important}*{box-sizing:border-box}body{max-width:730px;margin:4vh auto;padding:16px}main{padding:clamp(16px,4vw,32px)}
+fieldset{min-width:0;margin:0;padding:0;border:0}h2{margin:0;font-size:20px}p{font-size:14px;overflow-wrap:anywhere;margin:8px 0 12px}
+label{margin:16px 0 8px;font-size:15px}input[type=checkbox]{width:19px;height:19px;margin-left:0}
+select,input:not([type=checkbox]){font:inherit;max-width:100%;border:1px solid #52647d;border-radius:8px;padding:10px;background:#131c2a;color:inherit}
+select,input[type=text]{width:100%}button{margin:14px 8px 0 0;font-weight:600}button:disabled{opacity:.5;cursor:default}
+#effective{padding:14px 16px;border-radius:10px;background:#122d36;border:1px solid #24505d;color:#ade9df;white-space:pre-wrap}
+#settings{border-top:1px solid #39465d;padding-top:24px;margin-top:20px}#current{margin-bottom:0}
+[role=status]{min-height:1.5em!important;margin-top:12px;color:#a3d3ff}#path{font-family:ui-monospace,monospace}
+#target-fields{display:grid;grid-template-columns:minmax(0,2fr) minmax(120px,1fr);gap:12px}
+[hidden]{display:none!important}@media(max-width:560px){#target-fields{display:block}body{margin:0}button{font-size:14px;padding:10px}}
+</style></head>
+<body><main><h1>Keeper \u8BBE\u7F6E</h1>
+<section id="connection" hidden>
+<h2>\u7EDC\u7B80\u8FDE\u63A5\u4E0E\u540E\u53F0\u540C\u6B65</h2>
+<p id="effective"></p>
+<form id="profiles"><fieldset id="profile-fields" disabled>
+<label for="scope">\u8BBE\u7F6E\u8303\u56F4</label>
+<select id="scope"><option value="default">\u672C\u673A\u9ED8\u8BA4</option><option value="project">\u5F53\u524D Codex \u9879\u76EE</option><option value="session">\u4EC5\u5F53\u524D\u4F1A\u8BDD</option></select>
+<p id="path"></p>
+<p>\u4F1A\u8BDD\u8BBE\u7F6E\u4F18\u5148\u4E8E\u9879\u76EE\u8BBE\u7F6E\u3002\u672A\u5355\u72EC\u914D\u7F6E\u7684\u9009\u9879\u6CBF\u7528\u4E0A\u4E00\u7EA7\uFF0C\u4FDD\u5B58\u540E\u4E0B\u6B21\u8C03\u7528\u751F\u6548\u3002</p>
+<label for="hook">\u540E\u53F0\u540C\u6B65 Hook</label>
+<select id="hook"><option value="">\u6CBF\u7528\u4E0A\u4E00\u7EA7</option><option value="on">\u5F00\u542F</option><option value="off">\u5173\u95ED</option></select>
+<p>\u9ED8\u8BA4\u5F00\u542F\u3002\u9996\u6B21\u4F7F\u7528\u65F6\u8BF7\u5728 Codex \u4E2D\u68C0\u67E5\u5E76\u4FE1\u4EFB\u63D2\u4EF6 Hook\u3002\u4EE5\u7F16\u8F91\u8EAB\u4EFD\u52A0\u5165\u5DE5\u7A0B\u540E\uFF0C\u672A\u7ED1\u5B9A\u7684\u76EE\u5F55\u4F1A\u81EA\u52A8\u5EFA\u7ACB\u7814\u53D1\u8BB0\u5F55\u3002\u5173\u95ED\u53EF\u6682\u505C\u540C\u6B65\uFF0C\u4FDD\u7559\u5DF2\u6709\u7ED1\u5B9A\u548C\u5F85\u53D1\u8BB0\u5F55\u3002</p>
+<label><input id="override" type="checkbox">\u5355\u72EC\u6307\u5B9A\u7EDC\u7B80\u8FDE\u63A5</label>
+<div id="target-fields" hidden>
+<div><label for="url">\u670D\u52A1\u5668\u6839\u5730\u5740</label><input id="url" type="text" maxlength="2048" autocomplete="off" spellcheck="false" placeholder="https://projectdoc.duckdns.org"></div>
+<div><label for="project-id">\u5DE5\u7A0B\u7F16\u53F7\uFF08\u53EF\u9009\uFF09</label><input id="project-id" type="text" maxlength="64" autocomplete="off" spellcheck="false" placeholder="\u7559\u7A7A\u540E\u624B\u52A8\u9009\u62E9"></div>
+</div>
+<p id="inherited"></p>
+<p>\u5207\u6362\u8FDE\u63A5\u540E\uFF0C\u8BF7\u91CD\u65B0\u6838\u5BF9\u5E76\u52A0\u5165\u5DE5\u7A0B\u3002\u6BCF\u4E2A\u72EC\u7ACB\u8FDE\u63A5\u5206\u522B\u4FDD\u7559\u7ED1\u5B9A\u3002\u8BF7\u52FF\u5728\u6B64\u586B\u5199\u5BC6\u7801\u6216\u4EE4\u724C\u3002</p>
+<button type="submit">\u4FDD\u5B58\u6B64\u8303\u56F4</button><button type="button" id="inherit">\u6062\u590D\u7EE7\u627F</button>
+</fieldset></form>
+<p id="profile-status" role="status" aria-live="polite"></p>
+</section>
+<form id="settings"><h2>\u672C\u673A\u66F4\u65B0\u7B56\u7565</h2>
+<p>\u5E94\u7528\u4E8E\u672C\u673A\u6240\u6709\u9879\u76EE\u3002\u4FDD\u5B58\u540E\u4ECE\u4E0B\u4E00\u6B21\u64CD\u4F5C\u8D77\u751F\u6548\u3002</p>
+<fieldset id="fields" disabled><label><input id="easy" type="checkbox" role="switch">Easy \u6A21\u5F0F</label>
+<p>\u9ED8\u8BA4\u5173\u95ED\u3002\u666E\u901A\u8FDB\u5C55\u53EF\u5728\u4E24\u79CD\u6A21\u5F0F\u4E0B\u9759\u9ED8\u540C\u6B65\u3002\u5F00\u542F Easy \u540E\uFF0C\u672C\u4EBA\u7684\u51B3\u7B56\u3001\u5B9E\u9645\u9A8C\u6536\u548C\u66F4\u6B63\u4E5F\u4F1A\u81EA\u52A8\u8BB0\u5F55\uFF0C\u672C\u5730\u77E5\u8BC6\u5305\u66F4\u65B0\u53EF\u8DF3\u8FC7\u4EBA\u5DE5\u786E\u8BA4\u3002\u654F\u611F\u5185\u5BB9\u548C\u4FEE\u6539\u4ED6\u4EBA\u8BB0\u5F55\u4ECD\u9700\u590D\u6838\u3002\u81EA\u52A8\u6821\u9A8C\u548C\u5BBF\u4E3B\u6743\u9650\u59CB\u7EC8\u6709\u6548\u3002</p>
+<label for="limit">\u5355\u6B21\u66F4\u65B0\u5408\u8BA1\u4E0A\u9650\uFF08MiB\uFF09</label><input id="limit" type="number" min="1" max="64" step="1" required value="8" aria-describedby="range"><p id="range">1\u201364 \u7684\u6574\u6570\u3002\u6309\u672C\u6B21\u5168\u90E8\u5F85\u5199\u5165\u6587\u4EF6\u7684\u6700\u7EC8 UTF-8 \u5185\u5BB9\u8BA1\u91CF\u3002</p><p id="single">\u666E\u901A\u6A21\u5F0F\uFF1A\u5355\u6587\u4EF6\u4E0A\u9650 2 MiB\u3002</p><button type="submit">\u4FDD\u5B58\u8BBE\u7F6E</button><button type="button" id="reset">\u6062\u590D\u9ED8\u8BA4\u503C</button></fieldset></form>
 <p id="current">\u6B63\u5728\u8BFB\u53D6\u5F53\u524D\u751F\u6548\u8BBE\u7F6E\u2026</p><p id="status" role="status" aria-live="polite"></p></main>
 <script nonce="${nonce}">"use strict";
 const easy=document.getElementById('easy'),limit=document.getElementById('limit'),fields=document.getElementById('fields'),status=document.getElementById('status'),current=document.getElementById('current');
@@ -33049,11 +33362,65 @@ function note(message,error=false){status.textContent=message;status.className=e
 function explain(){document.getElementById('single').textContent=easy.checked?'Easy \u6A21\u5F0F\uFF1A\u65E0\u72EC\u7ACB\u5355\u6587\u4EF6\u4E0A\u9650\uFF0C\u53D7\u672C\u6B21\u5408\u8BA1\u4E0A\u9650\u7EA6\u675F\u3002':'\u666E\u901A\u6A21\u5F0F\uFF1A\u5355\u6587\u4EF6\u4E0A\u9650 2 MiB\u3002';}
 function changed(){explain();note(saved&&(easy.checked!==saved.easyMode||Number(limit.value)!==saved.maxUpdateMiB)?'\u6709\u672A\u4FDD\u5B58\u7684\u66F4\u6539\u3002':'\u5F53\u524D\u8BBE\u7F6E\u5DF2\u4FDD\u5B58\u3002');}
 function display(value){revision=value.revision;saved=value;easy.checked=value.easyMode;limit.value=String(value.maxUpdateMiB);current.textContent='\u5F53\u524D\u751F\u6548\uFF1A'+(value.easyMode?'Easy \u6A21\u5F0F':'\u666E\u901A\u6A21\u5F0F')+' \xB7 \u5408\u8BA1 '+value.maxUpdateMiB+' MiB';explain();}
-async function request(method,body){const response=await fetch('/api/settings',{method,headers:{'content-type':'application/json','x-keeper-settings-session':token},body:body?JSON.stringify(body):undefined,cache:'no-store'});const data=await response.json();if(!response.ok)throw new Error(data.error||'\u8BF7\u6C42\u5931\u8D25');return data;}
+async function request(method,body,path='/api/settings'){const response=await fetch(path,{method,headers:{'content-type':'application/json','x-keeper-settings-session':token},body:body?JSON.stringify(body):undefined,cache:'no-store'});const data=await response.json();if(!response.ok)throw new Error(data.error||'\u8BF7\u6C42\u5931\u8D25');return data;}
 easy.addEventListener('change',changed);limit.addEventListener('input',changed);
-document.getElementById('reset').addEventListener('click',()=>{easy.checked=false;limit.value='8';explain();note('\u5DF2\u586B\u5165\u9ED8\u8BA4\u503C\uFF1B\u70B9\u51FB\u201C\u4FDD\u5B58\u8BBE\u7F6E\u201D\u540E\u751F\u6548\u3002');});
+document.getElementById('reset').addEventListener('click',()=>{easy.checked=false;limit.value='8';explain();note('\u5DF2\u586B\u5165\u9ED8\u8BA4\u503C\u3002\u70B9\u51FB\u201C\u4FDD\u5B58\u8BBE\u7F6E\u201D\u540E\u751F\u6548\u3002');});
 document.getElementById('settings').addEventListener('submit',async(event)=>{event.preventDefault();if(!event.isTrusted)return;const amount=Number(limit.value);if(!Number.isInteger(amount)||amount<1||amount>64){note('\u8BF7\u8F93\u5165 1\u201364 \u7684\u6574\u6570\u3002',true);return;}fields.disabled=true;note('\u6B63\u5728\u4FDD\u5B58\u2026');try{display(await request('POST',{expectedRevision:revision,values:{easyMode:easy.checked,maxUpdateMiB:amount}}));note('\u4FDD\u5B58\u6210\u529F\u3002\u4E0B\u4E00\u6B21\u64CD\u4F5C\u5C06\u4F7F\u7528\u8FD9\u4E9B\u8BBE\u7F6E\u3002');}catch(error){note(error.message,true);}finally{fields.disabled=false;}});
 (async()=>{try{display(await request('GET'));fields.disabled=!token;note(token?'\u5F53\u524D\u8BBE\u7F6E\u5DF2\u4FDD\u5B58\u3002':'\u6B64\u94FE\u63A5\u4E3A\u53EA\u8BFB\u9875\u9762\u3002\u8BF7\u5728\u804A\u5929\u4E2D\u8C03\u7528\u201C\u6253\u5F00 Keeper \u8BBE\u7F6E\u201D\uFF0C\u4F7F\u7528\u81EA\u52A8\u6253\u5F00\u7684\u6D4F\u89C8\u5668\u9875\u9762\u7F16\u8F91\u3002',!token);}catch(error){note(error.message,true);}})();
+const el=id=>document.getElementById(id),scope=el('scope'),override=el('override'),addr=el('url'),pid=el('project-id'),hook=el('hook');
+const profileFields=el('profile-fields'),scopeNames={builtin:'\u5185\u7F6E\u9ED8\u8BA4',local:'\u672C\u673A\u914D\u7F6E\u6587\u4EF6\u6216\u73AF\u5883\u53D8\u91CF',default:'\u672C\u673A\u9ED8\u8BA4',project:'\u5F53\u524D\u9879\u76EE',session:'\u5F53\u524D\u4F1A\u8BDD'};
+let profile;
+scope.selectedIndex=${initialScope === "session" ? 2 : initialScope === "project" ? 1 : 0};
+const targetText=target=>target.url+' \xB7 '+(target.projectId||'\u52A0\u5165\u65F6\u9009\u62E9\u5DE5\u7A0B');
+function feedback(text,error=false){el('profile-status').textContent=text;el('profile-status').className=error?'error':'';}
+function showTarget(){el('target-fields').hidden=!override.checked;addr.required=override.checked;}
+function selectScope(){
+  const selected=scope.value, values=profile.overrides[selected]||{};
+  let inherited=profile.initial,enabled=inherited.hookEnabled;
+  for(const level of ['default','project','session']){
+    if(level===selected)break;
+    const previous=profile.overrides[level];
+    if(previous?.target)inherited=previous.target;
+    if(previous?.hookEnabled!==undefined)enabled=previous.hookEnabled;
+  }
+  el('path').textContent=selected==='default'?'\u6240\u6709\u6CBF\u7528\u9ED8\u8BA4\u503C\u7684 Codex \u9879\u76EE':selected==='project'?profile.root:'\u4EC5\u6B64\u4F1A\u8BDD\u751F\u6548\uFF0C\u540C\u76EE\u5F55\u5176\u4ED6\u4F1A\u8BDD\u4E0D\u53D7\u5F71\u54CD';
+  hook.options[0].textContent=(selected==='default'?'\u4F7F\u7528\u5185\u7F6E\u9ED8\u8BA4':'\u6CBF\u7528\u4E0A\u4E00\u7EA7')+'\uFF08'+(enabled?'\u5F00\u542F':'\u5173\u95ED')+'\uFF09';
+  hook.value=values.hookEnabled===undefined?'':values.hookEnabled?'on':'off';
+  override.checked=!!values.target;
+  addr.value=(values.target||inherited).url;
+  pid.value=(values.target||inherited).projectId||'';
+  el('inherited').textContent='\u7EE7\u627F\u7684\u8FDE\u63A5\u4E3A '+targetText(inherited);
+  el('inherit').textContent=selected==='default'?'\u6062\u590D\u672C\u673A\u521D\u59CB\u503C':'\u6062\u590D\u7EE7\u627F';
+  el('inherit').disabled=!profile.overrides[selected];
+  showTarget();feedback('');
+}
+function renderProfile(data){
+  profile=data;
+  const active=profile.effective;
+  el('effective').textContent='\u5F53\u524D\u8FDE\u63A5 \xB7 '+scopeNames[active.scope]+'\\n'+targetText(active)+'\\n\u540E\u53F0\u540C\u6B65'+(active.hookEnabled?'\u5DF2\u5F00\u542F':'\u5DF2\u5173\u95ED')+' \xB7 '+scopeNames[active.hookScope];
+  scope.options[1].disabled=!profile.root;
+  scope.options[2].disabled=!profile.session;
+  el('connection').hidden=false;profileFields.disabled=false;
+  selectScope();
+}
+async function saveProfile(reset){
+  const values={};
+  if(!reset && hook.value)values.hookEnabled=hook.value==='on';
+  if(!reset && override.checked){
+    values.target={url:addr.value.trim()};
+    if(pid.value.trim())values.target.projectId=pid.value.trim();
+  }
+  profileFields.disabled=true;
+  try{
+    renderProfile(await request('POST',{scope:scope.value,values:Object.keys(values).length?values:null,expectedRevision:profile.revision},'/api/luojian'));
+    feedback(scopeNames[scope.value]+'\u5DF2\u4FDD\u5B58\u3002\u8BF7\u4EE5\u4E0A\u65B9\u5F53\u524D\u751F\u6548\u7684\u8FDE\u63A5\u4E3A\u51C6\u3002');
+  }catch(error){feedback(error.message,true);}finally{profileFields.disabled=false;}
+}
+scope.addEventListener('change',selectScope);
+override.addEventListener('change',showTarget);
+el('profiles').addEventListener('submit',event=>{event.preventDefault();if(event.isTrusted)void saveProfile(false);});
+el('inherit').addEventListener('click',event=>{if(event.isTrusted)void saveProfile(true);});
+if(token)request('GET',null,'/api/luojian').then(renderProfile).catch(error=>{el('connection').hidden=false;feedback(error.message,true);});
 </script></body></html>`;
 }
 
@@ -33073,6 +33440,34 @@ var saveSchema = external_exports.object({
   expectedRevision: external_exports.string().min(1).max(128),
   values: external_exports.object({ easyMode: external_exports.boolean(), maxUpdateMiB: external_exports.number().int().min(1).max(64) }).strict()
 }).strict();
+var profileSchema = external_exports.object({
+  expectedRevision: external_exports.string().regex(/^[a-f0-9]{64}$/),
+  scope: external_exports.enum(["default", "project", "session"]),
+  values: external_exports.object({
+    hookEnabled: external_exports.boolean().optional(),
+    target: external_exports.object({ url: external_exports.string().max(2048), projectId: external_exports.string().max(64).optional() }).strict().optional()
+  }).strict().nullable()
+}).strict();
+async function updateProfile(context, body2) {
+  const { scope: scope3, values, expectedRevision } = profileSchema.parse(body2);
+  const current = await resolveProfile(context);
+  if (scope3 === "project" && !current.view.root || scope3 === "session" && !current.view.session)
+    throw Object.assign(Error("\u8BE5\u8303\u56F4\u4E0D\u53EF\u7528\u3002"), { status: 400 });
+  if (values) {
+    try {
+      validateOverride(values);
+    } catch {
+      throw Object.assign(Error("\u65E0\u6548\u7684\u7EDC\u7B80\u8BBE\u7F6E\u3002"), { status: 400 });
+    }
+  }
+  const layout = await prepareSecureCache({ cacheDirectory: profileDirectory() });
+  const result = await withProcessLease({ layout, projectRoot: layout.root, now: Date.now }, (lease) => saveProfile(context, scope3, values, expectedRevision, () => lease.assertOwned()));
+  if (context.root && context.sessionId && scope3 === "project") {
+    const remembered = await resolveProfile({ sessionId: context.sessionId });
+    if (!remembered.view.root) await rememberContext(context.sessionId, context.root);
+  }
+  return result;
+}
 function json(response, status, value) {
   response.writeHead(status, { "content-type": "application/json; charset=utf-8" });
   response.end(JSON.stringify(value));
@@ -33088,6 +33483,13 @@ async function body(request) {
   return JSON.parse(Buffer.concat(chunks).toString("utf8"));
 }
 async function openSettingsPanel(store, options2 = {}) {
+  const context = { ...options2.context };
+  try {
+    context.root = (await resolveProfile(context)).view.root;
+  } catch {
+  }
+  if (options2.scope === "session" && !context.sessionId) throw Error("\u5BA2\u6237\u7AEF\u672A\u63D0\u4F9B\u5F53\u524D\u4F1A\u8BDD\u6807\u8BC6\uFF0C\u65E0\u6CD5\u5355\u72EC\u8BBE\u7F6E\u6B64\u4F1A\u8BDD\u3002");
+  if (options2.scope === "project" && !context.root) throw Error("\u8BF7\u63D0\u4F9B\u5F53\u524D Codex \u9879\u76EE\u7684\u7EDD\u5BF9\u76EE\u5F55\u3002");
   const secret = randomBytes5(32).toString("base64url");
   const nonce = randomBytes5(18).toString("base64url");
   const expires = Date.now() + 15 * 6e4;
@@ -33105,25 +33507,29 @@ async function openSettingsPanel(store, options2 = {}) {
       }
       if (request.method === "GET" && request.url === "/") {
         response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-        response.end(settingsHtml(nonce));
+        response.end(settingsHtml(nonce, options2.scope));
         return;
       }
-      if (request.url !== "/api/settings") return json(response, 404, { error: "\u9875\u9762\u4E0D\u5B58\u5728\u3002" });
-      if (request.method === "GET") return json(response, 200, await store.read());
-      if (request.method !== "POST") return json(response, 405, { error: "\u4E0D\u652F\u6301\u6B64\u64CD\u4F5C\u3002" });
+      const profile = request.url === "/api/luojian";
+      if (!profile && request.url !== "/api/settings") return json(response, 404, { error: "\u9875\u9762\u4E0D\u5B58\u5728\u3002" });
+      if (!profile && request.method === "GET") return json(response, 200, await store.read());
+      if (request.method !== "POST" && request.method !== "GET") return json(response, 405, { error: "\u4E0D\u652F\u6301\u6B64\u64CD\u4F5C\u3002" });
       const token = request.headers["x-keeper-settings-session"];
-      if (request.headers.origin !== origin || typeof token !== "string" || token.length !== secret.length || !timingSafeEqual3(Buffer.from(token), Buffer.from(secret))) {
+      if (request.method === "POST" && request.headers.origin !== origin || typeof token !== "string" || Buffer.byteLength(token) !== secret.length || !timingSafeEqual3(Buffer.from(token), Buffer.from(secret))) {
         return json(response, 403, { error: "\u8BBE\u7F6E\u4F1A\u8BDD\u65E0\u6548\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u8BBE\u7F6E\u3002" });
       }
+      if (request.method === "GET") return json(response, 200, (await resolveProfile(context)).view);
       if (!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(request.headers["content-type"] ?? "")) {
         return json(response, 415, { error: "\u5FC5\u987B\u4F7F\u7528 JSON\u3002" });
       }
+      if (profile) return json(response, 200, await updateProfile(context, await body(request)));
       const input = saveSchema.parse(await body(request));
       return json(response, 200, await store.save(input.values, input.expectedRevision));
     })().catch((error2) => {
       if (response.destroyed) return;
-      const status = error2 instanceof SettingsRevisionConflictError ? 409 : error2.status === 413 ? 413 : error2 instanceof external_exports.ZodError || error2 instanceof SyntaxError ? 400 : 500;
-      json(response, status, { error: status === 409 ? error2.message : status === 413 ? "\u8BF7\u6C42\u8FC7\u5927\u3002" : status === 400 ? "\u8BBE\u7F6E\u683C\u5F0F\u65E0\u6548\uFF0C\u8BF7\u8F93\u5165 1\u201364 \u7684\u6574\u6570\u3002" : "\u65E0\u6CD5\u8BFB\u53D6\u6216\u4FDD\u5B58\u8BBE\u7F6E\uFF0C\u8BF7\u68C0\u67E5\u672C\u673A\u8BBE\u7F6E\u6587\u4EF6\u540E\u91CD\u8BD5\u3002" });
+      const code = error2.status;
+      const status = error2 instanceof SettingsRevisionConflictError || code === 409 ? 409 : code === 400 ? 400 : error2.status === 413 ? 413 : error2 instanceof external_exports.ZodError || error2 instanceof SyntaxError ? 400 : 500;
+      json(response, status, { error: status === 409 ? error2.message : status === 413 ? "\u8BF7\u6C42\u8FC7\u5927\u3002" : status === 400 ? request.url === "/api/luojian" ? "\u8BF7\u6838\u5BF9\u8303\u56F4\u3001HTTPS \u6839\u5730\u5740\u548C\u5DE5\u7A0B\u7F16\u53F7\uFF0C\u5730\u5740\u4E0D\u80FD\u542B\u5BC6\u7801\u3001\u8DEF\u5F84\u6216\u53C2\u6570\u3002" : "\u8BBE\u7F6E\u683C\u5F0F\u65E0\u6548\uFF0C\u8BF7\u8F93\u5165 1\u201364 \u7684\u6574\u6570\u3002" : "\u65E0\u6CD5\u8BFB\u53D6\u6216\u4FDD\u5B58\u8BBE\u7F6E\uFF0C\u8BF7\u68C0\u67E5\u672C\u673A\u8BBE\u7F6E\u6587\u4EF6\u540E\u91CD\u8BD5\u3002" });
     });
   });
   server.requestTimeout = 1e4;
@@ -33213,7 +33619,7 @@ send('preview').then(data=>{
 </script></html>`;
 function createReview(launch = launchBrowser) {
   const panels = /* @__PURE__ */ new Set();
-  const open13 = async (request) => {
+  const open14 = async (request) => {
     if (panels.size >= 5) throw Error("\u8BF7\u5148\u5904\u7406\u5DF2\u6253\u5F00\u7684\u786E\u8BA4\u9875\u3002");
     const secret = randomBytes6(32).toString("hex"), nonce = randomBytes6(18).toString("hex");
     let origin = "", used = false;
@@ -33277,7 +33683,7 @@ function createReview(launch = launchBrowser) {
     };
   };
   return {
-    open: open13,
+    open: open14,
     close: () => {
       for (const close of panels) close();
     }
@@ -33335,7 +33741,7 @@ var byKey = (state, key) => {
   if (!binding) throw Error("\u6A21\u5757\u5DF2\u89E3\u7ED1\u3002");
   return binding;
 };
-var fields = (root, b) => ({
+var fields2 = (root, b) => ({
   \u672C\u5730\u5DE5\u7A0B: root,
   \u670D\u52A1\u5668: b.origin,
   \u9879\u76EE\u7F16\u53F7: b.projectId,
@@ -33355,11 +33761,10 @@ function checkPreview(snapshot2, steps, expected) {
   if (hash([revisionOf(snapshot2), steps]) !== expected) throw Error("\u5DE5\u7A0B\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u9884\u89C8\u3002");
 }
 function createDevelopment(store = developmentStore(), online = withLuojian, review = createReview(), readMode = async () => ({ easyMode: false, revision: "normal" })) {
-  async function requireEasy(revision) {
+  async function requireMode(prior) {
     const policy = await readMode();
-    if (policy.easyMode !== true || revision !== void 0 && policy.revision !== revision)
-      throw Error("Easy \u6A21\u5F0F\u5DF2\u5173\u95ED\u6216\u8BBE\u7F6E\u5DF2\u53D8\u5316\uFF0C\u81EA\u52A8\u540C\u6B65\u5DF2\u6682\u505C\u3002");
-    return policy.revision;
+    if (policy.hookEnabled === false || policy.revision !== prior.revision || policy.easyMode !== prior.easyMode)
+      throw Error("\u540E\u53F0\u540C\u6B65\u5DF2\u5173\u95ED\u6216\u8BBE\u7F6E\u5DF2\u53D8\u5316\uFF0C\u81EA\u52A8\u540C\u6B65\u5DF2\u6682\u505C\u3002");
   }
   async function boundRoot(input) {
     const root = await store.find(input);
@@ -33372,7 +33777,7 @@ function createDevelopment(store = developmentStore(), online = withLuojian, rev
     const custom3 = Boolean(input.pageId || input.resourceId || parentPageId);
     if (background && (input.detach || custom3)) throw Error("MCP \u81EA\u52A8\u6FC0\u6D3B\u4E0D\u80FD\u66F4\u6539\u7ED1\u5B9A\u6216\u6307\u5B9A\u73B0\u6709\u9875\u9762\u3002");
     const mode = input.detach ? void 0 : await readMode();
-    const automatic = mode?.easyMode === true && !custom3;
+    const automatic = !!mode && mode.hookEnabled !== false && !custom3 && (!!joined || mode.easyMode);
     if (background && !automatic) return { status: "skipped", reason: "normal_mode" };
     const existing = automatic ? await store.find(input.root) : void 0;
     const root = input.detach ? await boundRoot(input.root) : existing ?? await store.canonical(input.root);
@@ -33387,7 +33792,7 @@ function createDevelopment(store = developmentStore(), online = withLuojian, rev
       return review.open({
         title: "\u89E3\u9664\u7814\u53D1\u8BB0\u5F55\u7ED1\u5B9A",
         fields: {
-          ...fields(root, old),
+          ...fields2(root, old),
           \u5C06\u79FB\u9664\u7684\u5F85\u53D1\u8BB0\u5F55: String(before.pending.filter((p) => p.key === old.key).length) + " \u6761"
         },
         description: "\u505C\u6B62\u672C\u673A\u6B64\u6A21\u5757\u7684\u540C\u6B65\u5E76\u79FB\u9664\u672C\u5730\u5F85\u53D1\u8BB0\u5F55\u3002\u7EDC\u7B80\u4E2D\u5DF2\u63D0\u4EA4\u7684\u6570\u636E\u4F1A\u4FDD\u7559\u3002",
@@ -33423,7 +33828,7 @@ function createDevelopment(store = developmentStore(), online = withLuojian, rev
       const { actor, origin, workspaceId, project } = snapshot2;
       if (project.id !== projectId || activation && (activation.origin !== origin || activation.workspaceId !== workspaceId || activation.nickname !== actor.nickname))
         throw Error("\u7EDC\u7B80\u6FC0\u6D3B\u7684\u670D\u52A1\u5668\u3001\u5DE5\u4F5C\u7A7A\u95F4\u3001\u5DE5\u7A0B\u6216\u8EAB\u4EFD\u4E0D\u7B26\uFF0C\u5DF2\u505C\u6B62\u81EA\u52A8\u7ED1\u5B9A\u3002");
-      if (joined && (joined.projectId !== project.id || joined.name !== project.name || joined.revision > project.revision || joined.nickname !== actor.nickname || joined.authProvider !== actor.authProvider || joined.userId !== actor.userId))
+      if (joined && (joined.projectId !== project.id || joined.origin !== void 0 && joined.origin !== origin || joined.name !== project.name || joined.revision > project.revision || joined.nickname !== actor.nickname || joined.authProvider !== actor.authProvider || joined.userId !== actor.userId))
         throw Error("\u52A0\u5165\u7684\u7EDC\u7B80\u5DE5\u7A0B\u6216\u8D26\u53F7\u4E0E\u672C\u673A MCP \u4E0D\u4E00\u81F4\u3002");
       if (automatic && before.bindings.some(
         (b) => b.origin !== origin || b.workspaceId !== workspaceId || b.actor.nickname !== actor.nickname || b.actor.authProvider !== actor.authProvider || b.actor.userId !== actor.userId
@@ -33442,14 +33847,14 @@ function createDevelopment(store = developmentStore(), online = withLuojian, rev
         actor,
         origin,
         workspaceId,
-        generation: randomUUID5(),
+        generation: randomUUID6(),
         key: hash([workspaceId, projectId, target.pageId])
       };
       if (automatic) assertAutomaticTarget(snapshot2, target);
       const plan = setupPlan(snapshot2, target);
-      const digest = hash([revisionOf(snapshot2), plan.steps]);
+      const digest2 = hash([revisionOf(snapshot2), plan.steps]);
       const checkMode = async () => {
-        await requireEasy(mode.revision);
+        await requireMode(mode);
       };
       const activate = async () => store.access(
         root,
@@ -33462,9 +33867,9 @@ function createDevelopment(store = developmentStore(), online = withLuojian, rev
             if (hash(resolve12(client.snapshot)) !== hash(target)) throw Error("\u5DF2\u6709\u76EE\u6807\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u9884\u89C8\u3002");
             if (automatic) assertAutomaticTarget(client.snapshot, target);
             const next2 = setupPlan(client.snapshot, target);
-            checkPreview(client.snapshot, next2.steps, digest);
+            checkPreview(client.snapshot, next2.steps, digest2);
             if (automatic) await checkMode();
-            return next2.steps.length ? client.commit(next2.steps, "bind_" + digest.slice(0, 30), automatic ? checkMode : void 0) : revisionOf(client.snapshot);
+            return next2.steps.length ? client.commit(next2.steps, "bind_" + digest2.slice(0, 30), automatic ? checkMode : void 0) : revisionOf(client.snapshot);
           });
           state.bindings = state.bindings.filter((b) => b.module !== target.module).concat(binding);
           delete state.autoBindDisabled;
@@ -33490,7 +33895,7 @@ function createDevelopment(store = developmentStore(), online = withLuojian, rev
         title: "\u7ED1\u5B9A\u7EDC\u7B80\u7814\u53D1\u8BB0\u5F55",
         fields: {
           \u9879\u76EE: project.name,
-          ...fields(root, binding),
+          ...fields2(root, binding),
           \u9875\u9762\u540D\u79F0: project.pages.find((p) => p.id === target.pageId)?.title ?? "\u5C06\u65B0\u5EFA",
           \u8868\u683C\u540D\u79F0: project.resources.find((r) => r.id === target.resourceId)?.name ?? "\u5C06\u65B0\u5EFA\u5F00\u53D1\u8DDF\u8E2A\u8868"
         },
@@ -33529,8 +33934,7 @@ function createDevelopment(store = developmentStore(), online = withLuojian, rev
       })),
       recent: state.receipts.slice(-8).map(({ id: id2, duplicateOf, revision, result }) => ({ id: duplicateOf ?? id2, revision, result }))
     };
-    const selected2 = state.bindings.filter((b2) => !input.module || input.module === b2.module);
-    if (selected2.length && selected2.every((b2) => b2.automatic) && !(await readMode()).easyMode)
+    if ((await readMode()).hookEnabled === false)
       return { ...local, paused: true };
     if (input.localOnly || !state.bindings.length || !input.module && state.bindings.length > 1) return local;
     const b = choose(state, input.module);
@@ -33549,19 +33953,17 @@ function createDevelopment(store = developmentStore(), online = withLuojian, rev
         if (!p.reasons.length) {
           try {
             const policy = await readMode();
-            if (b.automatic && !policy.easyMode) throw Error("Easy \u6A21\u5F0F\u5DF2\u5173\u95ED\uFF0C\u81EA\u52A8\u540C\u6B65\u5DF2\u6682\u505C\u3002");
+            if (policy.hookEnabled === false) throw Error("\u540E\u53F0\u540C\u6B65\u5DF2\u5173\u95ED\u3002");
             p.reasons = reviewReasons(p.event, p.review, policy.easyMode);
             if (p.reasons.length) return { eventId: eventId2, status: "review_required", reasons: p.reasons };
-            const guard = policy.easyMode ? async () => {
-              await requireEasy(policy.revision);
-            } : void 0;
+            const guard = () => requireMode(policy);
             return await online(b.projectId, b, async (client) => {
               const plan = progressPlan(client.snapshot, b, p.event, false);
               if (plan.reasons.length && !plan.duplicate) {
                 p.reasons = plan.reasons;
                 return { eventId: eventId2, status: "review_required", reasons: p.reasons };
               }
-              await guard?.();
+              await guard();
               const rev = plan.duplicate ? revisionOf(client.snapshot) : await client.commit(plan.steps, eventId2, guard);
               return receipt(state, p, rev, "saved", plan.duplicateOf);
             });
@@ -33586,7 +33988,7 @@ function createDevelopment(store = developmentStore(), online = withLuojian, rev
       async (state) => {
         const b = choose(state, input.module);
         const policy = await readMode();
-        if (b.automatic && !policy.easyMode) throw Error("Easy \u6A21\u5F0F\u5DF2\u5173\u95ED\uFF0C\u81EA\u52A8\u540C\u6B65\u5DF2\u6682\u505C\u3002");
+        if (policy.hookEnabled === false) throw Error("\u540E\u53F0\u540C\u6B65\u5DF2\u5173\u95ED\u3002");
         const id2 = "dev_" + hash([b.key, b.actor.userId || b.actor.nickname, progress.taskId, milestone || turn || hash(progress)]).slice(
           0,
           36
@@ -33647,7 +34049,7 @@ function createDevelopment(store = developmentStore(), online = withLuojian, rev
       title: "\u6838\u5BF9\u5F00\u53D1\u8BB0\u5F55",
       description: [.../* @__PURE__ */ new Set([...pending.reasons, ...preview.plan.reasons])].join("\u3001") || "\u8BF7\u6838\u5BF9\u5F85\u53D1\u8BB0\u5F55\u3002",
       fields: {
-        ...fields(root, b),
+        ...fields2(root, b),
         \u4EFB\u52A1: event.taskId + " \xB7 " + event.task,
         \u5DE5\u4F5C\u6458\u8981: event.summary,
         \u5177\u4F53\u5DE5\u4F5C: event.details,
@@ -33721,6 +34123,8 @@ var receipt2 = external_exports.object({
   name: external_exports.string().min(1).max(120),
   nickname: short,
   userId: short.optional(),
+  origin: external_exports.string().max(2048).optional(),
+  profileRevision: external_exports.string().regex(/^[a-f0-9]{64}$/).optional(),
   role: external_exports.literal("editor"),
   revision: external_exports.number().int().nonnegative().safe(),
   authProvider: external_exports.enum(["local", "wps"]).default("local"),
@@ -33729,7 +34133,7 @@ var receipt2 = external_exports.object({
 });
 function editorJoin(input) {
   if (input.tool_name !== "mcp__luojian__join_project") return;
-  const args = external_exports.object({ projectId: external_exports.string() }).strict().safeParse(input.tool_input);
+  const args = external_exports.object({ projectId: external_exports.string(), codexRoot: external_exports.string().optional() }).strict().safeParse(input.tool_input);
   const result = external_exports.object({
     isError: external_exports.literal(false).optional(),
     content: external_exports.tuple([external_exports.object({ type: external_exports.literal("text"), text: external_exports.string().max(524288) })])
@@ -33739,22 +34143,32 @@ function editorJoin(input) {
     const joined = receipt2.parse(JSON.parse(result.data.content[0].text));
     if (joined.projectId !== args.data.projectId || joined.access.mode === "wps" !== (joined.authProvider === "wps"))
       return;
-    const { projectId, name, nickname, userId, authProvider, revision } = joined;
-    return { projectId, name, nickname, userId, authProvider, revision };
+    const { projectId, name, nickname, userId, authProvider, revision, origin, profileRevision } = joined;
+    return { projectId, name, nickname, userId, authProvider, revision, origin, profileRevision };
   } catch {
     return;
   }
 }
-async function developmentHook(input, store = developmentStore(), readMode = createSettingsStore().read, online = withLuojian) {
+async function developmentHook(input, store, readMode = createSettingsStore().read, online = withLuojian) {
   const event = input.hook_event_name;
   if (event !== "UserPromptSubmit" && event !== "Stop" && event !== "PostToolUse" || typeof input.cwd !== "string" || input.agent_id)
     return {};
-  if (!isAbsolute6(input.cwd) || resolve7(input.cwd) === homedir5() || dirname7(input.cwd) === input.cwd) return {};
+  if (!isAbsolute7(input.cwd) || resolve7(input.cwd) === homedir7() || dirname8(input.cwd) === input.cwd) return {};
+  let revision;
+  if (!store) {
+    const sessionId = sessionFrom({ sessionId: input.session_id }, {});
+    if (event === "UserPromptSubmit") await rememberContext(sessionId, input.cwd);
+    const selected2 = await developmentProfile({ root: input.cwd, sessionId }, readMode);
+    ({ store, online, readMode } = selected2);
+    revision = selected2.view.revision;
+  }
+  const policy = await readMode();
+  if (policy.hookEnabled === false) return {};
   const turn = typeof input.turn_id === "string" && input.turn_id ? hash([input.session_id, input.turn_id]).slice(0, 24) : "";
   let root = await store.find(input.cwd);
   if (event === "PostToolUse") {
     const joined = editorJoin(input);
-    if (!joined || root || !(await readMode()).easyMode) return {};
+    if (!joined || root || revision && joined.profileRevision !== revision) return {};
     const keeper = createDevelopment(store, online, void 0, readMode);
     try {
       const result = await keeper.onJoin(input.cwd, joined);
@@ -33771,8 +34185,7 @@ async function developmentHook(input, store = developmentStore(), readMode = cre
   if (!root) return {};
   const state = await store.read(root);
   if (!state.bindings.length) return {};
-  const easy = (await readMode()).easyMode;
-  if (!easy && state.bindings.every((b) => b.automatic)) return {};
+  const easy = policy.easyMode;
   const guidance = [
     "\u672C\u5730\u76EE\u5F55\u5DF2\u7ED1\u5B9A\u7EDC\u7B80\u7814\u53D1\u8BB0\u5F55\u3002\u6309 Keeper \u7684 distill-project-design Skill \u4E2D Luojian development workflow \u6267\u884C\u3002\u5DF2\u6709\u7ED1\u5B9A\u4F18\u5148\uFF0C\u7981\u6B62\u56E0\u6D4F\u89C8\u5176\u4ED6\u9879\u76EE\u800C\u5207\u6362\u3002",
     "\u7528 development_context \u8BFB\u53D6\u5173\u8054\u4EFB\u52A1\u3002\u5B8C\u6210\u6709\u5B9E\u8D28\u7ED3\u679C\u7684\u5DE5\u4F5C\u9636\u6BB5\uFF0C\u5728\u6700\u7EC8\u56DE\u590D\u524D\u7528 development_record \u9759\u9ED8\u540C\u6B65\u4E00\u6B21\uFF0C\u53EA\u4F20\u8131\u654F\u7684\u7ED3\u8BBA\u3001\u8BC1\u636E\u4E0E\u9A8C\u8BC1\u72B6\u6001\u3002\u7981\u6B62\u4E0A\u4F20\u804A\u5929\u3001\u51ED\u636E\u53CA\u539F\u59CB\u6587\u4EF6\u3002",
@@ -35348,7 +35761,7 @@ var StdioServerTransport = class {
 };
 
 // src/mcp.ts
-var serverInstructions = "Read get_settings for current policy. Safe sequence: scan/search -> preview -> inspect diff/conflicts (read_preview pages when incomplete) -> apply the unexpired change-set. Normal mode requires explicit user confirmation. Saved Easy mode skips Keeper human confirmation only; all automatic validation still applies. Never enable Easy to work around errors. Use open_settings only when the user requests settings. Use query_context for relevant context, detect_drift before refreshes, and validate_pack before completion. After luojian.join_project in Easy mode, check development_context (localOnly). Keep existing directory bindings. If unbound and not autoBindDisabled, silently call development_bind with the current project's activation metadata. Use development_record for sanitized outcomes including own decisions and actual acceptance. Only sensitive work or changes to others require review in Easy mode. Never infer approval from success.";
+var serverInstructions = "Read get_settings for current policy. Safe sequence: scan/search -> preview -> inspect diff/conflicts (read_preview pages when incomplete) -> apply the unexpired change-set. Normal mode requires explicit user confirmation. Saved Easy mode skips Keeper human confirmation only; all automatic validation still applies. Never enable Easy to work around errors. Use open_settings only when the user requests settings. Use query_context for relevant context, detect_drift before refreshes, and validate_pack before completion. Keeper hooks default on. After an editor join check development_context (localOnly). Respect paused, detached and existing bindings. Only in Easy mode may missing hook activation be retried with verified activation metadata. Use development_record for sanitized outcomes including own decisions and actual acceptance. Only sensitive work or changes to others require review in Easy mode. Never infer approval from success.";
 function boundedString(maxBytes, minimum = 0) {
   return external_exports.string().min(minimum).max(maxBytes).superRefine((value, context) => {
     try {
@@ -35582,10 +35995,12 @@ function toolError2(error2) {
   };
 }
 function registerTool(server, name, description2, inputSchema, annotations, operation) {
-  server.registerTool(name, { description: description2, inputSchema, annotations }, async (input) => {
+  server.registerTool(name, { description: description2, inputSchema, annotations }, async (input, extra) => {
     try {
       if (name !== "preview_update" && name !== "validate_pack") assertSerializedWithin("MCP arguments", input, 8 * 1024 * 1024);
-      return toolResult(await operation(input));
+      const args = input;
+      const value = name === "get_settings" || name === "open_settings" ? await operation(args, extra._meta) : await operation(args);
+      return toolResult(value);
     } catch (error2) {
       return toolError2(error2);
     }
@@ -35693,7 +36108,7 @@ function registerApplyTool(server, service) {
 }
 function createMcpServer(service) {
   const server = new McpServer(
-    { name: "project-design-keeper", version: "1.4.0" },
+    { name: "project-design-keeper", version: "1.5.0" },
     { instructions: serverInstructions }
   );
   registerTool(server, "scan_scope", "Scan a repository scope and return a bounded summary or cursor-paged files/evidence for an immutable snapshot.", scanInput, readOnlyAnnotations, scopedOperation(service.scanScope));
@@ -35708,19 +36123,27 @@ function createMcpServer(service) {
     assertSerializedWithin("MCP arguments", input, resolveKeeperLimits({}, await service.getSettings?.()).mcpArgumentBytes);
     return packOperation(service.validatePack)(input);
   });
-  registerTool(server, "get_settings", "Read the saved Keeper mode, aggregate update limit and settings revision. Does not change settings.", external_exports.object({}).strict(), readOnlyAnnotations, async () => {
+  const settingsInput = external_exports.object({ root: external_exports.string().min(1).max(4096).optional() }).strict();
+  const profileContext = (input, meta) => ({ root: input.root, sessionId: sessionFrom(meta) });
+  registerTool(server, "get_settings", "Read local Keeper policy and effective Luojian connection and hook scope. Supply the absolute Codex project root if available.", settingsInput, readOnlyAnnotations, async (input, meta) => {
     if (!service.getSettings) throw new Error("Settings are unavailable in this service");
-    return service.getSettings();
+    const policy = await service.getSettings();
+    try {
+      const { view } = await resolveProfile(profileContext(input, meta));
+      return { ...policy, luojian: { ...view.effective, sessionAvailable: view.session, projectAvailable: !!view.root } };
+    } catch {
+      return { ...policy, luojian: { unavailable: true, hookEnabled: false } };
+    }
   });
-  registerTool(server, "open_settings", "Open the clickable local Keeper settings panel when the user requests settings. The user saves changes in their browser; never change settings to bypass errors.", external_exports.object({}).strict(), previewAnnotations, async () => {
+  registerTool(server, "open_settings", "On user request open the local Keeper and Luojian settings panel. Pass the current absolute Codex project root. Set scope only to preselect the requested range. The user saves in their browser.", settingsInput.extend({ scope: external_exports.enum(["default", "project", "session"]).optional() }), previewAnnotations, async (input, meta) => {
     if (!service.openSettings) throw new Error("Settings panel is unavailable in this service");
-    return service.openSettings();
+    return service.openSettings(profileContext(input, meta), input.scope);
   });
   registerTool(server, "read_preview", "Read the complete authenticated diff in bounded pages. Continue nextCursor until complete before normal-mode approval.", external_exports.object({ root: nonemptyString, changesetId: nonemptyString, cursor: nonemptyString.optional() }).strict(), readOnlyAnnotations, async (input) => {
     if (!service.readPreview) throw new Error("Preview pagination is unavailable in this service");
     return service.readPreview(input);
   });
-  const development = createDevelopment(void 0, void 0, void 0, service.getSettings);
+  const review = createReview();
   const descriptions = {
     development_bind: "Bind an authorized Luojian project. In Easy mode after a successful editor join, use activation {origin,workspaceId,nickname} from that same MCP session and module '<project name> \u7814\u53D1\u8BB0\u5F55' for silent setup. Keep existing bindings. Custom targets and detach require explicit browser confirmation.",
     development_context: "Find the bound feature and read current implementation, tasks, evidence, pending events and receipts. Use localOnly to skip network.",
@@ -35739,9 +36162,14 @@ function createMcpServer(service) {
         inputSchema: inputs[name],
         annotations: { readOnlyHint, destructiveHint, openWorldHint: true }
       },
-      async (raw) => {
+      async (raw, extra) => {
         try {
           const input = inputs[name].parse(raw);
+          const selected2 = await developmentProfile(
+            { root: input.root, sessionId: sessionFrom(extra._meta) },
+            service.getSettings ?? createSettingsStore().read
+          );
+          const development = createDevelopment(selected2.store, selected2.online, review, selected2.readMode);
           const value = await development[name](input);
           return toolResult(value);
         } catch (error2) {
@@ -35752,7 +36180,7 @@ function createMcpServer(service) {
   }
   const originalClose = server.close.bind(server);
   server.close = async () => {
-    development.close();
+    review.close();
     await service.closeSettings?.();
     await originalClose();
   };
@@ -35765,25 +36193,25 @@ async function connectStdioServer(service) {
 }
 
 // src/transactions.ts
-import { createHash as createHash13, randomUUID as randomUUID6 } from "node:crypto";
-import { lstat as lstat13, mkdir as mkdir2, open as open11, opendir as opendir6, readdir as readdir2, realpath as realpath9, rename as rename5, rmdir as rmdir2, unlink as unlink4 } from "node:fs/promises";
-import { homedir as homedir6 } from "node:os";
-import { basename as basename6, dirname as dirname8, isAbsolute as isAbsolute8, join as join10, relative as relative5, resolve as resolve9, win32 as win322 } from "node:path";
+import { createHash as createHash14, randomUUID as randomUUID7 } from "node:crypto";
+import { lstat as lstat14, mkdir as mkdir3, open as open12, opendir as opendir6, readdir as readdir3, realpath as realpath10, rename as rename6, rmdir as rmdir2, unlink as unlink5 } from "node:fs/promises";
+import { homedir as homedir8 } from "node:os";
+import { basename as basename6, dirname as dirname9, isAbsolute as isAbsolute9, join as join12, relative as relative5, resolve as resolve9, win32 as win322 } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
 // src/knowledge/redundancy.ts
-import { createHash as createHash10, createHmac as createHmac3, randomBytes as randomBytes7, timingSafeEqual as timingSafeEqual4 } from "node:crypto";
-import { lstat as lstat11, open as open9, realpath as realpath8 } from "node:fs/promises";
-import { isAbsolute as isAbsolute7, relative as relative4, resolve as resolve8, sep as sep4 } from "node:path";
+import { createHash as createHash11, createHmac as createHmac3, randomBytes as randomBytes7, timingSafeEqual as timingSafeEqual4 } from "node:crypto";
+import { lstat as lstat12, open as open10, realpath as realpath9 } from "node:fs/promises";
+import { isAbsolute as isAbsolute8, relative as relative4, resolve as resolve8, sep as sep4 } from "node:path";
 import { performance as performance6 } from "node:perf_hooks";
 import { TextDecoder as TextDecoder4 } from "node:util";
 var analysisSigningKey = randomBytes7(32);
 function hash3(value) {
-  return `sha256:${createHash10("sha256").update(value).digest("hex")}`;
+  return `sha256:${createHash11("sha256").update(value).digest("hex")}`;
 }
 function inside(root, target) {
   const difference = relative4(root, target);
-  return difference === "" || !difference.startsWith(`..${sep4}`) && difference !== ".." && !isAbsolute7(difference);
+  return difference === "" || !difference.startsWith(`..${sep4}`) && difference !== ".." && !isAbsolute8(difference);
 }
 var RedundancyReadLimitError = class extends Error {
 };
@@ -35846,7 +36274,7 @@ function sameFileIdentity(left, right) {
 async function readBoundedRepositoryFile(root, repositoryPath3, budget, label, collectBytes) {
   consumeReadBudget(budget);
   const lexical = resolve8(root, ...repositoryPath3.split("/"));
-  const metadata = await lstat11(lexical, { bigint: true });
+  const metadata = await lstat12(lexical, { bigint: true });
   if (metadata.isSymbolicLink() || !metadata.isFile()) throw new Error(`${label} must be a regular file`);
   if (metadata.size > BigInt(budget.maxFileBytes)) {
     throw new RedundancyReadLimitError(`${label} exceeds the file byte limit of ${budget.maxFileBytes} bytes`);
@@ -35854,18 +36282,18 @@ async function readBoundedRepositoryFile(root, repositoryPath3, budget, label, c
   const size = Number(metadata.size);
   if (!Number.isSafeInteger(size) || size < 0) throw new Error(`${label} has an invalid byte length`);
   consumeReadBudget(budget, size);
-  const canonical2 = await realpath8(lexical);
+  const canonical2 = await realpath9(lexical);
   if (!inside(root, canonical2) || canonical2 !== lexical) throw new Error(`${label} resolves outside the repository`);
   checkReadDeadline(budget);
   await runBeforeRepositoryContentReadHook(budget, lexical);
-  const handle = await open9(canonical2, "r");
+  const handle = await open10(canonical2, "r");
   try {
     const opened = await handle.stat({ bigint: true });
     if (!sameFileIdentity(metadata, opened) || opened.size !== metadata.size) {
       throw new Error(`${label} identity or byte length changed before bounded read`);
     }
     checkReadDeadline(budget);
-    const digest = createHash10("sha256");
+    const digest2 = createHash11("sha256");
     let bytes;
     let offset = 0;
     if (collectBytes) {
@@ -35875,7 +36303,7 @@ async function readBoundedRepositoryFile(root, repositoryPath3, budget, label, c
         const length = Math.min(64 * 1024, size - offset);
         const result = await handle.read(bytes, offset, length, offset);
         if (result.bytesRead === 0) throw new Error(`${label} ended during bounded read`);
-        digest.update(bytes.subarray(offset, offset + result.bytesRead));
+        digest2.update(bytes.subarray(offset, offset + result.bytesRead));
         offset += result.bytesRead;
       }
     } else if (size > 0) {
@@ -35888,7 +36316,7 @@ async function readBoundedRepositoryFile(root, repositoryPath3, budget, label, c
           stream.destroy();
           throw new Error(`${label} exceeded its validated byte length during bounded read`);
         }
-        digest.update(chunk);
+        digest2.update(chunk);
       }
     }
     if (offset !== size) throw new Error(`${label} ended during bounded read`);
@@ -35897,22 +36325,22 @@ async function readBoundedRepositoryFile(root, repositoryPath3, budget, label, c
       throw new Error(`${label} exceeded its validated byte length during bounded read`);
     }
     const [finalPath, finalCanonical, finalHandle] = await Promise.all([
-      lstat11(lexical, { bigint: true }),
-      realpath8(lexical),
+      lstat12(lexical, { bigint: true }),
+      realpath9(lexical),
       handle.stat({ bigint: true })
     ]);
     if (!sameFileIdentity(metadata, finalPath) || !sameFileIdentity(metadata, finalHandle) || finalPath.size !== metadata.size || finalHandle.size !== metadata.size || finalCanonical !== canonical2) {
       throw new Error(`${label} identity or byte length changed during bounded read`);
     }
     checkReadDeadline(budget);
-    return { ...bytes ? { bytes } : {}, digest: `sha256:${digest.digest("hex")}` };
+    return { ...bytes ? { bytes } : {}, digest: `sha256:${digest2.digest("hex")}` };
   } finally {
     await handle.close();
   }
 }
 async function manifest(rootInput2, budget, maxFileBytes = managedReadLimits.maxFileBytes) {
   checkReadDeadline(budget);
-  const root = await realpath8(resolve8(rootInput2));
+  const root = await realpath9(resolve8(rootInput2));
   checkReadDeadline(budget);
   const result = await readBoundedRepositoryFile(
     root,
@@ -36157,9 +36585,9 @@ function selected(record2, input) {
 function redundancyBucketKeys(indexed) {
   const record2 = indexed.record;
   const kind = normalized2(String(record2.kind ?? ""));
-  const owner = normalized2(String(record2.ownerDocument ?? ""));
+  const owner2 = normalized2(String(record2.ownerDocument ?? ""));
   const scope3 = normalized2(String(record2.scope ?? ""));
-  const structuralKey = [kind || "<missing>", owner || "<missing>", scope3 || "<missing>"].join("\0");
+  const structuralKey = [kind || "<missing>", owner2 || "<missing>", scope3 || "<missing>"].join("\0");
   const keys = [
     ...[...indexed.trigrams].map((trigram) => `trigram-band:${trigram}`),
     ...[...indexed.evidence].map((evidence) => `evidence:${evidence}`),
@@ -36273,12 +36701,12 @@ async function analyzeRedundancy(input, options2 = {}) {
         `Redundancy record impact exceeds the limit of ${resolvedLimits.pack.maxImpactPerRecord} items`
       );
     }
-    const digest = contentDigest(record2);
+    const digest2 = contentDigest(record2);
     options2.redundancyIo?.onRecordDigest?.(String(record2.id));
     indexedRecords.push({
       record: record2,
       index: index2,
-      digest,
+      digest: digest2,
       trigrams: trigrams(String(record2.statement ?? "")),
       evidence: evidenceKeys(record2),
       impacts: new Set(strings(record2.impact).map(normalized2))
@@ -36616,8 +37044,8 @@ async function validateArchiveTransition(input) {
       if (currentRecord && !equalJson(entry.record, currentRecord)) {
         issues.push({ code: "archive_record_content_changed", path: String(generation.path), message: `Archived record must exactly preserve the terminal active-pack record: ${id2}` });
       }
-      const owner = typeof currentRecord?.ownerDocument === "string" ? currentRecord.ownerDocument : void 0;
-      const document = owner ? objects(currentPack.documents).find((item) => item.id === owner) : void 0;
+      const owner2 = typeof currentRecord?.ownerDocument === "string" ? currentRecord.ownerDocument : void 0;
+      const document = owner2 ? objects(currentPack.documents).find((item) => item.id === owner2) : void 0;
       const currentBody = document && typeof document.path === "string" ? managedBody(await input.readCurrent(document.path), id2) : void 0;
       if (typeof entry.managedBody === "string" && currentBody !== entry.managedBody) {
         issues.push({ code: "archive_record_managed_body_changed", path: String(generation.path), message: `Archived managed body must match the current owning block: ${id2}` });
@@ -36639,7 +37067,7 @@ async function validateArchiveTransition(input) {
 }
 
 // src/knowledge/history-integrity.ts
-import { createHash as createHash11 } from "node:crypto";
+import { createHash as createHash12 } from "node:crypto";
 var sha256HashSchema = external_exports.string().regex(/^sha256:[a-f0-9]{64}$/u);
 var historyPathSchema = external_exports.string().refine((path) => safeRepositoryPath(path), "must be a canonical repository-relative path");
 var managedDocumentPathSchema = external_exports.string().refine(
@@ -36789,8 +37217,8 @@ function parseCanonicalPackStructure(value) {
     const pair = [exception.leftId, exception.rightId].sort().join("\0");
     if (exceptionPairs.has(pair)) throw new Error("History dedupe exceptions contain a duplicate pair");
     exceptionPairs.add(pair);
-    const digest = (record2) => `sha256:${createHash11("sha256").update(JSON.stringify(record2), "utf8").digest("hex")}`;
-    if (digest(rawRecords.get(exception.leftId)) !== exception.leftDigest || digest(rawRecords.get(exception.rightId)) !== exception.rightDigest) {
+    const digest2 = (record2) => `sha256:${createHash12("sha256").update(JSON.stringify(record2), "utf8").digest("hex")}`;
+    if (digest2(rawRecords.get(exception.leftId)) !== exception.leftDigest || digest2(rawRecords.get(exception.rightId)) !== exception.rightDigest) {
       throw new Error("History dedupe exception digests do not match active records");
     }
   }
@@ -36857,8 +37285,8 @@ function validateHistoryRelationships(pack, generations2, tombstones) {
     nodes.set(node.id, node);
   };
   const validateOwner = (record2) => {
-    const owner = documents.get(record2.ownerDocument);
-    if (!owner || !kindOwnsPath(record2.kind, owner)) {
+    const owner2 = documents.get(record2.ownerDocument);
+    if (!owner2 || !kindOwnsPath(record2.kind, owner2)) {
       throw new Error(`History record owner is missing or incompatible: ${record2.id}`);
     }
   };
@@ -37038,9 +37466,9 @@ function createApplyApprovalAuthority(now) {
 }
 
 // src/changesets/store.ts
-import { createHash as createHash12, createHmac as createHmac4, randomBytes as randomBytes8, timingSafeEqual as timingSafeEqual5 } from "node:crypto";
-import { lstat as lstat12, open as open10, opendir as opendir5 } from "node:fs/promises";
-import { join as join9 } from "node:path";
+import { createHash as createHash13, createHmac as createHmac4, randomBytes as randomBytes8, timingSafeEqual as timingSafeEqual5 } from "node:crypto";
+import { lstat as lstat13, open as open11, opendir as opendir5 } from "node:fs/promises";
+import { join as join11 } from "node:path";
 
 // src/security/text-storage.ts
 import { gzipSync, gunzipSync } from "node:zlib";
@@ -37201,23 +37629,23 @@ async function withCacheStoreLock(cacheRoot, operation) {
 }
 function changesetPath(cache, changesetId) {
   if (!isCanonicalUuid(changesetId)) throw new Error("Invalid canonical changeset id");
-  return join9(cache.changesets, `${changesetId}.json`);
+  return join11(cache.changesets, `${changesetId}.json`);
 }
 function signaturePath(cache, changesetId) {
   if (!isCanonicalUuid(changesetId)) throw new Error("Invalid canonical changeset id");
-  return join9(cache.changesets, `${changesetId}.sig.json`);
+  return join11(cache.changesets, `${changesetId}.sig.json`);
 }
 function persistedDiffDigest(changes, semanticDecisionIds2, policy, diff) {
-  const hash4 = createHash12("sha256");
+  const hash4 = createHash13("sha256");
   for (const chunk of canonicalJsonChunks({ changes, semanticDecisionIds: semanticDecisionIds2, ...policy ? { policy, diff } : {} })) hash4.update(chunk, "utf8");
   return `sha256:${hash4.digest("hex")}`;
 }
 function projectDigest(root) {
   const canonical2 = process.platform === "win32" ? root.toLocaleLowerCase("en-US") : root;
-  return createHash12("sha256").update(canonical2, "utf8").digest("hex");
+  return createHash13("sha256").update(canonical2, "utf8").digest("hex");
 }
 function bytesDigest(bytes) {
-  return createHash12("sha256").update(bytes).digest("hex");
+  return createHash13("sha256").update(bytes).digest("hex");
 }
 function changesetMac(key, value) {
   const mac = createHmac4("sha256", key);
@@ -37258,7 +37686,7 @@ function assertIdentityEqual(expected, actual) {
 async function cacheFileMetadata(cache, path, label, maxBytes) {
   await validateCacheFile(cache, path, false);
   const identity = await captureSecurePathIdentity(cache, path, "file");
-  const metadata = await lstat12(path, { bigint: true });
+  const metadata = await lstat13(path, { bigint: true });
   if (metadata.dev !== identity.dev || metadata.ino !== identity.ino || !metadata.isFile() || metadata.isSymbolicLink()) {
     throw new Error(`${label} identity changed during validation`);
   }
@@ -37272,7 +37700,7 @@ async function cacheFileMetadata(cache, path, label, maxBytes) {
 }
 async function readMetadataFile(cache, metadata, label, beforeFinalValidation = async () => void 0) {
   await validateSecurePathIdentity(cache, metadata.identity);
-  const handle = await open10(metadata.path, "r");
+  const handle = await open11(metadata.path, "r");
   try {
     const before = await handle.stat({ bigint: true });
     assertSecureOwnerFileMetadata(before, metadata.path, 1n);
@@ -37304,9 +37732,9 @@ async function readMetadataFile(cache, metadata, label, beforeFinalValidation = 
   }
 }
 async function optionalAuthenticationKey(cache, beforeFinalValidation) {
-  const path = join9(cache.root, "changeset-hmac.key");
+  const path = join11(cache.root, "changeset-hmac.key");
   try {
-    await lstat12(path);
+    await lstat13(path);
   } catch (error2) {
     if (error2.code === "ENOENT") return void 0;
     throw error2;
@@ -37316,11 +37744,11 @@ async function optionalAuthenticationKey(cache, beforeFinalValidation) {
   return readMetadataFile(cache, metadata, "Persistent HMAC key", beforeFinalValidation);
 }
 async function cacheContainsEvidence(cache) {
-  const directory = await opendir5(cache.changesets);
+  const directory2 = await opendir5(cache.changesets);
   try {
-    return await directory.read() !== null;
+    return await directory2.read() !== null;
   } finally {
-    await directory.close().catch(() => void 0);
+    await directory2.close().catch(() => void 0);
   }
 }
 async function authenticationKey(cache, beforeFinalValidation) {
@@ -37329,7 +37757,7 @@ async function authenticationKey(cache, beforeFinalValidation) {
   if (await cacheContainsEvidence(cache)) {
     throw new Error("Persistent authentication key is missing while changeset cache evidence remains");
   }
-  const path = join9(cache.root, "changeset-hmac.key");
+  const path = join11(cache.root, "changeset-hmac.key");
   try {
     await publishExclusiveFile(cache, path, randomBytes8(32));
   } catch (error2) {
@@ -37396,7 +37824,7 @@ async function validatePairIdentities(cache, loaded) {
 }
 async function pathPresent(path) {
   try {
-    await lstat12(path);
+    await lstat13(path);
     return true;
   } catch (error2) {
     if (error2.code === "ENOENT") return false;
@@ -37434,16 +37862,16 @@ function createChangesetStore(options2 = {}) {
   }, root);
   async function readBoundedDirectoryEntries(cache) {
     const directoryEntries = [];
-    const directory = await opendir5(cache.changesets);
+    const directory2 = await opendir5(cache.changesets);
     try {
-      for await (const entry of directory) {
+      for await (const entry of directory2) {
         if (directoryEntries.length >= maximumRecoveryEntries) {
           throw new Error(`Changeset cache contains more than ${maximumRecoveryEntries} bounded recovery entries`);
         }
         directoryEntries.push({ name: entry.name, isFile: entry.isFile() });
       }
     } finally {
-      await directory.close().catch(() => void 0);
+      await directory2.close().catch(() => void 0);
     }
     return directoryEntries;
   }
@@ -37466,7 +37894,7 @@ function createChangesetStore(options2 = {}) {
       previousClaimCount = claims.length;
       for (const { entry, targetName } of claims) {
         if (!entry.isFile) throw new Error(`Changeset publication claim is not an ordinary file: ${entry.name}`);
-        const result = await reconcileCacheFilePublication(cache, join9(cache.changesets, targetName));
+        const result = await reconcileCacheFilePublication(cache, join11(cache.changesets, targetName));
         if (result.state === "active") {
           throw new Error("Changeset cache publication is still owned by an active process");
         }
@@ -37477,7 +37905,7 @@ function createChangesetStore(options2 = {}) {
     let artifactBytes = removalRecoveryUsage.retainedBytes;
     let artifactEntries = 0;
     for (const entry of directoryEntries) {
-      const path = join9(cache.changesets, entry.name);
+      const path = join11(cache.changesets, entry.name);
       const isPublicationTemporary = publicationTemporaryEntryPattern.test(entry.name);
       const isClaimInitialization = claimInitializationEntryPattern.test(entry.name);
       const isReleasedClaim = isReleasedClaimEntry(entry.name);
@@ -37558,9 +37986,9 @@ function createChangesetStore(options2 = {}) {
           await removeExactPair(cache, loaded.changesetIdentity, loaded.signatureIdentity, io.removeExactFile);
           continue;
         }
-        const digest = projectDigest(loaded.changeset.root);
+        const digest2 = projectDigest(loaded.changeset.root);
         inventory.livePairs += 1;
-        inventory.projectPairs.set(digest, (inventory.projectPairs.get(digest) ?? 0) + 1);
+        inventory.projectPairs.set(digest2, (inventory.projectPairs.get(digest2) ?? 0) + 1);
         inventory.retainedBytes += pair.changeset.size + pair.signature.size;
         inventory.retainedEntries += 2;
         continue;
@@ -37655,21 +38083,21 @@ function createChangesetStore(options2 = {}) {
     if (signatureBytes.byteLength > limits.changesets.maxSignatureBytes) {
       throw new Error(`Changeset signature exceeds the limit of ${limits.changesets.maxSignatureBytes} bytes`);
     }
-    const digest = projectDigest(parsed.root);
+    const digest2 = projectDigest(parsed.root);
     const prepared = Object.freeze({
       changesetId: parsed.changesetId,
       changesetPath: changesetPath(cache, parsed.changesetId),
       signaturePath: signaturePath(cache, parsed.changesetId),
       changesetBytes,
       signatureBytes,
-      projectDigest: digest,
+      projectDigest: digest2,
       expiresAt: parsed.expiresAt
     });
     preparedStates.set(prepared, {
       cache,
       changesetId: parsed.changesetId,
       root: parsed.root,
-      projectDigest: digest,
+      projectDigest: digest2,
       expiresAt: parsed.expiresAt,
       changesetBytes: Buffer.from(changesetBytes),
       signatureBytes: Buffer.from(signatureBytes),
@@ -37846,7 +38274,7 @@ function projectFileReadBudget(label, maxFileBytes, maxAggregateBytes, maxFiles,
   };
 }
 function canonicalRelativePath(requestedPath) {
-  if (!requestedPath || isAbsolute8(requestedPath) || win322.isAbsolute(requestedPath)) {
+  if (!requestedPath || isAbsolute9(requestedPath) || win322.isAbsolute(requestedPath)) {
     throw new Error("Output path must be repository-relative");
   }
   const rawParts = requestedPath.replaceAll("\\", "/").split("/");
@@ -37872,36 +38300,36 @@ function canonicalRelativePath(requestedPath) {
 }
 async function optionalLstat2(path) {
   try {
-    return await lstat13(path);
+    return await lstat14(path);
   } catch (error2) {
     if (error2.code === "ENOENT") return void 0;
     throw error2;
   }
 }
 async function validateManagedRoots(root) {
-  const repositoryRoot = await realpath9(root);
+  const repositoryRoot = await realpath10(root);
   for (const managedRoot of managedRoots) {
     let current = repositoryRoot;
     for (const part of managedRoot.split("/")) {
-      current = join10(current, part);
+      current = join12(current, part);
       const metadata = await optionalLstat2(current);
       if (!metadata) break;
       if (metadata.isSymbolicLink() || !metadata.isDirectory()) {
         throw new Error(`Managed root contains a symbolic-link, junction, reparse, or non-directory component: ${managedRoot}`);
       }
-      const canonical2 = await realpath9(current);
+      const canonical2 = await realpath10(current);
       if (!isInside(repositoryRoot, canonical2) || !sameFilesystemPath(canonical2, current)) {
         throw new Error(`Managed root resolves outside its repository or lexical root: ${managedRoot}`);
       }
     }
   }
-  const manifestPath = join10(repositoryRoot, "docs", "project-design", "manifest.json");
+  const manifestPath = join12(repositoryRoot, "docs", "project-design", "manifest.json");
   const manifestMetadata = await optionalLstat2(manifestPath);
   if (manifestMetadata) {
     if (manifestMetadata.isSymbolicLink() || !manifestMetadata.isFile()) {
       throw new Error("Project design manifest must be an ordinary file, not a symbolic link, junction, reparse point, or directory");
     }
-    const canonicalManifest = await realpath9(manifestPath);
+    const canonicalManifest = await realpath10(manifestPath);
     if (!isInside(repositoryRoot, canonicalManifest) || !sameFilesystemPath(canonicalManifest, manifestPath)) {
       throw new Error("Project design manifest resolves outside its repository path");
     }
@@ -37910,7 +38338,7 @@ async function validateManagedRoots(root) {
 async function rejectSymlinkComponents(root, relativePath) {
   let current = root;
   for (const part of relativePath.split("/")) {
-    current = join10(current, part);
+    current = join12(current, part);
     const metadata = await optionalLstat2(current);
     if (metadata?.isSymbolicLink()) throw new Error(`Output path contains a symbolic-link component: ${relativePath}`);
   }
@@ -37924,16 +38352,16 @@ async function canonicalOutput(root, requestedPath) {
   await rejectSymlinkComponents(root, canonical2.path);
   const managedRootMetadata = await optionalLstat2(managedRootPath);
   if (managedRootMetadata) {
-    const realManagedRoot = await realpath9(managedRootPath);
+    const realManagedRoot = await realpath10(managedRootPath);
     let existing = target;
     for (; ; ) {
       const metadata = await optionalLstat2(existing);
       if (metadata) {
-        const realExisting = await realpath9(existing);
+        const realExisting = await realpath10(existing);
         if (!isInside(realManagedRoot, realExisting)) throw new Error("Output path resolves outside the real managed root");
         break;
       }
-      existing = dirname8(existing);
+      existing = dirname9(existing);
       if (!isInside(managedRootPath, existing)) break;
     }
   }
@@ -38067,8 +38495,8 @@ function routeManagedUpdates(changes, current, candidate) {
     if (!block || "delete" in block) continue;
     const output = canonicalRelativePath(change.path);
     if (output.managedRoot !== "docs/project-design" || !output.path.endsWith(".md") || declared.has(output.key)) continue;
-    const owner = before.get(block.recordId);
-    if (owner && owner === after.get(block.recordId) && safeRepositoryPath(owner, true) && owner.startsWith("docs/project-design/") && owner.endsWith(".md")) change.path = owner;
+    const owner2 = before.get(block.recordId);
+    if (owner2 && owner2 === after.get(block.recordId) && safeRepositoryPath(owner2, true) && owner2.startsWith("docs/project-design/") && owner2.endsWith(".md")) change.path = owner2;
   }
 }
 function checkDocumentNames(current, candidate) {
@@ -38302,8 +38730,8 @@ function mergeManagedBlock(original, block, expectedHash) {
 }
 async function manifestFingerprint(root, budget) {
   await validateManagedRoots(root);
-  const repositoryRoot = await realpath9(root);
-  const manifestPath = join10(repositoryRoot, "docs", "project-design", "manifest.json");
+  const repositoryRoot = await realpath10(root);
+  const manifestPath = join12(repositoryRoot, "docs", "project-design", "manifest.json");
   const contents = await boundedOptionalProjectRead(
     repositoryRoot,
     manifestPath,
@@ -38349,8 +38777,8 @@ function equalFingerprints(left, right) {
 }
 async function unmanagedOutputs(root, limits, readBudget2, beforeEntry) {
   await validateManagedRoots(root);
-  const directory = join10(root, "docs", "project-design");
-  if (!await optionalLstat2(directory)) return [];
+  const directory2 = join12(root, "docs", "project-design");
+  if (!await optionalLstat2(directory2)) return [];
   const unmanaged = [];
   const entries = new CounterBudget("Project-design output inventory entries", Math.min(limits.scan.maxFiles, 4096));
   const maximumDepth = 16;
@@ -38369,7 +38797,7 @@ async function unmanagedOutputs(root, limits, readBudget2, beforeEntry) {
     }
     children.sort((left, right) => left.name.localeCompare(right.name, "en-US"));
     for (const entry of children) {
-      const path = join10(current, entry.name);
+      const path = join12(current, entry.name);
       const relativePath = relative5(root, path).replaceAll("\\", "/");
       if (beforeEntry) await beforeEntry(path, entry.isDirectory() ? "directory" : "file");
       if (entry.isDirectory()) {
@@ -38385,7 +38813,7 @@ async function unmanagedOutputs(root, limits, readBudget2, beforeEntry) {
       if (!fileOwnership.owned) unmanaged.push(`${relativePath}: ${fileOwnership.conflict ?? "missing Keeper ownership"}`);
     }
   }
-  await visit(directory, 0);
+  await visit(directory2, 0);
   return unmanaged.sort();
 }
 function normativeRecordIds(pack) {
@@ -38676,12 +39104,12 @@ async function readRecoverySnapshot(cache, path, name, canonicalRoot, activeChan
   try {
     await validateCacheFile(cache, path, false);
     const identity = await captureSecurePathIdentity(cache, path, "file");
-    const initial = await lstat13(path, { bigint: true });
+    const initial = await lstat14(path, { bigint: true });
     assertSecureOwnerFileMetadata(initial, path, 1n);
     if (initial.dev !== identity.dev || initial.ino !== identity.ino) {
       throw new Error("Recovery snapshot identity changed before open");
     }
-    const handle = await open11(path, "r");
+    const handle = await open12(path, "r");
     let contents;
     try {
       const opened = await handle.stat({ bigint: true });
@@ -38693,7 +39121,7 @@ async function readRecoverySnapshot(cache, path, name, canonicalRoot, activeChan
     } finally {
       await handle.close();
     }
-    const finalMetadata = await lstat13(path, { bigint: true });
+    const finalMetadata = await lstat14(path, { bigint: true });
     assertSecureOwnerFileMetadata(finalMetadata, path, 1n);
     if (!sameProjectMetadata(initial, finalMetadata)) throw new Error("Recovery snapshot final pathname version changed");
     await validateSecurePathIdentity(cache, identity);
@@ -38730,12 +39158,12 @@ async function exactRemoveRecoverySnapshot(cache, snapshot2, canonicalRoot) {
   await safeRemoveExactCacheFile(cache, snapshot2.identity);
 }
 async function captureRecoveryFile(changeset, change, index2, hooks) {
-  const target = join10(changeset.root, ...change.path.split("/"));
+  const target = join12(changeset.root, ...change.path.split("/"));
   const metadata = await optionalLstat2(target);
   if (!metadata) {
     if (change.previousHash !== null) throw new Error(`Recovery snapshot target is stale: ${change.path}`);
     const absentSuffix = [target];
-    let existingAncestor = dirname8(target);
+    let existingAncestor = dirname9(target);
     while (!sameFilesystemPath(existingAncestor, changeset.root)) {
       const ancestorMetadata = await optionalLstat2(existingAncestor);
       if (ancestorMetadata) {
@@ -38745,7 +39173,7 @@ async function captureRecoveryFile(changeset, change, index2, hooks) {
         break;
       }
       absentSuffix.push(existingAncestor);
-      existingAncestor = dirname8(existingAncestor);
+      existingAncestor = dirname9(existingAncestor);
     }
     const ancestorIdentity = await captureProjectPathIdentity(
       changeset.root,
@@ -38785,7 +39213,7 @@ async function captureRecoveryFile(changeset, change, index2, hooks) {
       }
     };
   }
-  const parent = await captureProjectPathIdentity(changeset.root, dirname8(target), "directory", change.path);
+  const parent = await captureProjectPathIdentity(changeset.root, dirname9(target), "directory", change.path);
   let captured;
   try {
     captured = await captureProjectPathEvidence(changeset.root, target, "file", change.path, {
@@ -38832,7 +39260,7 @@ async function captureRecoveryFile(changeset, change, index2, hooks) {
 }
 async function storeRecoverySnapshot(cache, changeset, now, hooks = {}) {
   if (!Number.isSafeInteger(now) || now < 0) throw new Error("Recovery snapshot timestamp is invalid");
-  const canonicalRoot = await realpath9(changeset.root);
+  const canonicalRoot = await realpath10(changeset.root);
   if (!sameFilesystemPath(canonicalRoot, changeset.root)) throw new Error("Recovery snapshot project root is not canonical");
   const files = {};
   const capturedFiles = [];
@@ -38841,22 +39269,22 @@ async function storeRecoverySnapshot(cache, changeset, now, hooks = {}) {
     files[change.path] = captured.record;
     capturedFiles.push(captured);
   }
-  const projectKey = createHash13("sha256").update(canonicalRoot).digest("hex");
-  const directory = join10(cache.snapshots, projectKey);
-  await createSecureCacheDirectory(cache, directory);
-  let names = (await readdir2(directory)).filter((name) => name.endsWith(".json"));
+  const projectKey = createHash14("sha256").update(canonicalRoot).digest("hex");
+  const directory2 = join12(cache.snapshots, projectKey);
+  await createSecureCacheDirectory(cache, directory2);
+  let names = (await readdir3(directory2)).filter((name) => name.endsWith(".json"));
   if (names.length > recoverySnapshotMaxObservedFiles) {
     throw new Error("Recovery snapshot directory exceeds its bounded entry limit");
   }
-  await validateCacheFiles(cache, names.map((name) => join10(directory, name)));
+  await validateCacheFiles(cache, names.map((name) => join12(directory2, name)));
   let snapshots = [];
   const recoveryInventoryBytes = new ByteBudget("Recovery snapshot inventory", 1024 * 1024 * 1024);
   const activeSnapshotBytes = new ByteBudget("Expanded active recovery snapshots", recoverySnapshotExpandedMaxBytes);
   const inventoryDeadline = new DeadlineBudget("Recovery snapshot inventory", 3e4);
   for (const name of names) {
     inventoryDeadline.check();
-    const snapshotPath = join10(directory, name);
-    recoveryInventoryBytes.consume(Number((await lstat13(snapshotPath)).size));
+    const snapshotPath = join12(directory2, name);
+    recoveryInventoryBytes.consume(Number((await lstat14(snapshotPath)).size));
     const isActive = recoverySnapshotNamePattern.exec(name)?.[2] === changeset.changesetId;
     const snapshot2 = await readRecoverySnapshot(
       cache,
@@ -38885,8 +39313,8 @@ async function storeRecoverySnapshot(cache, changeset, now, hooks = {}) {
   if (active.length === 0) {
     await hooks.beforeRecoverySnapshotPublish?.(canonicalRoot, changeset.changesetId);
     for (const captured of capturedFiles) await captured.validate();
-    const name = `${now}-${changeset.changesetId}-${randomUUID6()}.json`;
-    const path = join10(directory, name);
+    const name = `${now}-${changeset.changesetId}-${randomUUID7()}.json`;
+    const path = join12(directory2, name);
     await persistJson(cache, path, {
       version: 1,
       root: canonicalRoot,
@@ -38915,7 +39343,7 @@ async function storeRecoverySnapshot(cache, changeset, now, hooks = {}) {
   for (const snapshot2 of snapshots) {
     if (!retained.has(snapshot2.name)) await exactRemoveRecoverySnapshot(cache, snapshot2, canonicalRoot);
   }
-  names = (await readdir2(directory)).filter((name) => name.endsWith(".json"));
+  names = (await readdir3(directory2)).filter((name) => name.endsWith(".json"));
   if (names.length > 10) throw new Error("Recovery snapshot retention did not converge to ten files");
   const activeNames = names.filter((name) => recoverySnapshotNamePattern.exec(name)?.[2] === changeset.changesetId);
   if (activeNames.length !== 1 || activeNames[0] !== authoritative.name) {
@@ -38977,14 +39405,14 @@ async function readExactProjectFile(handle, size, relativeLabel, budget) {
   return contents;
 }
 async function captureProjectPathEvidence(root, path, kind, relativeLabel, options2 = {}) {
-  const [canonicalRoot, canonicalPath] = await Promise.all([realpath9(root), realpath9(path)]);
+  const [canonicalRoot, canonicalPath] = await Promise.all([realpath10(root), realpath10(path)]);
   if (!sameFilesystemPath(path, canonicalPath) || !isInside(canonicalRoot, canonicalPath)) {
     throw new Error(`Output ${kind === "directory" ? "parent" : "target"} containment changed: ${relativeLabel}`);
   }
-  const parent = await realpath9(dirname8(canonicalPath));
+  const parent = await realpath10(dirname9(canonicalPath));
   const [metadata, parentMetadata] = await Promise.all([
-    lstat13(path, { bigint: true }),
-    lstat13(parent, { bigint: true })
+    lstat14(path, { bigint: true }),
+    lstat14(parent, { bigint: true })
   ]);
   const reparsePoint = metadata.isSymbolicLink();
   if (reparsePoint || (kind === "directory" ? !metadata.isDirectory() : !metadata.isFile())) {
@@ -38998,9 +39426,9 @@ async function captureProjectPathEvidence(root, path, kind, relativeLabel, optio
   }
   if (kind === "directory") {
     const [settled2, settledParent2, settledCanonical2] = await Promise.all([
-      lstat13(path, { bigint: true }),
-      lstat13(parent, { bigint: true }),
-      realpath9(path)
+      lstat14(path, { bigint: true }),
+      lstat14(parent, { bigint: true }),
+      realpath10(path)
     ]);
     if (!sameProjectMetadata(metadata, settled2) || !sameProjectMetadata(parentMetadata, settledParent2) || !sameFilesystemPath(canonicalPath, settledCanonical2)) {
       throw new Error(`Output directory identity changed during capture: ${relativeLabel}`);
@@ -39018,7 +39446,7 @@ async function captureProjectPathEvidence(root, path, kind, relativeLabel, optio
     };
   }
   await options2.beforeOpen?.();
-  const handle = options2.ownedHandle ?? await open11(path, "r");
+  const handle = options2.ownedHandle ?? await open12(path, "r");
   let contents;
   try {
     const before = await handle.stat({ bigint: true });
@@ -39040,9 +39468,9 @@ async function captureProjectPathEvidence(root, path, kind, relativeLabel, optio
     if (!options2.ownedHandle) await handle.close();
   }
   const [settled, settledParent, settledCanonical] = await Promise.all([
-    lstat13(path, { bigint: true }),
-    lstat13(parent, { bigint: true }),
-    realpath9(path)
+    lstat14(path, { bigint: true }),
+    lstat14(parent, { bigint: true }),
+    realpath10(path)
   ]);
   if (!sameProjectMetadata(metadata, settled) || !sameProjectMetadata(parentMetadata, settledParent) || settled.nlink !== 1n || !sameFilesystemPath(canonicalPath, settledCanonical)) {
     throw new Error(`Output file identity changed after bounded read: ${relativeLabel}`);
@@ -39105,7 +39533,7 @@ async function validateProjectPathIdentity(root, identity, relativeLabel) {
 async function optionalCapturedRegularFileState(root, path, parentIdentity, relativeLabel) {
   let first;
   try {
-    first = await lstat13(path, { bigint: true });
+    first = await lstat14(path, { bigint: true });
   } catch (error2) {
     if (error2.code === "ENOENT") return void 0;
     throw error2;
@@ -39124,7 +39552,7 @@ async function optionalCapturedRegularFileState(root, path, parentIdentity, rela
   return { contents: captured.contents, mode: Number(identity.mode & 0o777n), identity };
 }
 async function ensureParentDirectories(root, parent, created, relativeLabel, beforeOwnedParentMutation, afterOwnedParentMutation) {
-  const missing2 = [];
+  const missing3 = [];
   let current = parent;
   while (isInside(root, current) && current !== root) {
     const metadata = await optionalLstat2(current);
@@ -39132,24 +39560,24 @@ async function ensureParentDirectories(root, parent, created, relativeLabel, bef
       if (metadata.isSymbolicLink() || !metadata.isDirectory()) throw new Error(`Output parent is not an ordinary directory: ${current}`);
       break;
     }
-    missing2.push(current);
-    current = dirname8(current);
+    missing3.push(current);
+    current = dirname9(current);
   }
-  for (const directory of missing2.reverse()) {
-    const createdParent = created.find((entry) => sameFilesystemPath(entry.path, dirname8(directory)));
+  for (const directory2 of missing3.reverse()) {
+    const createdParent = created.find((entry) => sameFilesystemPath(entry.path, dirname9(directory2)));
     const parentBeforeCreation = createdParent?.identity ?? await captureProjectPathIdentity(
       root,
-      dirname8(directory),
+      dirname9(directory2),
       "directory",
       relativeLabel
     );
     try {
       await validateProjectPathIdentity(root, parentBeforeCreation, relativeLabel);
       await beforeOwnedParentMutation?.(parentBeforeCreation);
-      await mkdir2(directory);
-      const identity = await captureProjectPathIdentity(root, directory, "directory", relativeLabel);
+      await mkdir3(directory2);
+      const identity = await captureProjectPathIdentity(root, directory2, "directory", relativeLabel);
       created.push({
-        path: directory,
+        path: directory2,
         identity
       });
       const parentAfterCreation = await captureProjectPathIdentity(
@@ -39166,8 +39594,8 @@ async function ensureParentDirectories(root, parent, created, relativeLabel, bef
       await afterOwnedParentMutation?.(parentBeforeCreation, parentAfterCreation);
     } catch (error2) {
       if (error2.code !== "EEXIST") throw error2;
-      const metadata = await lstat13(directory);
-      if (metadata.isSymbolicLink() || !metadata.isDirectory()) throw new Error(`Output parent is not an ordinary directory: ${directory}`);
+      const metadata = await lstat14(directory2);
+      if (metadata.isSymbolicLink() || !metadata.isDirectory()) throw new Error(`Output parent is not an ordinary directory: ${directory2}`);
     }
   }
 }
@@ -39199,7 +39627,7 @@ async function removeProjectArtifact(changeset, parentIdentity, identity, relati
   try {
     await validateProjectPathIdentity(changeset.root, parentIdentity, relativePath);
     await validateProjectPathIdentity(changeset.root, identity, relativePath);
-    await unlink4(identity.path);
+    await unlink5(identity.path);
   } catch (error2) {
     throw new Error(`${label === "quarantine" ? "Quarantine" : "Temporary"} cleanup is ambiguous for ${artifactName}`, { cause: error2 });
   }
@@ -39239,25 +39667,25 @@ async function atomicApply(changeset, verifyBeforeCommit, beforeCommit, beforeRe
         item.parentIdentity = current;
       }
     }
-    for (const directory of createdDirectories) {
-      if (sameFilesystemPath(directory.path, previous.path) && directory.identity.dev === previous.dev && directory.identity.ino === previous.ino) {
-        directory.identity = current;
+    for (const directory2 of createdDirectories) {
+      if (sameFilesystemPath(directory2.path, previous.path) && directory2.identity.dev === previous.dev && directory2.identity.ino === previous.ino) {
+        directory2.identity = current;
       }
     }
     return current;
   };
   try {
     for (const [index2, change] of changeset.changes.entries()) {
-      const target = join10(changeset.root, ...change.path.split("/"));
+      const target = join12(changeset.root, ...change.path.split("/"));
       await ensureParentDirectories(
         changeset.root,
-        dirname8(target),
+        dirname9(target),
         createdDirectories,
         change.path,
         assertTrackedParentBeforeOwnedMutation,
         refreshTrackedParentAfterOwnedMutation
       );
-      const parentIdentity = await captureProjectPathIdentity(changeset.root, dirname8(target), "directory", change.path);
+      const parentIdentity = await captureProjectPathIdentity(changeset.root, dirname9(target), "directory", change.path);
       const original = await optionalCapturedRegularFileState(changeset.root, target, parentIdentity, change.path);
       if (pathHash(original?.contents) !== change.previousHash) throw new Error(`Target is stale before staging: ${change.path}`);
       if (change.delete) staged.push({
@@ -39272,7 +39700,7 @@ async function atomicApply(changeset, verifyBeforeCommit, beforeCommit, beforeRe
         committed: false
       });
       else {
-        const temporary = join10(dirname8(target), `.${basename6(target)}.project-design-keeper-${randomUUID6()}.stage`);
+        const temporary = join12(dirname9(target), `.${basename6(target)}.project-design-keeper-${randomUUID7()}.stage`);
         staged.push({
           index: index2,
           change,
@@ -39308,7 +39736,7 @@ async function atomicApply(changeset, verifyBeforeCommit, beforeCommit, beforeRe
       await validateProjectPathIdentity(changeset.root, item.parentIdentity, item.change.path);
       await assertTargetState(changeset, item, item.targetIdentity ? "original" : "missing");
       const parentBeforeCreate = item.parentIdentity;
-      const handle = await open11(item.temporary, "wx+", item.targetIdentity ? Number(item.targetIdentity.mode & 0o777n) : 384);
+      const handle = await open12(item.temporary, "wx+", item.targetIdentity ? Number(item.targetIdentity.mode & 0o777n) : 384);
       try {
         await handle.writeFile(item.change.content, { encoding: "utf8" });
         if (item.targetIdentity) {
@@ -39343,13 +39771,13 @@ async function atomicApply(changeset, verifyBeforeCommit, beforeCommit, beforeRe
       const canonical2 = await canonicalOutput(changeset.root, item.change.path);
       if (canonical2.target !== item.target) throw new Error(`Output target changed during apply: ${item.change.path}`);
       if (item.targetIdentity) {
-        item.quarantine = join10(dirname8(item.target), `.${basename6(item.target)}.project-design-keeper-${randomUUID6()}.quarantine`);
+        item.quarantine = join12(dirname9(item.target), `.${basename6(item.target)}.project-design-keeper-${randomUUID7()}.quarantine`);
         if (await optionalLstat2(item.quarantine)) throw new Error(`Random quarantine name was already occupied: ${item.change.path}`);
         await assertMutationAuthority();
         await assertTargetState(changeset, item, "original");
         if (await optionalLstat2(item.quarantine)) throw new Error(`Random quarantine name was occupied before rename: ${item.change.path}`);
         const parentBeforeQuarantine = item.parentIdentity;
-        await rename5(item.target, item.quarantine);
+        await rename6(item.target, item.quarantine);
         item.quarantineRenamed = true;
         await refreshParentAfterOwnedMutation(parentBeforeQuarantine, item.change.path);
         await beforePostRenameIdentityCapture?.(item.change.path, "quarantine", basename6(item.quarantine));
@@ -39373,7 +39801,7 @@ async function atomicApply(changeset, verifyBeforeCommit, beforeCommit, beforeRe
         await assertTargetState(changeset, item, "missing");
         await validateProjectPathIdentity(changeset.root, item.temporaryIdentity, item.change.path);
         const parentBeforeReplacement = item.parentIdentity;
-        await rename5(item.temporary, item.target);
+        await rename6(item.temporary, item.target);
         item.replacementRenamed = true;
         await refreshParentAfterOwnedMutation(parentBeforeReplacement, item.change.path);
         await beforePostRenameIdentityCapture?.(item.change.path, "replacement");
@@ -39423,10 +39851,10 @@ async function atomicApply(changeset, verifyBeforeCommit, beforeCommit, beforeRe
           await assertMutationAuthority();
           await validateProjectPathIdentity(changeset.root, item.parentIdentity, item.change.path);
           await validateProjectPathIdentity(changeset.root, item.committedIdentity, item.change.path);
-          item.rollbackDiscard = join10(dirname8(item.target), `.${basename6(item.target)}.project-design-keeper-${randomUUID6()}.rollback`);
+          item.rollbackDiscard = join12(dirname9(item.target), `.${basename6(item.target)}.project-design-keeper-${randomUUID7()}.rollback`);
           if (await optionalLstat2(item.rollbackDiscard)) throw new Error(`Rollback quarantine name was occupied: ${item.change.path}`);
           const parentBeforeRollbackTarget = item.parentIdentity;
-          await rename5(item.target, item.rollbackDiscard);
+          await rename6(item.target, item.rollbackDiscard);
           item.rollbackDiscardRenamed = true;
           item.replacementRenamed = false;
           await refreshParentAfterOwnedMutation(parentBeforeRollbackTarget, item.change.path);
@@ -39453,7 +39881,7 @@ async function atomicApply(changeset, verifyBeforeCommit, beforeCommit, beforeRe
           await assertTargetState(changeset, item, "missing");
           await validateProjectPathIdentity(changeset.root, item.quarantineIdentity, item.change.path);
           const parentBeforeRollbackRestore = item.parentIdentity;
-          await rename5(item.quarantine, item.target);
+          await rename6(item.quarantine, item.target);
           item.quarantineRenamed = false;
           await refreshParentAfterOwnedMutation(parentBeforeRollbackRestore, item.change.path);
           await beforePostRenameIdentityCapture?.(item.change.path, "rollback-restore");
@@ -39508,11 +39936,11 @@ async function atomicApply(changeset, verifyBeforeCommit, beforeCommit, beforeRe
       stagingCleanupErrors.push(error2);
     }
   }
-  for (const directory of [...createdDirectories].sort((left, right) => right.path.length - left.path.length)) {
+  for (const directory2 of [...createdDirectories].sort((left, right) => right.path.length - left.path.length)) {
     try {
-      const createdParent = createdDirectories.find((entry) => sameFilesystemPath(entry.path, dirname8(directory.path)));
+      const createdParent = createdDirectories.find((entry) => sameFilesystemPath(entry.path, dirname9(directory2.path)));
       const parentBeforeRemoval = createdParent?.identity;
-      await validateProjectPathIdentity(changeset.root, directory.identity, relative5(changeset.root, directory.path));
+      await validateProjectPathIdentity(changeset.root, directory2.identity, relative5(changeset.root, directory2.path));
       if (parentBeforeRemoval) {
         await validateProjectPathIdentity(
           changeset.root,
@@ -39520,7 +39948,7 @@ async function atomicApply(changeset, verifyBeforeCommit, beforeCommit, beforeRe
           relative5(changeset.root, parentBeforeRemoval.path)
         );
       }
-      await rmdir2(directory.path);
+      await rmdir2(directory2.path);
       if (createdParent && parentBeforeRemoval) {
         const parentAfterRemoval = await captureProjectPathIdentity(
           changeset.root,
@@ -39529,9 +39957,9 @@ async function atomicApply(changeset, verifyBeforeCommit, beforeCommit, beforeRe
           relative5(changeset.root, parentBeforeRemoval.path)
         );
         const expectedLinkDelta = parentLinkDeltaForOwnedChildDirectory(
-          directory.identity,
+          directory2.identity,
           -1n,
-          relative5(changeset.root, directory.path)
+          relative5(changeset.root, directory2.path)
         );
         if (!sameDirectoryAcrossOwnedMutation(parentBeforeRemoval, parentAfterRemoval, expectedLinkDelta)) {
           throw new Error(`Output parent stable identity changed during owned directory cleanup: ${relative5(changeset.root, parentBeforeRemoval.path)}`);
@@ -39594,7 +40022,7 @@ function createTransactionService(options2 = {}, sharedApprovalAuthority) {
   const cacheDirectory = resolveCacheDirectory(
     options2,
     options2.environment ?? process.env,
-    options2.homeDirectory ?? homedir6()
+    options2.homeDirectory ?? homedir8()
   );
   const now = options2.now ?? (() => Date.now());
   const policy = freezeRuntimePolicy(options2.runtimePolicy);
@@ -39883,8 +40311,8 @@ function createTransactionService(options2 = {}, sharedApprovalAuthority) {
         limits: options2.limits,
         io: options2.validationIo,
         resourceBudget: candidateValidationResources,
-        onValidationDependencyDigest: (digest) => {
-          confirmedValidationDependencyDigest = digest;
+        onValidationDependencyDigest: (digest2) => {
+          confirmedValidationDependencyDigest = digest2;
         }
       });
       const validationErrors = [
@@ -39976,7 +40404,7 @@ function createTransactionService(options2 = {}, sharedApprovalAuthority) {
     }
     if (candidatePack && options2.afterCandidateValidation) await options2.afterCandidateValidation(scope3.root);
     const createdAt = now();
-    const changesetId = randomUUID6();
+    const changesetId = randomUUID7();
     const sourceScope = { root: scope3.root, ...typeof input.path === "string" ? { path: input.path } : {} };
     const candidateSourceRevision = candidatePack?.sourceRevision && typeof candidatePack.sourceRevision === "object" && !Array.isArray(candidatePack.sourceRevision) ? candidatePack.sourceRevision.files : void 0;
     const sourcePaths = candidateSourceRevision && typeof candidateSourceRevision === "object" && !Array.isArray(candidateSourceRevision) ? Object.keys(candidateSourceRevision).sort() : void 0;
@@ -40156,8 +40584,8 @@ function createTransactionService(options2 = {}, sharedApprovalAuthority) {
             limits: options2.limits,
             io: options2.validationIo,
             resourceBudget: validationResources,
-            onValidationDependencyDigest: (digest) => {
-              currentDependencyDigest = digest;
+            onValidationDependencyDigest: (digest2) => {
+              currentDependencyDigest = digest2;
             }
           });
           if (currentValidation.valid !== true || currentDependencyDigest !== changeset.validationDependencyDigest) {
@@ -40213,16 +40641,16 @@ function responseChanges(changes) {
 }
 
 // src/knowledge/history.ts
-import { createHash as createHash14 } from "node:crypto";
-import { lstat as lstat14, open as open12, realpath as realpath10 } from "node:fs/promises";
-import { isAbsolute as isAbsolute9, relative as relative6, resolve as resolve10, sep as sep5 } from "node:path";
+import { createHash as createHash15 } from "node:crypto";
+import { lstat as lstat15, open as open13, realpath as realpath11 } from "node:fs/promises";
+import { isAbsolute as isAbsolute10, relative as relative6, resolve as resolve10, sep as sep5 } from "node:path";
 import { TextDecoder as TextDecoder6 } from "node:util";
 function sha2562(value) {
-  return `sha256:${createHash14("sha256").update(value).digest("hex")}`;
+  return `sha256:${createHash15("sha256").update(value).digest("hex")}`;
 }
 function inside2(root, target) {
   const difference = relative6(root, target);
-  return difference === "" || !difference.startsWith(`..${sep5}`) && difference !== ".." && !isAbsolute9(difference);
+  return difference === "" || !difference.startsWith(`..${sep5}`) && difference !== ".." && !isAbsolute10(difference);
 }
 function normalized3(value) {
   return JSON.stringify(value).normalize("NFKC").toLocaleLowerCase("en-US");
@@ -40237,7 +40665,7 @@ async function safeRead(root, path, budget, label, archiveOnly = false) {
   budget.files.consume();
   budget.deadline?.check();
   const lexical = resolve10(root, ...path.split("/"));
-  const metadata = await lstat14(lexical, { bigint: true });
+  const metadata = await lstat15(lexical, { bigint: true });
   if (metadata.isSymbolicLink() || !metadata.isFile()) throw new Error("History path must be a regular file");
   if (metadata.size > BigInt(budget.maxFileBytes)) {
     throw new Error(`${label} exceeds the history file limit of ${budget.maxFileBytes} bytes`);
@@ -40245,9 +40673,9 @@ async function safeRead(root, path, budget, label, archiveOnly = false) {
   const size = Number(metadata.size);
   if (!Number.isSafeInteger(size) || size < 0) throw new Error(`${label} has an invalid byte length`);
   budget.bytes.consume(size);
-  const canonical2 = await realpath10(lexical);
+  const canonical2 = await realpath11(lexical);
   if (!inside2(root, canonical2) || canonical2 !== lexical) throw new Error("History path resolves outside the repository");
-  const handle = await open12(canonical2, "r");
+  const handle = await open13(canonical2, "r");
   try {
     const before = await handle.stat({ bigint: true });
     if (!before.isFile() || before.isSymbolicLink() || before.dev !== metadata.dev || before.ino !== metadata.ino || before.size !== metadata.size) {
@@ -40269,7 +40697,7 @@ async function safeRead(root, path, budget, label, archiveOnly = false) {
     if (after.dev !== before.dev || after.ino !== before.ino || after.size !== before.size || !after.isFile() || after.isSymbolicLink()) {
       throw new Error(`${label} identity or byte length changed during bounded read`);
     }
-    const finalCanonical = await realpath10(lexical);
+    const finalCanonical = await realpath11(lexical);
     if (finalCanonical !== canonical2 || !inside2(root, finalCanonical)) {
       throw new Error(`${label} path changed during bounded read`);
     }
@@ -40333,7 +40761,7 @@ function freshnessFailureState(error2) {
 }
 async function sourceFreshness(root, sourceRevision, budget) {
   const stale = /* @__PURE__ */ new Set();
-  const snapshot2 = createHash14("sha256");
+  const snapshot2 = createHash15("sha256");
   for (const [path, expected] of Object.entries(sourceRevision.files).sort(([left], [right]) => left.localeCompare(right, "en-US"))) {
     let state;
     try {
@@ -40385,7 +40813,7 @@ async function queryHistory(input, options2 = {}) {
   if (typeof input.root !== "string") throw new Error("A repository root is required");
   const limit = input.limit === void 0 ? 50 : Number(input.limit);
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 500) throw new Error("History limit must be an integer between 1 and 500");
-  const root = await realpath10(resolve10(input.root));
+  const root = await realpath11(resolve10(input.root));
   const limits = resolveKeeperLimits(options2.limits);
   const historyBudget = {
     maxFileBytes: Math.min(managedReadLimits.maxFileBytes, options2.limits?.preview?.maxFileBytes ?? Infinity),
@@ -40464,7 +40892,7 @@ async function queryHistory(input, options2 = {}) {
       if (recordMatches(tombstone, input)) items.push({ source: "tombstone", tombstone });
     }
   }
-  const snapshotHasher = createHash14("sha256");
+  const snapshotHasher = createHash15("sha256");
   for (const file of historyFiles) {
     updateHashFrame(snapshotHasher, file.label, file.bytes ?? Buffer.from("missing", "utf8"));
   }
@@ -40527,7 +40955,7 @@ function createProjectDesignKeeper(options2 = {}) {
   const panels = /* @__PURE__ */ new Set();
   let openingPanels = 0;
   let settingsGeneration = 0;
-  const openSettings = async () => {
+  const openSettings = async (context = {}, scope4) => {
     const generation = settingsGeneration;
     for (const panel of panels) {
       if (Date.parse(panel.expiresAt) <= Date.now()) {
@@ -40538,7 +40966,7 @@ function createProjectDesignKeeper(options2 = {}) {
     if (panels.size + openingPanels >= 4) throw new Error("\u6700\u591A\u540C\u65F6\u6253\u5F00\u56DB\u4E2A\u8BBE\u7F6E\u9762\u677F\uFF1B\u8BF7\u7B49\u5F85\u5DF2\u6709\u4F1A\u8BDD\u8FC7\u671F\u540E\u91CD\u8BD5\u3002");
     openingPanels += 1;
     try {
-      const panel = await openSettingsPanel(settings);
+      const panel = await openSettingsPanel(settings, { context, scope: scope4 });
       if (generation !== settingsGeneration) {
         await panel.close();
         throw new Error("\u8BBE\u7F6E\u4F1A\u8BDD\u5DF2\u5173\u95ED\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u3002");
@@ -40548,7 +40976,7 @@ function createProjectDesignKeeper(options2 = {}) {
         url: panel.url,
         expiresAt: panel.expiresAt,
         opened: true,
-        message: "Keeper \u8BBE\u7F6E\u5DF2\u5728\u672C\u5730\u6D4F\u89C8\u5668\u6253\u5F00\u3002\u4FDD\u5B58\u540E\u4E0B\u4E00\u6B21\u64CD\u4F5C\u751F\u6548\u3002\u8BBE\u7F6E\u4F5C\u7528\u4E8E\u672C\u673A\u5F53\u524D\u7528\u6237\u7684 Keeper \u5B89\u88C5\u3002"
+        message: "Keeper \u8BBE\u7F6E\u5DF2\u5728\u672C\u5730\u6D4F\u89C8\u5668\u6253\u5F00\u3002\u4FDD\u5B58\u540E\u4E0B\u4E00\u6B21\u64CD\u4F5C\u751F\u6548\u3002\u53EF\u4E3A\u672C\u673A\u3001\u5F53\u524D\u9879\u76EE\u6216\u5F53\u524D\u4F1A\u8BDD\u8BBE\u7F6E\u7EDC\u7B80\u8FDE\u63A5\u548C\u540E\u53F0\u540C\u6B65\u3002"
       };
     } finally {
       openingPanels -= 1;

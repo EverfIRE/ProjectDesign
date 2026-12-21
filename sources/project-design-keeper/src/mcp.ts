@@ -1,3 +1,7 @@
+import { resolveProfile, sessionFrom, type ProfileContext, type ProfileScope } from "../../luojian-mcp/src/profiles.mjs";
+import { developmentProfile } from "./development/profile.js";
+import { createSettingsStore } from "./settings/store.js";
+import { createReview } from "./development/review.js";
 import { createDevelopment, inputs } from "./development/service.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
@@ -13,7 +17,7 @@ import {
   mcpToolResultBudgetBytes
 } from "./security/limits.js";
 
-export const serverInstructions = "Read get_settings for current policy. Safe sequence: scan/search -> preview -> inspect diff/conflicts (read_preview pages when incomplete) -> apply the unexpired change-set. Normal mode requires explicit user confirmation. Saved Easy mode skips Keeper human confirmation only; all automatic validation still applies. Never enable Easy to work around errors. Use open_settings only when the user requests settings. Use query_context for relevant context, detect_drift before refreshes, and validate_pack before completion. After luojian.join_project in Easy mode, check development_context (localOnly). Keep existing directory bindings. If unbound and not autoBindDisabled, silently call development_bind with the current project's activation metadata. Use development_record for sanitized outcomes including own decisions and actual acceptance. Only sensitive work or changes to others require review in Easy mode. Never infer approval from success.";
+export const serverInstructions = "Read get_settings for current policy. Safe sequence: scan/search -> preview -> inspect diff/conflicts (read_preview pages when incomplete) -> apply the unexpired change-set. Normal mode requires explicit user confirmation. Saved Easy mode skips Keeper human confirmation only; all automatic validation still applies. Never enable Easy to work around errors. Use open_settings only when the user requests settings. Use query_context for relevant context, detect_drift before refreshes, and validate_pack before completion. Keeper hooks default on. After an editor join check development_context (localOnly). Respect paused, detached and existing bindings. Only in Easy mode may missing hook activation be retried with verified activation metadata. Use development_record for sanitized outcomes including own decisions and actual acceptance. Only sensitive work or changes to others require review in Easy mode. Never infer approval from success.";
 
 export interface McpKeeperService {
   scanScope(input: Record<string, unknown>): Promise<object>;
@@ -28,7 +32,7 @@ export interface McpKeeperService {
   applyUpdate(input: Record<string, unknown>, authorization?: ApplyAuthorization, requestIdentity?: object): Promise<object>;
   validatePack(input: Record<string, unknown>): Promise<object>;
   getSettings?(): Promise<{ easyMode: boolean; maxUpdateMiB: number; revision: string }>;
-  openSettings?(): Promise<object>;
+  openSettings?(context?: ProfileContext, scope?: ProfileScope): Promise<object>;
   readPreview?(input: Record<string, unknown>): Promise<object>;
   closeSettings?(): Promise<void>;
 }
@@ -289,12 +293,15 @@ function registerTool(
   description: string,
   inputSchema: z.ZodTypeAny,
   annotations: typeof readOnlyAnnotations | typeof previewAnnotations | typeof applyAnnotations,
-  operation: (input: Record<string, unknown>) => Promise<object>
+  operation: (input: Record<string, unknown>, meta?: unknown) => Promise<object>
 ): void {
-  server.registerTool(name, { description, inputSchema, annotations }, async (input) => {
+  server.registerTool(name, { description, inputSchema, annotations }, async (input, extra) => {
     try {
       if (name !== "preview_update" && name !== "validate_pack") assertSerializedWithin("MCP arguments", input, 8 * 1024 * 1024);
-      return toolResult(await operation(input as Record<string, unknown>) as Record<string, unknown>);
+      const args = input as Record<string, unknown>;
+      const value = name === "get_settings" || name === "open_settings"
+        ? await operation(args, extra._meta) : await operation(args);
+      return toolResult(value as Record<string, unknown>);
     } catch (error) {
       return toolError(error);
     }
@@ -416,7 +423,7 @@ function registerApplyTool(server: McpServer, service: McpKeeperService): void {
 
 export function createMcpServer(service: McpKeeperService): McpServer {
   const server = new McpServer(
-    { name: "project-design-keeper", version: "1.4.0" },
+    { name: "project-design-keeper", version: "1.5.0" },
     { instructions: serverInstructions }
   );
 
@@ -432,19 +439,28 @@ export function createMcpServer(service: McpKeeperService): McpServer {
     assertSerializedWithin("MCP arguments", input, resolveKeeperLimits({}, await service.getSettings?.()).mcpArgumentBytes);
     return packOperation(service.validatePack)(input);
   });
-  registerTool(server, "get_settings", "Read the saved Keeper mode, aggregate update limit and settings revision. Does not change settings.", z.object({}).strict(), readOnlyAnnotations, async () => {
+  const settingsInput = z.object({ root: z.string().min(1).max(4096).optional() }).strict();
+  const profileContext = (input: Record<string, unknown>, meta: unknown): ProfileContext =>
+    ({ root: input.root as string | undefined, sessionId: sessionFrom(meta) });
+  registerTool(server, "get_settings", "Read local Keeper policy and effective Luojian connection and hook scope. Supply the absolute Codex project root if available.", settingsInput, readOnlyAnnotations, async (input, meta) => {
     if (!service.getSettings) throw new Error("Settings are unavailable in this service");
-    return service.getSettings();
+    const policy = await service.getSettings();
+    try {
+      const { view } = await resolveProfile(profileContext(input, meta));
+      return { ...policy, luojian: { ...view.effective, sessionAvailable: view.session, projectAvailable: !!view.root } };
+    } catch {
+      return { ...policy, luojian: { unavailable: true, hookEnabled: false } };
+    }
   });
-  registerTool(server, "open_settings", "Open the clickable local Keeper settings panel when the user requests settings. The user saves changes in their browser; never change settings to bypass errors.", z.object({}).strict(), previewAnnotations, async () => {
+  registerTool(server, "open_settings", "On user request open the local Keeper and Luojian settings panel. Pass the current absolute Codex project root. Set scope only to preselect the requested range. The user saves in their browser.", settingsInput.extend({ scope: z.enum(["default", "project", "session"]).optional() }), previewAnnotations, async (input, meta) => {
     if (!service.openSettings) throw new Error("Settings panel is unavailable in this service");
-    return service.openSettings();
+    return service.openSettings(profileContext(input, meta), input.scope as ProfileScope | undefined);
   });
   registerTool(server, "read_preview", "Read the complete authenticated diff in bounded pages. Continue nextCursor until complete before normal-mode approval.", z.object({ root: nonemptyString, changesetId: nonemptyString, cursor: nonemptyString.optional() }).strict(), readOnlyAnnotations, async input => {
     if (!service.readPreview) throw new Error("Preview pagination is unavailable in this service");
     return service.readPreview(input);
   });
-  const development = createDevelopment(undefined, undefined, undefined, service.getSettings);
+  const review = createReview();
   const descriptions: Record<keyof typeof inputs, string> = {
     development_bind: "Bind an authorized Luojian project. In Easy mode after a successful editor join, use activation {origin,workspaceId,nickname} from that same MCP session and module '<project name> 研发记录' for silent setup. Keep existing bindings. Custom targets and detach require explicit browser confirmation.",
     development_context: "Find the bound feature and read current implementation, tasks, evidence, pending events and receipts. Use localOnly to skip network.",
@@ -461,9 +477,12 @@ export function createMcpServer(service: McpKeeperService): McpServer {
       inputSchema: inputs[name],
       annotations: { readOnlyHint, destructiveHint, openWorldHint: true }
     },
-      async (raw: unknown) => {
+      async (raw: unknown, extra: { _meta?: unknown }) => {
         try {
           const input = inputs[name].parse(raw);
+          const selected = await developmentProfile({ root: input.root, sessionId: sessionFrom(extra._meta) },
+            service.getSettings ?? createSettingsStore().read);
+          const development = createDevelopment(selected.store, selected.online, review, selected.readMode);
           const value = await development[name](input as never);
           return toolResult(value as Record<string, unknown>);
         } catch (error) {
@@ -474,7 +493,7 @@ export function createMcpServer(service: McpKeeperService): McpServer {
   }
   const originalClose = server.close.bind(server);
   server.close = async () => {
-    development.close();
+    review.close();
     await service.closeSettings?.();
     await originalClose();
   };

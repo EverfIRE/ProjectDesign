@@ -102,7 +102,7 @@ function checkPreview(snapshot: Snapshot, steps: unknown, expected: string) {
   if (hash([revisionOf(snapshot), steps]) !== expected) throw Error("工程已变化，请重新预览。");
 }
 
-type Mode = { easyMode: boolean; revision: string };
+export type Mode = { easyMode: boolean; revision: string; hookEnabled?: boolean };
 export type JoinedProject = {
   projectId: string;
   name: string;
@@ -110,6 +110,8 @@ export type JoinedProject = {
   authProvider: "local" | "wps";
   revision: number;
   userId?: string;
+  origin?: string;
+  profileRevision?: string;
 };
 export function createDevelopment(
   store = developmentStore(),
@@ -117,11 +119,10 @@ export function createDevelopment(
   review = createReview(),
   readMode: () => Promise<Mode> = async () => ({ easyMode: false, revision: "normal" })
 ) {
-  async function requireEasy(revision?: string) {
+  async function requireMode(prior: Mode) {
     const policy = await readMode();
-    if (policy.easyMode !== true || (revision !== undefined && policy.revision !== revision))
-      throw Error("Easy 模式已关闭或设置已变化，自动同步已暂停。");
-    return policy.revision;
+    if (policy.hookEnabled === false || policy.revision !== prior.revision || policy.easyMode !== prior.easyMode)
+      throw Error("后台同步已关闭或设置已变化，自动同步已暂停。");
   }
   async function boundRoot(input: string) {
     const root = await store.find(input);
@@ -134,7 +135,9 @@ export function createDevelopment(
     const custom = Boolean(input.pageId || input.resourceId || parentPageId);
     if (background && (input.detach || custom)) throw Error("MCP 自动激活不能更改绑定或指定现有页面。");
     const mode = input.detach ? undefined : await readMode();
-    const automatic = mode?.easyMode === true && !custom;
+    // Only a verified editor PostToolUse receipt can activate by default.
+    // Tool-supplied activation metadata retains its Easy-mode requirement.
+    const automatic = !!mode && mode.hookEnabled !== false && !custom && (!!joined || mode.easyMode);
     if (background && !automatic) return { status: "skipped", reason: "normal_mode" };
     const existing = automatic ? await store.find(input.root) : undefined;
     const root = input.detach ? await boundRoot(input.root) : (existing ?? (await store.canonical(input.root)));
@@ -194,6 +197,7 @@ export function createDevelopment(
       if (
         joined &&
         (joined.projectId !== project.id ||
+          (joined.origin !== undefined && joined.origin !== origin) ||
           joined.name !== project.name ||
           joined.revision > project.revision ||
           joined.nickname !== actor.nickname ||
@@ -230,7 +234,7 @@ export function createDevelopment(
       const plan = setupPlan(snapshot, target);
       const digest = hash([revisionOf(snapshot), plan.steps]);
       const checkMode = async () => {
-        await requireEasy(mode!.revision);
+        await requireMode(mode!);
       };
       const activate = async () =>
         store.access(
@@ -314,8 +318,7 @@ export function createDevelopment(
       })),
       recent: state.receipts.slice(-8).map(({ id, duplicateOf, revision, result }) => ({ id: duplicateOf ?? id, revision, result }))
     };
-    const selected = state.bindings.filter((b) => !input.module || input.module === b.module);
-    if (selected.length && selected.every((b) => b.automatic) && !(await readMode()).easyMode)
+    if ((await readMode()).hookEnabled === false)
       return { ...local, paused: true };
     if (input.localOnly || !state.bindings.length || (!input.module && state.bindings.length > 1)) return local;
     const b = choose(state, input.module);
@@ -336,21 +339,17 @@ export function createDevelopment(
             // Re-evaluate on retry. A protected item queued under Easy must
             // not go out silently after the user switches to normal mode.
             const policy = await readMode();
-            if (b.automatic && !policy.easyMode) throw Error("Easy 模式已关闭，自动同步已暂停。");
+            if (policy.hookEnabled === false) throw Error("后台同步已关闭。");
             p.reasons = reviewReasons(p.event, p.review, policy.easyMode);
             if (p.reasons.length) return { eventId, status: "review_required", reasons: p.reasons };
-            const guard = policy.easyMode
-              ? async () => {
-                  await requireEasy(policy.revision);
-                }
-              : undefined;
+            const guard = () => requireMode(policy);
             return await online(b.projectId, b, async (client) => {
               const plan = progressPlan(client.snapshot, b, p.event, false);
               if (plan.reasons.length && !plan.duplicate) {
                 p.reasons = plan.reasons;
                 return { eventId, status: "review_required", reasons: p.reasons };
               }
-              await guard?.();
+              await guard();
               const rev = plan.duplicate
                 ? revisionOf(client.snapshot)
                 : await client.commit(plan.steps, eventId, guard);
@@ -377,7 +376,7 @@ export function createDevelopment(
       async (state) => {
         const b = choose(state, input.module);
         const policy = await readMode();
-        if (b.automatic && !policy.easyMode) throw Error("Easy 模式已关闭，自动同步已暂停。");
+        if (policy.hookEnabled === false) throw Error("后台同步已关闭。");
         const id =
           "dev_" +
           hash([b.key, b.actor.userId || b.actor.nickname, progress.taskId, milestone || turn || hash(progress)]).slice(

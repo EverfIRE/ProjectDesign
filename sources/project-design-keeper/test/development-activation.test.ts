@@ -48,7 +48,7 @@ async function fixture(local = false) {
     tool_response: message(joined),
     session_id: "session", turn_id: "turn", cwd: root
   };
-  const policy = { easyMode: true, revision: "easy" };
+  const policy = { easyMode: false, hookEnabled: true, revision: "normal" };
   const readMode = async () => ({ ...policy });
   const attempts: string[] = [];
   const online: typeof withLuojian = async (id, bound, op) => {
@@ -126,7 +126,8 @@ test("a different identity, project name or impossible revision never binds or e
 });
 
 test("a prior explicit binding wins across subdirectories and other project joins", async () => {
-  const { store, online, readMode, root, child, snap, run, joined, attempts } = await fixture();
+  const { store, online, readMode, root, child, snap, run, joined, attempts, policy } = await fixture();
+  policy.easyMode = true;
   const keeper = createDevelopment(store, online, {
     async open() { throw Error("unexpected confirmation"); },
     close() {}
@@ -169,16 +170,16 @@ test.each(["file", "directory"])("a nested repository uses its own project (.git
   expect((await store.read(root)).bindings.map(b => b.projectId)).toEqual(["demo"]);
 });
 
-test("disabling Easy suppresses initial activation and pauses existing automatic guidance", async () => {
+test("disabling the hook suppresses initial activation and pauses existing automatic guidance", async () => {
   const { run, policy, attempts, root, store } = await fixture();
-  policy.easyMode = false;
+  policy.hookEnabled = false;
   expect(await run()).toEqual({});
   expect(await store.find(root)).toBeUndefined();
   expect(attempts).toEqual([]);
-  policy.easyMode = true;
+  policy.hookEnabled = true;
   await run();
   expect(await store.find(root)).toBe(root);
-  policy.easyMode = false;
+  policy.hookEnabled = false;
   expect(await run({ hook_event_name: "UserPromptSubmit" })).toEqual({});
   expect(await run({ hook_event_name: "Stop", last_assistant_message: "已完成" })).toEqual({});
 });

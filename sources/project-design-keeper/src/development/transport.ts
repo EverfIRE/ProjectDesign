@@ -5,6 +5,7 @@ import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { profileEnvNames, type ProfileContext } from "../../../luojian-mcp/src/profiles.mjs";
 import type { Actor, ProjectData, Snapshot, Step } from "./types.js";
 
 type Binding = { origin: string; workspaceId: string; actor: Actor };
@@ -24,6 +25,7 @@ const unavailable = "无法连接络简 MCP，请检查本机配置、服务地�
 // Automatic discovery never searches the tracked project, cwd or PATH. A new
 // plugin build can be selected explicitly by the user outside MCP tool inputs.
 const releases = new Map([
+  ["1.2.0", "fd9ef6e408f1351846148d33fa9e29620e3364abe1677f9bef83c5aa3864852a"],
   ["1.1.0", "aaf18a0fdd298ac98515d151fee85b78a75678386973bdf66970973c5ce55549"],
   ["1.0.4", "41a2e891bb9ed601905378c799f75c4a9504c5128fdb56d5640c3c3addb3e22d"],
   ["1.0.3", "3e5f340ac12dca80bfd9f0e664079941d1b52cbd4b1ea02260e1274ae5e151db"]
@@ -179,10 +181,15 @@ async function readProject(
   return project as ProjectData;
 }
 
-async function openSession(client: Client, projectId: string, expected?: Binding): Promise<Session> {
+type Selection = ProfileContext & { identity: string; revision: string; scoped: boolean; check(): Promise<void> };
+
+async function openSession(client: Client, projectId: string, expected?: Binding, selection?: Selection): Promise<Session> {
   const connection = await invoke(client, "connection");
   if (typeof connection.url !== "string" || (connection.projectId && connection.projectId !== projectId))
     throw new Error(invalid);
+  if (selection && (selection.scoped || connection.profileRevision !== undefined) &&
+      connection.profileRevision !== selection.revision)
+    throw Error("络简 MCP 未使用当前配置，请更新插件并检查目标。");
   const origin = connection.url;
   if (expected && origin !== expected.origin) throw new Error("络简服务地址已变化，请重新绑定。");
   const workspaceId = (await invoke(client, "workspace", { pointer: "/workspaceId" })).data;
@@ -253,6 +260,7 @@ async function openSession(client: Client, projectId: string, expected?: Binding
       )
         throw new Error(invalid);
       await beforeWrite?.();
+      await selection?.check();
       const receipt = await invoke(client, "apply_changes", args);
       if (
         receipt.projectId !== projectId ||
@@ -270,7 +278,8 @@ async function openSession(client: Client, projectId: string, expected?: Binding
 export async function withLuojian<T>(
   projectId: string,
   expected: Binding | undefined,
-  operation: (client: Session) => Promise<T>
+  operation: (client: Session) => Promise<T>,
+  selection?: Selection
 ): Promise<T> {
   if (!/^[A-Za-z_][A-Za-z0-9_-]{0,63}$/.test(projectId)) throw new Error("络简项目编号无效。");
   const file = await installedEntry();
@@ -282,6 +291,15 @@ export async function withLuojian<T>(
     if (!isAbsolute(process.env.LUOJIAN_CONFIG)) throw new Error("请为络简 MCP 配置文件使用绝对路径。");
     env.LUOJIAN_CONFIG = process.env.LUOJIAN_CONFIG;
   }
+  if (selection) {
+    if (!env.LUOJIAN_CONFIG) for (const name of profileEnvNames) {
+      const value = process.env[name];
+      if (value !== undefined) env[name] = value;
+    }
+    if (selection.root) env.LUOJIAN_CONTEXT_ROOT = selection.root;
+    if (selection.sessionId) env.LUOJIAN_CONTEXT_SESSION = selection.sessionId;
+    env.LUOJIAN_PROFILE_IDENTITY = selection.identity;
+  }
   const transport = new StdioClientTransport({
     command: process.execPath,
     args: [file],
@@ -289,13 +307,13 @@ export async function withLuojian<T>(
     stderr: "ignore",
     env
   });
-  const client = new Client({ name: "project-design-keeper", version: "1.4.0" });
+  const client = new Client({ name: "project-design-keeper", version: "1.5.0" });
   try {
     await client.connect(transport, { timeout: 20_000 }).catch(() => {
       throw new Error(unavailable);
     });
     if (client.getServerVersion()?.name !== "luojian-mcp") throw new Error(missing);
-    return await operation(await openSession(client, projectId, expected));
+    return await operation(await openSession(client, projectId, expected, selection));
   } finally {
     await client.close().catch(() => {});
   }
