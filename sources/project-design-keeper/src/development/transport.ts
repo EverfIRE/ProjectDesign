@@ -25,6 +25,7 @@ const unavailable = "无法连接络简 MCP，请检查本机配置、服务地�
 // Automatic discovery never searches the tracked project, cwd or PATH. A new
 // plugin build can be selected explicitly by the user outside MCP tool inputs.
 const releases = new Map([
+  ["1.2.2", "7ba890bb73e3bbc1c76f4465236dac761bfbe2dcb3eab801801fb46d7ecf787f"],
   ["1.2.1", "80e12c1d764744922b978a0f53cd288a6283acfff95b4ee0d0435d54a5c2cc4a"],
   ["1.2.0", "fd9ef6e408f1351846148d33fa9e29620e3364abe1677f9bef83c5aa3864852a"],
   ["1.1.0", "aaf18a0fdd298ac98515d151fee85b78a75678386973bdf66970973c5ce55549"],
@@ -308,7 +309,7 @@ export async function withLuojian<T>(
     stderr: "ignore",
     env
   });
-  const client = new Client({ name: "project-design-keeper", version: "1.5.1" });
+  const client = new Client({ name: "project-design-keeper", version: "1.5.2" });
   try {
     await client.connect(transport, { timeout: 20_000 }).catch(() => {
       throw new Error(unavailable);

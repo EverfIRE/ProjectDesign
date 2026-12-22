@@ -1,4 +1,5 @@
 import { Problem } from "./config.mjs";
+import { normalizeMarkdown } from "./markdown.mjs";
 import { ancestors, declaredDirectory, normalized, placement, stableId, stem, titleVariants } from "./organization.mjs";
 
 export async function readSnapshot(client, projectId, signal) {
@@ -19,7 +20,7 @@ function conflict(items, update) {
 
 export function planPage(project, input) {
   try {
-    return plan(project, input);
+    return plan(project, input.markdown === undefined ? input : { ...input, markdown: normalizeMarkdown(input.markdown) });
   } catch (error) {
     if (error instanceof Problem) throw error;
     throw new Problem("WRITE_PLACEMENT", error.message);

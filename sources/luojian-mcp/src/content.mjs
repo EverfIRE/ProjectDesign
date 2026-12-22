@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { id, key, Problem } from "./config.mjs";
 import { overview } from "./client.mjs";
 import { withInput } from "./files.mjs";
+import { normalizeChange, normalizeMarkdown } from "./markdown.mjs";
 import { changesStructure, checkDuplicates, planPage, readSnapshot } from "./organize-writes.mjs";
 
 export const object = z.record(z.string(), z.unknown());
@@ -173,12 +174,13 @@ async function change(client, input, dryRun, signal) {
   if (!parsed.success || Boolean(payload.action) === Boolean(payload.ops) || (payload.ops && payload.args)) {
     throw new Problem("INPUT", "Supply exactly {action,args} or {ops:[...]}.");
   }
-  const send = preview => client.project(projectId, payload.action ? "/actions" : "/operations", {
-    method: "POST", write: true, signal, body: { ...parsed.data, expectedRevision, requestId, dryRun: preview }
+  const normalized = normalizeChange(parsed.data);
+  const send = preview => client.project(projectId, normalized.action ? "/actions" : "/operations", {
+    method: "POST", write: true, signal, body: { ...normalized, expectedRevision, requestId, dryRun: preview }
   });
   let preview;
-  if (changesStructure(parsed.data)) {
-    const fingerprint = createHash("sha256").update(JSON.stringify([expectedRevision, requestId, parsed.data])).digest("hex");
+  if (changesStructure(normalized)) {
+    const fingerprint = createHash("sha256").update(JSON.stringify([expectedRevision, requestId, normalized])).digest("hex");
     const checked = !dryRun && session.structurePreview === fingerprint;
     delete session.structurePreview;
     const current = checked ? undefined : await readSnapshot(client, projectId, signal);
@@ -190,7 +192,7 @@ async function change(client, input, dryRun, signal) {
       if (preview.applied !== false || preview.dryRun !== true || preview.projectId !== projectId)
         throw new Problem("UNEXPECTED_RESPONSE", "无法核对工程预演结果。");
       try {
-        checkDuplicates(current, preview.project, parsed.data);
+        checkDuplicates(current, preview.project, normalized);
         if (dryRun) session.structurePreview = fingerprint;
       } catch (error) {
         // A read-only round-trip check of an export remains useful. A blocked
@@ -238,7 +240,8 @@ export function registerContent(tool, client) {
   }, async ({ projectId, pointer, offset, length, atRevision, ...input }, signal) => {
     const snapshot = await readSnapshot(client, projectId, signal);
     checkRevision(snapshot.revision, atRevision);
-    return part(client, { ...planPage(snapshot, input), revision: snapshot.revision }, { pointer, offset, length });
+    const markdown = input.markdown === undefined ? undefined : normalizeMarkdown(input.markdown);
+    return part(client, { ...planPage(snapshot, { ...input, markdown }), revision: snapshot.revision }, { pointer, offset, length });
   });
 
   const edit = {

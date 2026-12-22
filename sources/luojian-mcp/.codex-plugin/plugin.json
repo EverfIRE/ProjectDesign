@@ -1,6 +1,6 @@
 {
   "name": "luojian-mcp",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "Connect a local AI client to Luojian (络简) server projects with the user's project permissions.",
   "author": { "name": "EverfIRE", "url": "https://github.com/EverfIRE" },
   "license": "UNLICENSED",

@@ -88,6 +88,32 @@ test("installable stdio server negotiates tools, omits secrets and limits creden
   assert.ok(!output.includes(password) && !output.includes(token));
 });
 
+test("repairs double-escaped Markdown before preview and apply", async t => {
+  const { requests, env } = await service(t, ({ route, method, body }) => {
+    if (route.endsWith("/join")) return { value: { token, project, role: "editor", nickname: "Test" } };
+    if (route === "/api/v1/projects/" + projectId && method === "GET") {
+      return { value: { project, revision: project.revision } };
+    }
+    if (route.endsWith("/actions")) {
+      const nextProject = { ...project, pages: [...project.pages, { id: "secondary", title: "二级页面", blocks: [] }] };
+      return { value: { project: nextProject, projectId, revision: body.dryRun ? project.revision : project.revision + 1,
+        dryRun: body.dryRun, applied: !body.dryRun, result: {} } };
+    }
+    return { status: 404, value: { code: "NOT_FOUND" } };
+  });
+  const { call } = await connect(t, { ...env, LUOJIAN_PROJECT_ID: projectId, LUOJIAN_PASSWORD: password });
+  await call("join_project", { projectId });
+  const change = { projectId, expectedRevision: project.revision, requestId: "escaped-markdown",
+    action: "page.create", args: { id: "secondary", title: "二级页面",
+      blocks: [{ id: "body", type: "markdown", content: "当前结论\\n\\n## 最近变更\\n内容" }] } };
+  await call("preview_changes", change);
+  const preview = requests.find((item) => item.route.endsWith("/actions") && item.body.dryRun);
+  assert.equal(preview.body.args.blocks[0].content, "当前结论\n\n## 最近变更\n内容");
+  await call("apply_changes", change);
+  const apply = requests.find((item) => item.route.endsWith("/actions") && !item.body.dryRun);
+  assert.equal(apply.body.args.blocks[0].content, "当前结论\n\n## 最近变更\n内容");
+});
+
 test("Markdown scopes select fixed routes and never expand an incomplete request to a full export", async t => {
   const root = await temp(t);
   const { requests, env } = await service(t, ({ route }) => route.endsWith("/join")

@@ -14,6 +14,8 @@ test("plans only the missing ancestors, composes rules and retains manual conten
   assert.equal(plan.args.steps.length, 2);
   const [parent, page] = plan.args.steps.map(s => s.args);
   assert.equal(parent.parentId, "design");
+  assert.equal(page.blocks[0].content, "RGB");
+  assert.equal(planPage(project, { ...input, markdown: "RGB\\n\\n第二段" }).args.steps.at(-1).args.blocks[0].content, "RGB\n\n第二段");
   assert.equal(page.parentId, parent.id);
   const next = { ...project, pages: [...project.pages, parent, page] };
   page.blocks.push({ id: "human", type: "markdown", content: "原文" });

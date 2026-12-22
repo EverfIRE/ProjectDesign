@@ -1,5 +1,10 @@
 # Changelog
 
+## luojian-mcp 1.2.2 与 project-design-keeper 1.5.2
+
+- 页面 Markdown 写入会修复 AI 双重转义的换行，避免二级页面显示字面量 `\n`。正常格式化代码块中的字面量转义保持不变。
+- `plan_page`、批量页面写入、正文块更新和 Markdown 导入共用同一修复逻辑，并增加回归测试。
+
 ## luojian-mcp 1.2.1 与 project-design-keeper 1.5.1
 
 - 未指定连接时，两个插件都使用本机络简的默认地址 `https://127.0.0.1:3210`。已有的本机、项目和会话配置保持不变。
