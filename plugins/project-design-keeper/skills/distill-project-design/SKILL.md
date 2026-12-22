@@ -11,7 +11,7 @@ Maintain an evidence-backed Project Design Keeper memory layer. Initialize, refr
 
 ## Luojian development workflow
 
-For 络简研发记录, project activation, ongoing work, handoff, or reports, follow [luojian-development.md](references/luojian-development.md). Use the dedicated development tools. Background sync defaults on. After a verified Luojian editor join the trusted Keeper hook silently binds an unbound directory. Respect paused and explicitly detached targets. Existing bindings take priority. Use development_record for evidence-backed progress and actual decisions, acceptance or corrections by the current user. Sensitive content or changing another contributor’s work always needs review. Never invent approval or upload transcripts. Do not initialize a local knowledge pack for this workflow.
+For 络简研发记录, project activation, ongoing work, handoff, or reports, follow [luojian-development.md](references/luojian-development.md). Use the dedicated development tools. Background sync defaults on. After a verified Luojian editor join the trusted Keeper hook silently binds an unbound directory. Respect paused and explicitly detached targets. Existing bindings take priority. In project table mode inspect development_context for task keys, knowledge routes and blockers. Reuse the original weekly row and evidence links. A queued record is local only. Use development_record for evidence-backed progress and actual decisions, acceptance or corrections by the current user. Sensitive content or changing another contributor’s work always needs review. Never invent approval or upload transcripts. Do not initialize a local knowledge pack for this workflow.
 
 ## Start the Run
 

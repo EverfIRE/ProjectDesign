@@ -49,7 +49,12 @@ export async function developmentHook(
   store?: Store,
   readMode: () => Promise<Mode> = createSettingsStore().read,
   online = withLuojian
-) {
+): Promise<{
+  systemMessage?: string;
+  hookSpecificOutput?: { hookEventName: "UserPromptSubmit" | "PostToolUse"; additionalContext: string };
+  decision?: "block";
+  reason?: string;
+}> {
   const event = input.hook_event_name;
   if (
     (event !== "UserPromptSubmit" && event !== "Stop" && event !== "PostToolUse") ||
@@ -71,6 +76,7 @@ export async function developmentHook(
   const turn =
     typeof input.turn_id === "string" && input.turn_id ? hash([input.session_id, input.turn_id]).slice(0, 24) : "";
   let root = await store.find(input.cwd);
+  let blocked = false;
   if (event === "PostToolUse") {
     const joined = editorJoin(input);
     if (!joined || root || (revision && joined.profileRevision !== revision)) return {};
@@ -78,6 +84,7 @@ export async function developmentHook(
     try {
       const result = await keeper.onJoin(input.cwd, joined);
       if (result.status !== "bound") return {};
+      blocked = "blockers" in result && !!result.blockers?.length;
       root = await store.find(input.cwd);
     } catch {
       // Never put the original response, error body or login URL into a prompt.
@@ -97,6 +104,9 @@ export async function developmentHook(
     "本地目录已绑定络简研发记录。按 Keeper 的 distill-project-design Skill 中 Luojian development workflow 执行。已有绑定优先，禁止因浏览其他项目而切换。",
     "用 development_context 读取关联任务。完成有实质结果的工作阶段，在最终回复前用 development_record 静默同步一次，只传脱敏的结论、证据与验证状态。禁止上传聊天、凭据及原始文件。",
     "若没有实际进展、仅答疑、用户禁止同步或归属不明确则跳过。记录敏感事项或修改他人文档需复核，不能代点。",
+    state.bindings.some(b => b.tracker)
+      ? "已复用项目任务表。用 development_context 核对已有任务号、知识页、归属目录和 blockers。只按证据提炼目标、取舍、验证、阻塞、交付和下一步。更新知识用 progress.knowledge 指定 pageId 或明确的 system、directory、title。不要另建跟踪表。仅 saved 表示已核实，queued 表示本地待发。"
+      : "",
     easy
       ? "Easy 模式下，本人的决策、已实际发生的验收和自己的更正也静默记录，不要代替用户做决定或验收。"
       : "以 Keeper get_settings 为准，普通模式下决策、验收和更正需复核。",
@@ -104,7 +114,10 @@ export async function developmentHook(
     state.pending.some((item) => !item.reasons.length) ? "有未同步记录，先用 development_retry 重试。" : ""
   ].join(" ");
   if (event === "UserPromptSubmit" || event === "PostToolUse") {
-    return { hookSpecificOutput: { hookEventName: event, additionalContext: guidance } };
+    return {
+      ...(blocked && { systemMessage: "Keeper 已在本地绑定项目任务表。存在不符合项目规则的引用页，记录将暂存。请用 development_context 核对 blockers。" }),
+      hookSpecificOutput: { hookEventName: event, additionalContext: guidance }
+    };
   }
   if (
     !turn ||

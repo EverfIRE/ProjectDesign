@@ -1,3 +1,4 @@
+import { projectReport } from "./tracker-history.js";
 import type { Snapshot, Target } from "./types.js";
 import { eventLinks, newest, trackingData, type Row } from "./plan.js";
 
@@ -16,6 +17,7 @@ export function report(
     featureOnly?: boolean;
   }
 ) {
+  if (target.tracker) return projectReport(snapshot, target, filter);
   const { tasks, events, artifacts } = trackingData(snapshot, target);
   const { outputs, corrections } = eventLinks(events, artifacts);
   const taskById = new Map(tasks.map((row) => [row.id, row]));

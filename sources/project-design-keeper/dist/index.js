@@ -248,13 +248,13 @@ var require_scope = __commonJS({
       }
     };
     exports.ValueScopeName = ValueScopeName;
-    var line = (0, code_1._)`\n`;
+    var line2 = (0, code_1._)`\n`;
     var ValueScope = class extends Scope {
       constructor(opts) {
         super(opts);
         this._values = {};
         this._scope = opts.scope;
-        this.opts = { ...opts, _n: opts.lines ? line : code_1.nil };
+        this.opts = { ...opts, _n: opts.lines ? line2 : code_1.nil };
       }
       get() {
         return this._scope;
@@ -454,9 +454,9 @@ var require_codegen = __commonJS({
       }
     };
     var Label = class extends Node {
-      constructor(label) {
+      constructor(label2) {
         super();
-        this.label = label;
+        this.label = label2;
         this.names = {};
       }
       render({ _n }) {
@@ -464,14 +464,14 @@ var require_codegen = __commonJS({
       }
     };
     var Break = class extends Node {
-      constructor(label) {
+      constructor(label2) {
         super();
-        this.label = label;
+        this.label = label2;
         this.names = {};
       }
       render({ _n }) {
-        const label = this.label ? ` ${this.label}` : "";
-        return `break${label};` + _n;
+        const label2 = this.label ? ` ${this.label}` : "";
+        return `break${label2};` + _n;
       }
     };
     var Throw = class extends Node {
@@ -883,12 +883,12 @@ var require_codegen = __commonJS({
         return this._endBlockNode(For);
       }
       // `label` statement
-      label(label) {
-        return this._leafNode(new Label(label));
+      label(label2) {
+        return this._leafNode(new Label(label2));
       }
       // `break` statement
-      break(label) {
-        return this._leafNode(new Break(label));
+      break(label2) {
+        return this._leafNode(new Break(label2));
       }
       // `return` statement
       return(value) {
@@ -2237,10 +2237,10 @@ var require_resolve = __commonJS({
       }
       return count;
     }
-    function getFullPath(resolver, id2 = "", normalize) {
+    function getFullPath(resolver, id3 = "", normalize) {
       if (normalize !== false)
-        id2 = normalizeId(id2);
-      const p = resolver.parse(id2);
+        id3 = normalizeId(id3);
+      const p = resolver.parse(id3);
       return _getFullPath(resolver, p);
     }
     exports.getFullPath = getFullPath;
@@ -2250,13 +2250,13 @@ var require_resolve = __commonJS({
     }
     exports._getFullPath = _getFullPath;
     var TRAILING_SLASH_HASH = /#\/?$/;
-    function normalizeId(id2) {
-      return id2 ? id2.replace(TRAILING_SLASH_HASH, "") : "";
+    function normalizeId(id3) {
+      return id3 ? id3.replace(TRAILING_SLASH_HASH, "") : "";
     }
     exports.normalizeId = normalizeId;
-    function resolveUrl(resolver, baseId, id2) {
-      id2 = normalizeId(id2);
-      return resolver.resolve(baseId, id2);
+    function resolveUrl(resolver, baseId, id3) {
+      id3 = normalizeId(id3);
+      return resolver.resolve(baseId, id3);
     }
     exports.resolveUrl = resolveUrl;
     var ANCHOR = /^[a-z_][-a-z0-9._]*$/i;
@@ -3026,8 +3026,8 @@ var require_compile = __commonJS({
       if (Object.keys(root.schema).length > 0 && refPath === baseId) {
         return getJsonPointer.call(this, p, root);
       }
-      const id2 = (0, resolve_1.normalizeId)(refPath);
-      const schOrRef = this.refs[id2] || this.schemas[id2];
+      const id3 = (0, resolve_1.normalizeId)(refPath);
+      const schOrRef = this.refs[id3] || this.schemas[id3];
       if (typeof schOrRef == "string") {
         const sch = resolveSchema.call(this, root, schOrRef);
         if (typeof (sch === null || sch === void 0 ? void 0 : sch.schema) !== "object")
@@ -3038,7 +3038,7 @@ var require_compile = __commonJS({
         return;
       if (!schOrRef.validate)
         compileSchema.call(this, schOrRef);
-      if (id2 === (0, resolve_1.normalizeId)(ref)) {
+      if (id3 === (0, resolve_1.normalizeId)(ref)) {
         const { schema } = schOrRef;
         const { schemaId } = this.opts;
         const schId = schema[schemaId];
@@ -4181,15 +4181,15 @@ var require_core = __commonJS({
             this.addSchema(sch, void 0, _meta, _validateSchema);
           return this;
         }
-        let id2;
+        let id3;
         if (typeof schema === "object") {
           const { schemaId } = this.opts;
-          id2 = schema[schemaId];
-          if (id2 !== void 0 && typeof id2 != "string") {
+          id3 = schema[schemaId];
+          if (id3 !== void 0 && typeof id3 != "string") {
             throw new Error(`schema ${schemaId} must be string`);
           }
         }
-        key = (0, resolve_1.normalizeId)(key || id2);
+        key = (0, resolve_1.normalizeId)(key || id3);
         this._checkUnique(key);
         this.schemas[key] = this._addSchema(schema, _meta, key, _validateSchema, true);
         return this;
@@ -4268,11 +4268,11 @@ var require_core = __commonJS({
           case "object": {
             const cacheKey = schemaKeyRef;
             this._cache.delete(cacheKey);
-            let id2 = schemaKeyRef[this.opts.schemaId];
-            if (id2) {
-              id2 = (0, resolve_1.normalizeId)(id2);
-              delete this.schemas[id2];
-              delete this.refs[id2];
+            let id3 = schemaKeyRef[this.opts.schemaId];
+            if (id3) {
+              id3 = (0, resolve_1.normalizeId)(id3);
+              delete this.schemas[id3];
+              delete this.refs[id3];
             }
             return this;
           }
@@ -4379,10 +4379,10 @@ var require_core = __commonJS({
         }
       }
       _addSchema(schema, meta, baseId, validateSchema = this.opts.validateSchema, addSchema = this.opts.addUsedSchema) {
-        let id2;
+        let id3;
         const { schemaId } = this.opts;
         if (typeof schema == "object") {
-          id2 = schema[schemaId];
+          id3 = schema[schemaId];
         } else {
           if (this.opts.jtd)
             throw new Error("schema must be object");
@@ -4392,7 +4392,7 @@ var require_core = __commonJS({
         let sch = this._cache.get(schema);
         if (sch !== void 0)
           return sch;
-        baseId = (0, resolve_1.normalizeId)(id2 || baseId);
+        baseId = (0, resolve_1.normalizeId)(id3 || baseId);
         const localRefs = resolve_1.getSchemaRefs.call(this, schema, baseId);
         sch = new compile_1.SchemaEnv({ schema, schemaId, meta, baseId, localRefs });
         this._cache.set(sch.schema, sch);
@@ -4405,9 +4405,9 @@ var require_core = __commonJS({
           this.validateSchema(schema, true);
         return sch;
       }
-      _checkUnique(id2) {
-        if (this.schemas[id2] || this.refs[id2]) {
-          throw new Error(`schema with key or id "${id2}" already exists`);
+      _checkUnique(id3) {
+        if (this.schemas[id3] || this.refs[id3]) {
+          throw new Error(`schema with key or id "${id3}" already exists`);
         }
       }
       _compileSchemaEnv(sch) {
@@ -6305,11 +6305,11 @@ var require_discriminator = __commonJS({
         gen.if((0, codegen_1._)`typeof ${tag} == "string"`, () => validateMapping(), () => cxt.error(false, { discrError: types_1.DiscrError.Tag, tag, tagName }));
         cxt.ok(valid);
         function validateMapping() {
-          const mapping = getMapping();
+          const mapping2 = getMapping();
           gen.if(false);
-          for (const tagValue in mapping) {
+          for (const tagValue in mapping2) {
             gen.elseIf((0, codegen_1._)`${tag} === ${tagValue}`);
-            gen.assign(valid, applyTagSchema(mapping[tagValue]));
+            gen.assign(valid, applyTagSchema(mapping2[tagValue]));
           }
           gen.else();
           cxt.error(false, { discrError: types_1.DiscrError.Mapping, tag, tagName });
@@ -11569,9 +11569,9 @@ var changesetRemovalRecoveryLimits = Object.freeze({
   maxArtifactBytes: 512 * 1024 * 1024,
   deadlineMs: 3e4
 });
-function cappedOverride(label, hardLimit, override) {
+function cappedOverride(label2, hardLimit, override) {
   if (override === void 0) return hardLimit;
-  positiveLimit(label, override, "units");
+  positiveLimit(label2, override, "units");
   return Math.min(override, hardLimit);
 }
 function resolveKeeperLimits(overrides = {}, runtimePolicy) {
@@ -11619,11 +11619,11 @@ function resolveKeeperLimits(overrides = {}, runtimePolicy) {
     })
   });
 }
-function positiveLimit(label, value, unit) {
-  if (!Number.isSafeInteger(value) || value < 0) throw new Error(`${label} limit must be a non-negative integer ${unit}`);
+function positiveLimit(label2, value, unit) {
+  if (!Number.isSafeInteger(value) || value < 0) throw new Error(`${label2} limit must be a non-negative integer ${unit}`);
 }
-function exceeded(label, max, unit) {
-  return new Error(`${label} exceeds the limit of ${max} ${unit}`);
+function exceeded(label2, max, unit) {
+  return new Error(`${label2} exceeds the limit of ${max} ${unit}`);
 }
 function serializedBytes(value) {
   let serialized;
@@ -11635,9 +11635,9 @@ function serializedBytes(value) {
   if (serialized === void 0) throw new Error("Value cannot be serialized for resource-limit measurement");
   return Buffer.byteLength(serialized, "utf8");
 }
-function assertSerializedWithin(label, value, maxBytes) {
-  positiveLimit(label, maxBytes, "bytes");
-  if (serializedBytes(value) > maxBytes) throw exceeded(label, maxBytes, "bytes");
+function assertSerializedWithin(label2, value, maxBytes) {
+  positiveLimit(label2, maxBytes, "bytes");
+  if (serializedBytes(value) > maxBytes) throw exceeded(label2, maxBytes, "bytes");
 }
 var mcpToolResultBudgetBytes = 1024 * 1024;
 var mcpToolResultEnvelopeReserveBytes = 16 * 1024;
@@ -11646,21 +11646,21 @@ function assertToolResultBudget(value) {
     throw new Error("MCP structured response exceeds the one MiB response budget; narrow the request or use pagination");
   }
 }
-function assertArrayWithin(label, value, maxItems) {
-  positiveLimit(label, maxItems, "items");
-  if (!Array.isArray(value)) throw new Error(`${label} must be an array`);
-  if (value.length > maxItems) throw exceeded(label, maxItems, "items");
+function assertArrayWithin(label2, value, maxItems) {
+  positiveLimit(label2, maxItems, "items");
+  if (!Array.isArray(value)) throw new Error(`${label2} must be an array`);
+  if (value.length > maxItems) throw exceeded(label2, maxItems, "items");
 }
-function assertStringWithin(label, value, maxBytes) {
-  positiveLimit(label, maxBytes, "bytes");
-  if (typeof value !== "string") throw new Error(`${label} must be a string`);
-  if (Buffer.byteLength(value, "utf8") > maxBytes) throw exceeded(label, maxBytes, "bytes");
+function assertStringWithin(label2, value, maxBytes) {
+  positiveLimit(label2, maxBytes, "bytes");
+  if (typeof value !== "string") throw new Error(`${label2} must be a string`);
+  if (Buffer.byteLength(value, "utf8") > maxBytes) throw exceeded(label2, maxBytes, "bytes");
 }
 var ByteBudget = class {
-  constructor(label, maxBytes) {
-    this.label = label;
+  constructor(label2, maxBytes) {
+    this.label = label2;
     this.maxBytes = maxBytes;
-    positiveLimit(label, maxBytes, "bytes");
+    positiveLimit(label2, maxBytes, "bytes");
   }
   #used = 0;
   consume(bytes) {
@@ -11670,10 +11670,10 @@ var ByteBudget = class {
   }
 };
 var CounterBudget = class {
-  constructor(label, maxItems) {
-    this.label = label;
+  constructor(label2, maxItems) {
+    this.label = label2;
     this.maxItems = maxItems;
-    positiveLimit(label, maxItems, "items");
+    positiveLimit(label2, maxItems, "items");
   }
   #used = 0;
   consume(items = 1) {
@@ -11683,11 +11683,11 @@ var CounterBudget = class {
   }
 };
 var DeadlineBudget = class {
-  constructor(label, durationMs, now = () => performance.now()) {
-    this.label = label;
+  constructor(label2, durationMs, now = () => performance.now()) {
+    this.label = label2;
     this.durationMs = durationMs;
     this.now = now;
-    positiveLimit(label, durationMs, "milliseconds");
+    positiveLimit(label2, durationMs, "milliseconds");
     this.#startedAt = now();
   }
   #startedAt;
@@ -11700,33 +11700,33 @@ var DeadlineBudget = class {
 
 // src/knowledge/jsonl.ts
 var CanonicalJsonLinesError = class extends Error {
-  constructor(kind, message, line) {
+  constructor(kind, message, line2) {
     super(message);
     this.kind = kind;
-    this.line = line;
+    this.line = line2;
     this.name = "CanonicalJsonLinesError";
   }
 };
-function decodeCanonicalJsonLines(bytes, label, options2 = {}) {
+function decodeCanonicalJsonLines(bytes, label2, options2 = {}) {
   const maxBytes = options2.maxBytes ?? managedReadLimits.maxFileBytes;
   const maxLines = options2.maxLines ?? keeperLimits.pack.maxRecords;
   if (!Number.isSafeInteger(maxBytes) || maxBytes < 0 || maxBytes > managedReadLimits.maxFileBytes) {
-    throw new CanonicalJsonLinesError("size", `${label} byte limit is invalid`);
+    throw new CanonicalJsonLinesError("size", `${label2} byte limit is invalid`);
   }
   if (!Number.isSafeInteger(maxLines) || maxLines < 0 || maxLines > keeperLimits.pack.maxRecords) {
-    throw new CanonicalJsonLinesError("count", `${label} line limit is invalid`);
+    throw new CanonicalJsonLinesError("count", `${label2} line limit is invalid`);
   }
   if (bytes.byteLength > maxBytes) {
-    throw new CanonicalJsonLinesError("size", `${label} exceeds the JSONL file limit of ${maxBytes} bytes`);
+    throw new CanonicalJsonLinesError("size", `${label2} exceeds the JSONL file limit of ${maxBytes} bytes`);
   }
   if (bytes.length >= 3 && bytes[0] === 239 && bytes[1] === 187 && bytes[2] === 191) {
-    throw new CanonicalJsonLinesError("encoding", `${label} JSONL has a forbidden UTF-8 BOM`);
+    throw new CanonicalJsonLinesError("encoding", `${label2} JSONL has a forbidden UTF-8 BOM`);
   }
   let text;
   try {
     text = new TextDecoder2("utf-8", { fatal: true }).decode(bytes);
   } catch {
-    throw new CanonicalJsonLinesError("encoding", `${label} JSONL is not valid UTF-8`);
+    throw new CanonicalJsonLinesError("encoding", `${label2} JSONL is not valid UTF-8`);
   }
   let lines;
   if (text.length === 0) {
@@ -11735,43 +11735,43 @@ function decodeCanonicalJsonLines(bytes, label, options2 = {}) {
     if (!text.endsWith("\n") || text.endsWith("\n\n") || text.includes("\r")) {
       throw new CanonicalJsonLinesError(
         "format",
-        `${label} JSONL must end with exactly one canonical LF and contain no CR characters`
+        `${label2} JSONL must end with exactly one canonical LF and contain no CR characters`
       );
     }
     lines = text.slice(0, -1).split("\n");
-    const blank = lines.findIndex((line) => line.trim().length === 0);
+    const blank = lines.findIndex((line2) => line2.trim().length === 0);
     if (blank >= 0) {
-      throw new CanonicalJsonLinesError("format", `${label} JSONL has a blank line at ${blank + 1}`, blank + 1);
+      throw new CanonicalJsonLinesError("format", `${label2} JSONL has a blank line at ${blank + 1}`, blank + 1);
     }
-    const padded = lines.findIndex((line) => line !== line.trim());
+    const padded = lines.findIndex((line2) => line2 !== line2.trim());
     if (padded >= 0) {
       throw new CanonicalJsonLinesError(
         "format",
-        `${label} JSONL has noncanonical surrounding whitespace at line ${padded + 1}`,
+        `${label2} JSONL has noncanonical surrounding whitespace at line ${padded + 1}`,
         padded + 1
       );
     }
   }
   if (lines.length > maxLines) {
-    throw new CanonicalJsonLinesError("count", `${label} exceeds the JSONL line limit of ${maxLines}`);
+    throw new CanonicalJsonLinesError("count", `${label2} exceeds the JSONL line limit of ${maxLines}`);
   }
   if (options2.expectedCount !== void 0) {
     const expected = options2.expectedCount;
     if (!Number.isSafeInteger(expected) || Number(expected) < 0 || Number(expected) > maxLines) {
-      throw new CanonicalJsonLinesError("count", `${label} expected line count is invalid`);
+      throw new CanonicalJsonLinesError("count", `${label2} expected line count is invalid`);
     }
     if (lines.length !== expected) {
       throw new CanonicalJsonLinesError(
         "count",
-        `${label} declares ${String(expected)} entries but contains ${lines.length}`
+        `${label2} declares ${String(expected)} entries but contains ${lines.length}`
       );
     }
   }
-  return lines.map((line, index2) => {
+  return lines.map((line2, index2) => {
     try {
-      return { value: JSON.parse(line), line: index2 + 1 };
+      return { value: JSON.parse(line2), line: index2 + 1 };
     } catch {
-      throw new CanonicalJsonLinesError("json", `${label} JSONL is malformed at line ${index2 + 1}`, index2 + 1);
+      throw new CanonicalJsonLinesError("json", `${label2} JSONL is malformed at line ${index2 + 1}`, index2 + 1);
     }
   });
 }
@@ -12169,16 +12169,16 @@ var canonicalPackSchema = external_exports.object({
 }).passthrough().superRefine((pack, context) => {
   const seenIds = /* @__PURE__ */ new Set();
   const duplicateIds = /* @__PURE__ */ new Set();
-  for (const id2 of [...pack.documents.map((document) => document.id), ...pack.records.map((record2) => record2.id)]) {
-    if (seenIds.has(id2)) duplicateIds.add(id2);
-    else seenIds.add(id2);
+  for (const id3 of [...pack.documents.map((document) => document.id), ...pack.records.map((record2) => record2.id)]) {
+    if (seenIds.has(id3)) duplicateIds.add(id3);
+    else seenIds.add(id3);
   }
   for (const duplicate of duplicateIds) {
     context.addIssue({ code: external_exports.ZodIssueCode.custom, path: ["records"], message: `duplicate id: ${duplicate}` });
   }
   const recordIds = new Set(pack.records.map((record2) => record2.id));
   const edges = /* @__PURE__ */ new Map();
-  const indegree = new Map([...recordIds].map((id2) => [id2, 0]));
+  const indegree = new Map([...recordIds].map((id3) => [id3, 0]));
   const addEdge = (from, to, path) => {
     if (!recordIds.has(from)) {
       context.addIssue({ code: external_exports.ZodIssueCode.custom, path, message: `unknown supersession record: ${from}` });
@@ -12211,12 +12211,12 @@ var canonicalPackSchema = external_exports.object({
       }
     }
   });
-  const pending = [...recordIds].filter((id2) => indegree.get(id2) === 0);
+  const pending = [...recordIds].filter((id3) => indegree.get(id3) === 0);
   let processed = 0;
   for (let index2 = 0; index2 < pending.length; index2 += 1) {
-    const id2 = pending[index2];
+    const id3 = pending[index2];
     processed += 1;
-    for (const successor of edges.get(id2) ?? []) {
+    for (const successor of edges.get(id3) ?? []) {
       const remaining = (indegree.get(successor) ?? 0) - 1;
       indegree.set(successor, remaining);
       if (remaining === 0) pending.push(successor);
@@ -12295,9 +12295,9 @@ async function optionalMetadata(path) {
     throw error2;
   }
 }
-function assertPackArrayLimit(label, value, maximum) {
+function assertPackArrayLimit(label2, value, maximum) {
   if (Array.isArray(value) && value.length > maximum) {
-    throw new Error(`${label} exceeds the limit of ${maximum} items`);
+    throw new Error(`${label2} exceeds the limit of ${maximum} items`);
   }
 }
 function consumeJsonStringBytes(value, bytes, deadline) {
@@ -12877,7 +12877,7 @@ async function validatePack(input, options2 = {}) {
     return true;
   };
   const managedDirectory = resolve(root, "docs", "project-design");
-  async function visit(directory2, depth) {
+  async function visit(directory3, depth) {
     budget.deadline.check();
     await assertRootIdentity();
     if (depth > packValidationManagedTreeMaximumDepth) {
@@ -12885,42 +12885,42 @@ async function validatePack(input, options2 = {}) {
         `Pack validation managed-tree depth exceeds the limit of ${packValidationManagedTreeMaximumDepth} levels`
       );
     }
-    const directoryMetadata = await optionalMetadata(directory2);
+    const directoryMetadata = await optionalMetadata(directory3);
     if (!directoryMetadata) {
       if (depth === 0) {
-        rememberFinalEvidence({ label: "managed-tree directory", lexical: directory2, kind: "missing" });
+        rememberFinalEvidence({ label: "managed-tree directory", lexical: directory3, kind: "missing" });
         return;
       }
       throw new Error("Pack validation managed-tree identity changed during bounded enumeration");
     }
-    const relativeDirectory = relative(root, directory2).replaceAll(sep, "/");
+    const relativeDirectory = relative(root, directory3).replaceAll(sep, "/");
     if (directoryMetadata.isSymbolicLink() || !directoryMetadata.isDirectory()) {
       errors.push(validationDiagnostic("managed_document_not_regular", relativeDirectory, "Managed document tree contains a symbolic link or non-directory entry"));
       return;
     }
     let canonicalDirectory;
     try {
-      canonicalDirectory = await realpath(directory2);
+      canonicalDirectory = await realpath(directory3);
     } catch {
       errors.push(validationDiagnostic("managed_document_not_regular", relativeDirectory, "Managed document directory cannot be resolved safely"));
       return;
     }
-    if (!isInsideRoot(root, canonicalDirectory) || !sameResolvedPath(canonicalDirectory, directory2)) {
+    if (!isInsideRoot(root, canonicalDirectory) || !sameResolvedPath(canonicalDirectory, directory3)) {
       errors.push(validationDiagnostic("managed_document_not_regular", relativeDirectory, "Managed document directory resolves through a symbolic link or outside the repository"));
       return;
     }
     const childNames = [];
-    const directoryHandle = await opendir(directory2);
+    const directoryHandle = await opendir(directory3);
     for await (const entry of directoryHandle) {
       budget.deadline.check();
       budget.managedEntries.consume();
       consumeWork();
       childNames.push(entry.name);
     }
-    const afterEnumeration = await optionalMetadata(directory2);
+    const afterEnumeration = await optionalMetadata(directory3);
     let afterEnumerationCanonical;
     try {
-      afterEnumerationCanonical = await realpath(directory2);
+      afterEnumerationCanonical = await realpath(directory3);
     } catch {
       afterEnumerationCanonical = void 0;
     }
@@ -12930,7 +12930,7 @@ async function validatePack(input, options2 = {}) {
     childNames.sort((left, right) => left.localeCompare(right, "en-US"));
     for (const name of childNames) {
       budget.deadline.check();
-      const lexical = resolve(directory2, name);
+      const lexical = resolve(directory3, name);
       const relativePath = relative(root, lexical).replaceAll(sep, "/");
       await options2.io?.beforeManagedDirectoryEntry?.(relativePath, depth);
       budget.deadline.check();
@@ -12971,10 +12971,10 @@ async function validatePack(input, options2 = {}) {
         }
       }
     }
-    const finalDirectory = await optionalMetadata(directory2);
+    const finalDirectory = await optionalMetadata(directory3);
     let finalDirectoryCanonical;
     try {
-      finalDirectoryCanonical = await realpath(directory2);
+      finalDirectoryCanonical = await realpath(directory3);
     } catch {
       finalDirectoryCanonical = void 0;
     }
@@ -12983,7 +12983,7 @@ async function validatePack(input, options2 = {}) {
     }
     rememberFinalEvidence({
       label: `managed-tree directory ${relativeDirectory || "."}`,
-      lexical: directory2,
+      lexical: directory3,
       kind: "directory",
       metadata: finalDirectory,
       canonical: finalDirectoryCanonical
@@ -13285,12 +13285,12 @@ async function validatePack(input, options2 = {}) {
     const byId = new Map(rawRecords.map((record2) => [String(record2.id), record2]));
     const digestById = /* @__PURE__ */ new Map();
     const digest2 = (record2) => {
-      const id2 = String(record2.id);
-      const existing = digestById.get(id2);
+      const id3 = String(record2.id);
+      const existing = digestById.get(id3);
       if (existing) return existing;
       consumeWork();
       const value = `sha256:${createHash("sha256").update(JSON.stringify(record2), "utf8").digest("hex")}`;
-      digestById.set(id2, value);
+      digestById.set(id3, value);
       return value;
     };
     for (const [index2, exception] of (canonicalPack.dedupeExceptions ?? []).entries()) {
@@ -13337,10 +13337,10 @@ async function validatePack(input, options2 = {}) {
         ));
         continue;
       }
-      for (const { value, line } of lines) {
+      for (const { value, line: line2 } of lines) {
         consumeWork();
         const entry = value && typeof value === "object" && !Array.isArray(value) ? value : void 0;
-        const linePath = `${generation.path}:${line}`;
+        const linePath = `${generation.path}:${line2}`;
         if (!isCompleteArchiveEntry(entry)) {
           errors.push(validationDiagnostic("archive_record_invalid", linePath, "Archive line must contain only the complete Schema 3.0 archive record fields"));
         }
@@ -13409,16 +13409,16 @@ async function validatePack(input, options2 = {}) {
           ));
           lines = [];
         }
-        for (const { value, line } of lines) {
+        for (const { value, line: line2 } of lines) {
           consumeWork();
           const parsedTombstone = tombstoneSchema.safeParse(value);
-          const id2 = parsedTombstone.success ? parsedTombstone.data.id : void 0;
+          const id3 = parsedTombstone.success ? parsedTombstone.data.id : void 0;
           if (!parsedTombstone.success) {
-            errors.push(validationDiagnostic("tombstone_invalid", `${tombstones.path}:${line}`, "Tombstone must retain a stable ID, terminal relationship, content hash, and archive time"));
-          } else if (activeIds.has(id2) || historicalIds.has(id2)) {
-            errors.push(validationDiagnostic("archive_record_duplicate", `${tombstones.path}:${line}`, `Historical record ID is duplicated: ${id2}`));
+            errors.push(validationDiagnostic("tombstone_invalid", `${tombstones.path}:${line2}`, "Tombstone must retain a stable ID, terminal relationship, content hash, and archive time"));
+          } else if (activeIds.has(id3) || historicalIds.has(id3)) {
+            errors.push(validationDiagnostic("archive_record_duplicate", `${tombstones.path}:${line2}`, `Historical record ID is duplicated: ${id3}`));
           } else {
-            historicalIds.add(id2);
+            historicalIds.add(id3);
           }
         }
       }
@@ -13607,9 +13607,9 @@ var expiredPersistedChangesetV1Schema = external_exports.object({
   changeset.changes.forEach((change, changeIndex) => {
     if (!("managedBlocks" in change) || !change.managedBlocks) return;
     const ids = change.managedBlocks.map((block) => block.recordId);
-    ids.forEach((id2, index2) => {
-      if (ids.indexOf(id2) !== index2) {
-        context.addIssue({ code: external_exports.ZodIssueCode.custom, path: ["changes", changeIndex, "managedBlocks", index2], message: `duplicate managed block operation: ${id2}` });
+    ids.forEach((id3, index2) => {
+      if (ids.indexOf(id3) !== index2) {
+        context.addIssue({ code: external_exports.ZodIssueCode.custom, path: ["changes", changeIndex, "managedBlocks", index2], message: `duplicate managed block operation: ${id3}` });
       }
     });
   });
@@ -13657,7 +13657,7 @@ var persistedChangesetSchema = external_exports.object({
   }
   const requireSortedUnique = (ids, path) => {
     const sorted = [...ids].sort();
-    if (sorted.some((id2, index2) => id2 !== ids[index2]) || new Set(sorted).size !== sorted.length) {
+    if (sorted.some((id3, index2) => id3 !== ids[index2]) || new Set(sorted).size !== sorted.length) {
       context.addIssue({
         code: external_exports.ZodIssueCode.custom,
         path,
@@ -13668,7 +13668,7 @@ var persistedChangesetSchema = external_exports.object({
   requireSortedUnique(changeset.archiveActions.archivedRecordIds, ["archiveActions", "archivedRecordIds"]);
   requireSortedUnique(changeset.archiveActions.tombstonedRecordIds, ["archiveActions", "tombstonedRecordIds"]);
   const semanticDecisionIds2 = [...changeset.semanticDecisionIds].sort();
-  if (semanticDecisionIds2.some((id2, index2) => id2 !== changeset.semanticDecisionIds[index2]) || new Set(semanticDecisionIds2).size !== semanticDecisionIds2.length) {
+  if (semanticDecisionIds2.some((id3, index2) => id3 !== changeset.semanticDecisionIds[index2]) || new Set(semanticDecisionIds2).size !== semanticDecisionIds2.length) {
     context.addIssue({
       code: external_exports.ZodIssueCode.custom,
       path: ["semanticDecisionIds"],
@@ -13708,9 +13708,9 @@ var persistedChangesetSchema = external_exports.object({
   changeset.changes.forEach((change, changeIndex) => {
     if (!("managedBlocks" in change) || !change.managedBlocks) return;
     const ids = change.managedBlocks.map((block) => block.recordId);
-    ids.forEach((id2, index2) => {
-      if (ids.indexOf(id2) !== index2) {
-        context.addIssue({ code: external_exports.ZodIssueCode.custom, path: ["changes", changeIndex, "managedBlocks", index2], message: `duplicate managed block operation: ${id2}` });
+    ids.forEach((id3, index2) => {
+      if (ids.indexOf(id3) !== index2) {
+        context.addIssue({ code: external_exports.ZodIssueCode.custom, path: ["changes", changeIndex, "managedBlocks", index2], message: `duplicate managed block operation: ${id3}` });
       }
     });
   });
@@ -13860,9 +13860,9 @@ function isMissingPathError(error2) {
   return error2.code === "ENOENT" || /path component is missing|no such file|disappeared/i.test(String(error2.message));
 }
 var windowsUnsupportedDirectorySyncCodes = /* @__PURE__ */ new Set(["EINVAL", "EISDIR", "ENOSYS", "ENOTSUP", "EPERM"]);
-async function syncPublicationDirectory(directory2, hooks = {}) {
-  await hooks.beforeParentDirectoryOpen?.(directory2);
-  const handle = await open2(directory2, "r");
+async function syncPublicationDirectory(directory3, hooks = {}) {
+  await hooks.beforeParentDirectoryOpen?.(directory3);
+  const handle = await open2(directory3, "r");
   let outcome = "synced";
   try {
     try {
@@ -13875,30 +13875,30 @@ async function syncPublicationDirectory(directory2, hooks = {}) {
   } finally {
     await handle.close();
   }
-  await hooks.afterParentDirectorySync?.(directory2, outcome);
+  await hooks.afterParentDirectorySync?.(directory3, outcome);
   return outcome;
 }
-async function syncPublishedTarget(layout, identity, expectedLinks, hooks) {
+async function syncPublishedTarget(layout, identity2, expectedLinks, hooks) {
   const links = Number(expectedLinks);
-  await hooks.beforeFinalTargetFileSync?.(identity.path, links);
-  await validateSecurePathIdentity(layout, identity);
-  const handle = await open2(identity.path, "r+");
+  await hooks.beforeFinalTargetFileSync?.(identity2.path, links);
+  await validateSecurePathIdentity(layout, identity2);
+  const handle = await open2(identity2.path, "r+");
   try {
     const before = await handle.stat({ bigint: true });
-    if (!sameStatIdentity(identity, before)) throw new Error("Published cache file identity changed before final-target sync");
-    assertSecureOwnerFileMetadata(before, identity.path, expectedLinks);
+    if (!sameStatIdentity(identity2, before)) throw new Error("Published cache file identity changed before final-target sync");
+    assertSecureOwnerFileMetadata(before, identity2.path, expectedLinks);
     await handle.sync();
     const after = await handle.stat({ bigint: true });
-    if (!sameStatIdentity(identity, after)) throw new Error("Published cache file identity changed during final-target sync");
-    assertSecureOwnerFileMetadata(after, identity.path, expectedLinks);
+    if (!sameStatIdentity(identity2, after)) throw new Error("Published cache file identity changed during final-target sync");
+    assertSecureOwnerFileMetadata(after, identity2.path, expectedLinks);
   } finally {
     await handle.close();
   }
-  await validateSecurePathIdentity(layout, identity);
-  const settled = await lstat3(identity.path, { bigint: true });
-  if (!sameStatIdentity(identity, settled)) throw new Error("Published cache file identity changed after final-target sync");
-  assertSecureOwnerFileMetadata(settled, identity.path, expectedLinks);
-  await hooks.afterFinalTargetFileSync?.(identity.path, links);
+  await validateSecurePathIdentity(layout, identity2);
+  const settled = await lstat3(identity2.path, { bigint: true });
+  if (!sameStatIdentity(identity2, settled)) throw new Error("Published cache file identity changed after final-target sync");
+  assertSecureOwnerFileMetadata(settled, identity2.path, expectedLinks);
+  await hooks.afterFinalTargetFileSync?.(identity2.path, links);
 }
 async function validateOrdinaryPathComponents(path, leaf) {
   const components = pathComponents(path);
@@ -14106,8 +14106,8 @@ function publicationClaimPath(target) {
   return join(dirname2(target), `.publish-${basename2(target)}`);
 }
 var maximumPublicationClaimOwnerBytes = 4 * 1024;
-function sameStatIdentity(identity, metadata) {
-  return identity.dev === metadata.dev && identity.ino === metadata.ino;
+function sameStatIdentity(identity2, metadata) {
+  return identity2.dev === metadata.dev && identity2.ino === metadata.ino;
 }
 function samePublicationClaimFileVersion(left, right) {
   return left.dev === right.dev && left.ino === right.ino && left.uid === right.uid && left.gid === right.gid && left.mode === right.mode && left.nlink === right.nlink && left.size === right.size && left.mtimeNs === right.mtimeNs && left.ctimeNs === right.ctimeNs && left.isFile() && right.isFile() && !left.isSymbolicLink() && !right.isSymbolicLink();
@@ -14124,9 +14124,9 @@ var PublicationClaimInitializationSettled = class extends Error {
     this.claim = claim;
   }
 };
-async function targetConvergedToOneLink(target, identity) {
+async function targetConvergedToOneLink(target, identity2) {
   const settled = await lstat3(target, { bigint: true });
-  if (!sameStatIdentity(identity, settled) || settled.nlink !== 1n) return false;
+  if (!sameStatIdentity(identity2, settled) || settled.nlink !== 1n) return false;
   assertSecureOwnerFileMetadata(settled, target, 1n);
   return true;
 }
@@ -14311,7 +14311,7 @@ async function validateOwnerFileWithPublicationWait(layout, target, allowRepair,
     return;
   } catch (error2) {
     if (!(error2 instanceof UnexpectedLinkCountError) || error2.metadata.nlink !== 2n) throw error2;
-    const identity = { dev: error2.metadata.dev, ino: error2.metadata.ino };
+    const identity2 = { dev: error2.metadata.dev, ino: error2.metadata.ino };
     let window = await validateOwnedPublicationWindow(layout, target, error2.metadata, void 0, hooks);
     if (!window) {
       await validateOwnerFile(target, allowRepair, hooks);
@@ -14329,7 +14329,7 @@ async function validateOwnerFileWithPublicationWait(layout, target, allowRepair,
       }
       await new Promise((accept) => setTimeout(accept, 25));
       const metadata = await lstat3(target, { bigint: true });
-      if (!sameStatIdentity(identity, metadata)) throw new Error("Cache file identity changed during publication wait");
+      if (!sameStatIdentity(identity2, metadata)) throw new Error("Cache file identity changed during publication wait");
       if (metadata.nlink === 1n) {
         await validateOwnerFile(target, allowRepair, hooks);
         return;
@@ -14409,13 +14409,13 @@ async function capturePathIdentity(path, kind) {
     parentIno: parentMetadata.ino
   };
 }
-async function validateSecurePathIdentity(layout, identity) {
-  const target = identity.kind === "directory" && sameFilesystemPath(layout.root, identity.path) ? layout.root : assertCacheChild(layout, identity.path, identity.kind);
-  if (!sameFilesystemPath(target, identity.path) || !sameFilesystemPath(dirname2(target), identity.parent)) {
+async function validateSecurePathIdentity(layout, identity2) {
+  const target = identity2.kind === "directory" && sameFilesystemPath(layout.root, identity2.path) ? layout.root : assertCacheChild(layout, identity2.path, identity2.kind);
+  if (!sameFilesystemPath(target, identity2.path) || !sameFilesystemPath(dirname2(target), identity2.parent)) {
     throw new Error("Cache path identity has an unexpected parent");
   }
-  const current = await capturePathIdentity(target, identity.kind);
-  if (current.dev !== identity.dev || current.ino !== identity.ino || current.kind !== identity.kind || !sameFilesystemPath(current.path, identity.path) || !sameFilesystemPath(current.parent, identity.parent) || current.parentDev !== identity.parentDev || current.parentIno !== identity.parentIno) {
+  const current = await capturePathIdentity(target, identity2.kind);
+  if (current.dev !== identity2.dev || current.ino !== identity2.ino || current.kind !== identity2.kind || !sameFilesystemPath(current.path, identity2.path) || !sameFilesystemPath(current.parent, identity2.parent) || current.parentDev !== identity2.parentDev || current.parentIno !== identity2.parentIno) {
     throw new Error("Cache path identity changed");
   }
 }
@@ -14426,11 +14426,11 @@ async function captureSecurePathIdentity(layout, path, kind) {
 function sameObjectIdentity(left, right) {
   return left.dev === right.dev && left.ino === right.ino && left.kind === right.kind;
 }
-async function removeRecordedCacheFile(layout, identity) {
-  if (identity.kind !== "file") throw new Error("Recorded cache cleanup identity must describe a file");
-  if (!await optionalLstat(identity.path)) throw new Error("Recorded cache file identity disappeared before cleanup");
-  await validateSecurePathIdentity(layout, identity);
-  await rm(identity.path);
+async function removeRecordedCacheFile(layout, identity2) {
+  if (identity2.kind !== "file") throw new Error("Recorded cache cleanup identity must describe a file");
+  if (!await optionalLstat(identity2.path)) throw new Error("Recorded cache file identity disappeared before cleanup");
+  await validateSecurePathIdentity(layout, identity2);
+  await rm(identity2.path);
 }
 function samePublicationClaimOwner(left, right) {
   return left.version === right.version && left.pid === right.pid && left.nonce === right.nonce && left.createdAtMs === right.createdAtMs && left.expiresAtMs === right.expiresAtMs && left.targetName === right.targetName && left.initializationName === right.initializationName && left.publicationName === right.publicationName;
@@ -14438,12 +14438,12 @@ function samePublicationClaimOwner(left, right) {
 function samePublicationClaimEpoch(left, right) {
   return sameObjectIdentity(left, right) && sameFilesystemPath(left.path, right.path) && sameFilesystemPath(left.parent, right.parent) && left.parentDev === right.parentDev && left.parentIno === right.parentIno && samePublicationClaimOwner(left.owner, right.owner);
 }
-async function readBoundedPublicationClaimOwner(layout, identity, metadata, expectedTargetName) {
+async function readBoundedPublicationClaimOwner(layout, identity2, metadata, expectedTargetName) {
   if (metadata.size < 0n || metadata.size > BigInt(maximumPublicationClaimOwnerBytes)) {
     throw new Error(`Publication claim owner exceeds its byte limit of ${maximumPublicationClaimOwnerBytes}`);
   }
   const size = Number(metadata.size);
-  const handle = await open2(identity.path, "r");
+  const handle = await open2(identity2.path, "r");
   try {
     const opened = await handle.stat({ bigint: true });
     let settlementTransitionObserved = false;
@@ -14467,7 +14467,7 @@ async function readBoundedPublicationClaimOwner(layout, identity, metadata, expe
     }
     const owner2 = parsePublicationClaimOwner(JSON.parse(bytes.toString("utf8")), expectedTargetName);
     const [finalPath, finalHandle] = await Promise.all([
-      lstat3(identity.path, { bigint: true }),
+      lstat3(identity2.path, { bigint: true }),
       handle.stat({ bigint: true })
     ]);
     if (!samePublicationClaimFileVersion(opened, finalPath)) {
@@ -14482,9 +14482,9 @@ async function readBoundedPublicationClaimOwner(layout, identity, metadata, expe
       }
       settlementTransitionObserved = true;
     }
-    await validateSecurePathIdentity(layout, identity);
+    await validateSecurePathIdentity(layout, identity2);
     if (settlementTransitionObserved) {
-      throw new PublicationClaimInitializationSettled({ ...identity, kind: "file", owner: owner2 });
+      throw new PublicationClaimInitializationSettled({ ...identity2, kind: "file", owner: owner2 });
     }
     return owner2;
   } finally {
@@ -14495,9 +14495,9 @@ async function capturePublicationClaim(layout, target, hooks = {}) {
   const claimPath = publicationClaimPath(target);
   let observedClaim;
   for (let attempt = 0; attempt < 4; attempt += 1) {
-    const identity = await capturePathIdentity(claimPath, "file");
+    const identity2 = await capturePathIdentity(claimPath, "file");
     const metadata = await lstat3(claimPath, { bigint: true });
-    if (!sameStatIdentity(identity, metadata)) throw new Error("Publication claim identity changed during capture");
+    if (!sameStatIdentity(identity2, metadata)) throw new Error("Publication claim identity changed during capture");
     if (metadata.nlink !== 1n && metadata.nlink !== 2n) {
       throw new Error("Publication claim has an unexpected hard-link count");
     }
@@ -14505,7 +14505,7 @@ async function capturePublicationClaim(layout, target, hooks = {}) {
     await hooks.afterClaimMetadataCapture?.(claimPath, metadata);
     let owner2;
     try {
-      owner2 = await readBoundedPublicationClaimOwner(layout, identity, metadata, basename2(target));
+      owner2 = await readBoundedPublicationClaimOwner(layout, identity2, metadata, basename2(target));
     } catch (error2) {
       if (error2 instanceof PublicationClaimInitializationSettled) {
         if (error2.claim) {
@@ -14518,12 +14518,12 @@ async function capturePublicationClaim(layout, target, hooks = {}) {
       }
       throw error2;
     }
-    const candidate = { ...identity, kind: "file", owner: owner2 };
+    const candidate = { ...identity2, kind: "file", owner: owner2 };
     if (observedClaim && !samePublicationClaimEpoch(observedClaim, candidate)) {
       throw new Error("Publication claim identity or owner metadata changed while initialization settled");
     }
     observedClaim = candidate;
-    const initializationPath = join(identity.parent, owner2.initializationName);
+    const initializationPath = join(identity2.parent, owner2.initializationName);
     if (metadata.nlink === 1n) {
       const initializationMetadata2 = await optionalLstat(initializationPath);
       if (initializationMetadata2) {
@@ -14533,7 +14533,7 @@ async function capturePublicationClaim(layout, target, hooks = {}) {
         }
         throw new Error("Publication claim initialization path is ambiguous");
       }
-      return { ...identity, kind: "file", owner: owner2 };
+      return { ...identity2, kind: "file", owner: owner2 };
     }
     let initializationMetadata;
     try {
@@ -14541,28 +14541,28 @@ async function capturePublicationClaim(layout, target, hooks = {}) {
     } catch (error2) {
       if (isMissingPathError(error2)) {
         const settled = await lstat3(claimPath, { bigint: true });
-        if (sameStatIdentity(identity, settled) && settled.nlink === 1n && isPublicationClaimSettlementTransition(metadata, settled)) continue;
+        if (sameStatIdentity(identity2, settled) && settled.nlink === 1n && isPublicationClaimSettlementTransition(metadata, settled)) continue;
       }
       throw error2;
     }
     if (!samePublicationClaimFileVersion(metadata, initializationMetadata)) {
       const currentClaim = await optionalLstat(claimPath);
-      if (currentClaim && sameStatIdentity(identity, initializationMetadata) && isPublicationClaimSettlementTransition(metadata, initializationMetadata) && isPublicationClaimSettlementTransition(metadata, currentClaim)) {
+      if (currentClaim && sameStatIdentity(identity2, initializationMetadata) && isPublicationClaimSettlementTransition(metadata, initializationMetadata) && isPublicationClaimSettlementTransition(metadata, currentClaim)) {
         continue;
       }
       throw new Error("Publication claim initialization identity or metadata changed during capture");
     }
     assertSecureOwnerFileMetadata(initializationMetadata, initializationPath, 2n);
-    if (!sameStatIdentity(identity, initializationMetadata)) {
+    if (!sameStatIdentity(identity2, initializationMetadata)) {
       throw new Error("Publication claim initialization identity does not match the deterministic claim");
     }
     const initializationIdentity = fileIdentity(
       initializationPath,
       {
-        path: identity.parent,
-        parent: dirname2(identity.parent),
-        dev: identity.parentDev,
-        ino: identity.parentIno,
+        path: identity2.parent,
+        parent: dirname2(identity2.parent),
+        dev: identity2.parentDev,
+        ino: identity2.parentIno,
         kind: "directory",
         parentDev: 0n,
         parentIno: 0n
@@ -14570,12 +14570,12 @@ async function capturePublicationClaim(layout, target, hooks = {}) {
       initializationMetadata
     );
     const current = await lstat3(claimPath, { bigint: true });
-    if (!sameStatIdentity(identity, current)) throw new Error("Publication claim identity changed during capture");
+    if (!sameStatIdentity(identity2, current)) throw new Error("Publication claim identity changed during capture");
     if (!samePublicationClaimFileVersion(metadata, current)) {
       if (isPublicationClaimSettlementTransition(metadata, current)) continue;
       throw new Error("Publication claim identity or metadata changed during capture");
     }
-    return { ...identity, kind: "file", owner: owner2, initializationIdentity };
+    return { ...identity2, kind: "file", owner: owner2, initializationIdentity };
   }
   throw new Error("Publication claim initialization did not stabilize");
 }
@@ -15118,11 +15118,11 @@ async function withExactRemovalFinalResource(context, kind, acquire, use) {
   await closeExactRemovalFinalResource(resource, kind);
   return result;
 }
-async function syncExactRemovalDirectoryFinal(directory2, context) {
+async function syncExactRemovalDirectoryFinal(directory3, context) {
   return withExactRemovalFinalResource(
     context,
     "directory",
-    () => open2(directory2, "r"),
+    () => open2(directory3, "r"),
     async (handle) => {
       try {
         await exactRemovalOperation(context, () => handle.sync());
@@ -15164,10 +15164,10 @@ async function withExactRemovalJournalLock(locksPath, operation) {
 var ExactRemovalByteLedger = class {
   #sizes = /* @__PURE__ */ new Map();
   #total = 0;
-  charge(identity, size) {
+  charge(identity2, size) {
     if (size > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error("Exact-removal artifact size is not safely countable");
     const numericSize = Number(size);
-    const key = `${identity.dev}:${identity.ino}`;
+    const key = `${identity2.dev}:${identity2.ino}`;
     const previous = this.#sizes.get(key) ?? 0;
     const nextTotal = this.#total - previous + numericSize;
     if (nextTotal > changesetRemovalRecoveryLimits.maxBytes) {
@@ -15179,8 +15179,8 @@ var ExactRemovalByteLedger = class {
     this.#total = nextTotal;
     return numericSize;
   }
-  release(identity) {
-    const key = `${identity.dev}:${identity.ino}`;
+  release(identity2) {
+    const key = `${identity2.dev}:${identity2.ino}`;
     const previous = this.#sizes.get(key);
     if (previous === void 0) return;
     this.#sizes.delete(key);
@@ -15190,16 +15190,16 @@ var ExactRemovalByteLedger = class {
     return this.#total;
   }
 };
-function exactRemovalIntent(identity, quarantinePath) {
+function exactRemovalIntent(identity2, quarantinePath) {
   return {
     version: 1,
-    targetPath: identity.path,
-    targetParent: identity.parent,
+    targetPath: identity2.path,
+    targetParent: identity2.parent,
     quarantinePath,
-    dev: String(identity.dev),
-    ino: String(identity.ino),
-    parentDev: String(identity.parentDev),
-    parentIno: String(identity.parentIno)
+    dev: String(identity2.dev),
+    ino: String(identity2.ino),
+    parentDev: String(identity2.parentDev),
+    parentIno: String(identity2.parentIno)
   };
 }
 function hasExactRemovalInspectionHooks(hooks) {
@@ -15255,15 +15255,15 @@ function parseExactRemovalIntent(layout, intentPath, value) {
     parentIno: BigInt(record2.parentIno)
   }, quarantinePath };
 }
-async function validateExactCacheFile(layout, identity, expectedLinks, context) {
-  if (identity.kind !== "file") throw new Error("Exact cache cleanup identity must describe a file");
-  await exactRemovalOperation(context, () => validateSecurePathIdentity(layout, identity));
-  const metadata = await exactRemovalOperation(context, () => lstat3(identity.path, { bigint: true }));
-  if (!sameStatIdentity(identity, metadata)) throw new Error("Exact cache cleanup identity changed before unlink");
-  assertSecureOwnerFileMetadata(metadata, identity.path, expectedLinks);
+async function validateExactCacheFile(layout, identity2, expectedLinks, context) {
+  if (identity2.kind !== "file") throw new Error("Exact cache cleanup identity must describe a file");
+  await exactRemovalOperation(context, () => validateSecurePathIdentity(layout, identity2));
+  const metadata = await exactRemovalOperation(context, () => lstat3(identity2.path, { bigint: true }));
+  if (!sameStatIdentity(identity2, metadata)) throw new Error("Exact cache cleanup identity changed before unlink");
+  assertSecureOwnerFileMetadata(metadata, identity2.path, expectedLinks);
 }
-async function validateExactOneLinkCacheFile(layout, identity, context) {
-  await validateExactCacheFile(layout, identity, 1n, context);
+async function validateExactOneLinkCacheFile(layout, identity2, context) {
+  await validateExactCacheFile(layout, identity2, 1n, context);
 }
 async function removeExactRemovalIntent(layout, intentIdentity, hooks, context) {
   await validateExactOneLinkCacheFile(layout, intentIdentity, context);
@@ -15273,7 +15273,7 @@ async function removeExactRemovalIntent(layout, intentIdentity, hooks, context) 
 function exactRemovalArtifactMaxBytes(kind) {
   return kind === "candidate" || kind === "intent" ? maximumExactRemovalIntentBytes : changesetRemovalRecoveryLimits.maxArtifactBytes;
 }
-async function validateExactRemovalArtifactForUse(layout, path, identity, kind, expectedLinks, hooks, context, ledger, invokeHook = true) {
+async function validateExactRemovalArtifactForUse(layout, path, identity2, kind, expectedLinks, hooks, context, ledger, invokeHook = true) {
   const operationHooks = invokeHook ? hooks : { removalRecoveryNow: hooks.removalRecoveryNow };
   if (invokeHook && hooks.beforeRemovalArtifactUse) {
     await exactRemovalOperation(context, () => hooks.beforeRemovalArtifactUse(path, kind));
@@ -15286,7 +15286,7 @@ async function validateExactRemovalArtifactForUse(layout, path, identity, kind, 
     () => open2(path, "r"),
     async (handle) => {
       const observed = await exactRemovalOperation(context, () => handle.stat({ bigint: true }));
-      if (!sameStatIdentity(identity, observed)) {
+      if (!sameStatIdentity(identity2, observed)) {
         throw new Error(`Exact-removal ${kind} identity changed before use`);
       }
       assertSecureOwnerFileMetadata(observed, path, expectedLinks);
@@ -15297,21 +15297,21 @@ async function validateExactRemovalArtifactForUse(layout, path, identity, kind, 
     }
   );
   const finalMetadata = await exactRemovalOperation(context, () => lstat3(path, { bigint: true }));
-  if (!sameStatIdentity(identity, finalMetadata) || finalMetadata.size !== metadata.size) {
+  if (!sameStatIdentity(identity2, finalMetadata) || finalMetadata.size !== metadata.size) {
     throw new Error(`Exact-removal ${kind} changed during final metadata validation`);
   }
   assertSecureOwnerFileMetadata(finalMetadata, path, expectedLinks);
-  ledger.charge(identity, finalMetadata.size);
+  ledger.charge(identity2, finalMetadata.size);
   return finalMetadata;
 }
-async function validateExactRemovalArtifactForUseFinal(layout, path, identity, kind, expectedLinks, context, ledger) {
+async function validateExactRemovalArtifactForUseFinal(layout, path, identity2, kind, expectedLinks, context, ledger) {
   const metadata = await withExactRemovalFinalResource(
     context,
     "file",
     () => open2(path, "r"),
     async (handle) => {
       const observed = await exactRemovalOperation(context, () => handle.stat({ bigint: true }));
-      if (!sameStatIdentity(identity, observed)) {
+      if (!sameStatIdentity(identity2, observed)) {
         throw new Error(`Exact-removal ${kind} identity changed before final use`);
       }
       assertSecureOwnerFileMetadata(observed, path, expectedLinks);
@@ -15322,11 +15322,11 @@ async function validateExactRemovalArtifactForUseFinal(layout, path, identity, k
     }
   );
   const finalMetadata = await exactRemovalOperation(context, () => lstat3(path, { bigint: true }));
-  if (!sameStatIdentity(identity, finalMetadata) || finalMetadata.size !== metadata.size) {
+  if (!sameStatIdentity(identity2, finalMetadata) || finalMetadata.size !== metadata.size) {
     throw new Error(`Exact-removal ${kind} changed during final metadata validation`);
   }
   assertSecureOwnerFileMetadata(finalMetadata, path, expectedLinks);
-  ledger.charge(identity, finalMetadata.size);
+  ledger.charge(identity2, finalMetadata.size);
   return finalMetadata;
 }
 async function readExactRemovalIntent(layout, intentPath, intentIdentity, expectedLinks, hooks, context, ledger, invokeHooks = true) {
@@ -15516,76 +15516,76 @@ async function inspectExpectedExactRemovalIntentFinal(layout, intentPath, intent
   }
   assertExactRemovalIntentSemantic(authoritative, expectedTarget, expectedQuarantinePath);
 }
-async function validateExactRemovalParent(layout, identity, context) {
-  await exactRemovalOperation(context, () => validateCacheDirectoryChain(layout.root, identity.parent));
-  const parentMetadata = await exactRemovalOperation(context, () => lstat3(identity.parent, { bigint: true }));
-  if (parentMetadata.dev !== identity.parentDev || parentMetadata.ino !== identity.parentIno) {
+async function validateExactRemovalParent(layout, identity2, context) {
+  await exactRemovalOperation(context, () => validateCacheDirectoryChain(layout.root, identity2.parent));
+  const parentMetadata = await exactRemovalOperation(context, () => lstat3(identity2.parent, { bigint: true }));
+  if (parentMetadata.dev !== identity2.parentDev || parentMetadata.ino !== identity2.parentIno) {
     throw new Error("Exact cache cleanup parent identity changed");
   }
 }
-async function syncExactCacheFile(layout, identity, expectedLinks, hooks, context, maxBytes, ledger) {
-  await validateExactCacheFile(layout, identity, expectedLinks, context);
+async function syncExactCacheFile(layout, identity2, expectedLinks, hooks, context, maxBytes, ledger) {
+  await validateExactCacheFile(layout, identity2, expectedLinks, context);
   await withExactRemovalResource(
     context,
     hooks,
-    identity.path,
+    identity2.path,
     "file",
-    () => open2(identity.path, "r+"),
+    () => open2(identity2.path, "r+"),
     async (handle) => {
       const before = await exactRemovalOperation(context, () => handle.stat({ bigint: true }));
-      if (!sameStatIdentity(identity, before)) throw new Error("Exact cache cleanup quarantine identity changed before sync");
-      assertSecureOwnerFileMetadata(before, identity.path, expectedLinks);
+      if (!sameStatIdentity(identity2, before)) throw new Error("Exact cache cleanup quarantine identity changed before sync");
+      assertSecureOwnerFileMetadata(before, identity2.path, expectedLinks);
       if (before.size > BigInt(maxBytes)) throw new Error("Exact cache cleanup object exceeds its byte limit before sync");
-      ledger.charge(identity, before.size);
+      ledger.charge(identity2, before.size);
       await exactRemovalOperation(context, () => handle.sync());
       if (hooks.afterExactRemovalArtifactSync) {
-        await exactRemovalOperation(context, () => hooks.afterExactRemovalArtifactSync(identity.path));
+        await exactRemovalOperation(context, () => hooks.afterExactRemovalArtifactSync(identity2.path));
       }
       const after = await exactRemovalOperation(context, () => handle.stat({ bigint: true }));
-      if (!sameStatIdentity(identity, after)) throw new Error("Exact cache cleanup quarantine identity changed during sync");
-      assertSecureOwnerFileMetadata(after, identity.path, expectedLinks);
+      if (!sameStatIdentity(identity2, after)) throw new Error("Exact cache cleanup quarantine identity changed during sync");
+      assertSecureOwnerFileMetadata(after, identity2.path, expectedLinks);
       if (after.size > BigInt(maxBytes)) throw new Error("Exact cache cleanup object exceeds its byte limit during sync");
-      ledger.charge(identity, after.size);
+      ledger.charge(identity2, after.size);
     }
   );
-  await validateExactCacheFile(layout, identity, expectedLinks, context);
-  const finalMetadata = await exactRemovalOperation(context, () => lstat3(identity.path, { bigint: true }));
-  if (!sameStatIdentity(identity, finalMetadata) || finalMetadata.size > BigInt(maxBytes)) {
+  await validateExactCacheFile(layout, identity2, expectedLinks, context);
+  const finalMetadata = await exactRemovalOperation(context, () => lstat3(identity2.path, { bigint: true }));
+  if (!sameStatIdentity(identity2, finalMetadata) || finalMetadata.size > BigInt(maxBytes)) {
     throw new Error("Exact cache cleanup object changed or exceeds its byte limit after sync");
   }
-  assertSecureOwnerFileMetadata(finalMetadata, identity.path, expectedLinks);
-  ledger.charge(identity, finalMetadata.size);
+  assertSecureOwnerFileMetadata(finalMetadata, identity2.path, expectedLinks);
+  ledger.charge(identity2, finalMetadata.size);
 }
-async function syncExactOneLinkCacheFile(layout, identity, hooks, context, maxBytes, ledger) {
-  await syncExactCacheFile(layout, identity, 1n, hooks, context, maxBytes, ledger);
+async function syncExactOneLinkCacheFile(layout, identity2, hooks, context, maxBytes, ledger) {
+  await syncExactCacheFile(layout, identity2, 1n, hooks, context, maxBytes, ledger);
 }
-async function syncExactOneLinkCacheFileFinal(layout, identity, context, maxBytes, ledger) {
-  await validateExactCacheFile(layout, identity, 1n, context);
+async function syncExactOneLinkCacheFileFinal(layout, identity2, context, maxBytes, ledger) {
+  await validateExactCacheFile(layout, identity2, 1n, context);
   await withExactRemovalFinalResource(
     context,
     "file",
-    () => open2(identity.path, "r+"),
+    () => open2(identity2.path, "r+"),
     async (handle) => {
       const before = await exactRemovalOperation(context, () => handle.stat({ bigint: true }));
-      if (!sameStatIdentity(identity, before)) throw new Error("Exact cache cleanup final identity changed before sync");
-      assertSecureOwnerFileMetadata(before, identity.path, 1n);
+      if (!sameStatIdentity(identity2, before)) throw new Error("Exact cache cleanup final identity changed before sync");
+      assertSecureOwnerFileMetadata(before, identity2.path, 1n);
       if (before.size > BigInt(maxBytes)) throw new Error("Exact cache cleanup final object exceeds its byte limit before sync");
-      ledger.charge(identity, before.size);
+      ledger.charge(identity2, before.size);
       await exactRemovalOperation(context, () => handle.sync());
       const after = await exactRemovalOperation(context, () => handle.stat({ bigint: true }));
-      if (!sameStatIdentity(identity, after)) throw new Error("Exact cache cleanup final identity changed during sync");
-      assertSecureOwnerFileMetadata(after, identity.path, 1n);
+      if (!sameStatIdentity(identity2, after)) throw new Error("Exact cache cleanup final identity changed during sync");
+      assertSecureOwnerFileMetadata(after, identity2.path, 1n);
       if (after.size > BigInt(maxBytes)) throw new Error("Exact cache cleanup final object exceeds its byte limit during sync");
-      ledger.charge(identity, after.size);
+      ledger.charge(identity2, after.size);
     }
   );
-  await validateExactCacheFile(layout, identity, 1n, context);
-  const finalMetadata = await exactRemovalOperation(context, () => lstat3(identity.path, { bigint: true }));
-  if (!sameStatIdentity(identity, finalMetadata) || finalMetadata.size > BigInt(maxBytes)) {
+  await validateExactCacheFile(layout, identity2, 1n, context);
+  const finalMetadata = await exactRemovalOperation(context, () => lstat3(identity2.path, { bigint: true }));
+  if (!sameStatIdentity(identity2, finalMetadata) || finalMetadata.size > BigInt(maxBytes)) {
     throw new Error("Exact cache cleanup final object changed or exceeds its byte limit after sync");
   }
-  assertSecureOwnerFileMetadata(finalMetadata, identity.path, 1n);
-  ledger.charge(identity, finalMetadata.size);
+  assertSecureOwnerFileMetadata(finalMetadata, identity2.path, 1n);
+  ledger.charge(identity2, finalMetadata.size);
 }
 async function quarantineExactRemovalTarget(layout, intentPath, intentIdentity, expectedIntentBytes, targetIdentity, quarantinePath, locksIdentity, hooks, context, ledger, visibleState, afterTargetUnlink = () => void 0, reuseFinalReservation = false) {
   if (await exactRemovalOperation(context, () => optionalLstat(quarantinePath))) {
@@ -15979,8 +15979,8 @@ async function scanExactRemovalJournal(layout, hooks, context, invokeHooks = tru
     layout.locks,
     "directory",
     () => opendir2(layout.locks),
-    async (directory2) => {
-      for await (const entry of directory2) {
+    async (directory3) => {
+      for await (const entry of directory3) {
         entryBudget.consume();
         exactRemovalStep(context);
         totalEntries += 1;
@@ -15991,7 +15991,7 @@ async function scanExactRemovalJournal(layout, hooks, context, invokeHooks = tru
         if (!candidate && !intent && !quarantine && !legacyQuarantine) continue;
         if (!entry.isFile()) throw new Error(`Exact-removal recovery artifact is not an ordinary file: ${entry.name}`);
         const path = join(layout.locks, entry.name);
-        const identity = await exactRemovalOperation(context, () => capturePathIdentity(path, "file"));
+        const identity2 = await exactRemovalOperation(context, () => capturePathIdentity(path, "file"));
         const metadata = await exactRemovalOperation(context, () => lstat3(path, { bigint: true }));
         const kind = candidate ? "candidate" : intent ? "intent" : quarantine ? "quarantine" : "legacy-quarantine";
         if (metadata.size > BigInt(exactRemovalArtifactMaxBytes(kind))) {
@@ -16004,7 +16004,7 @@ async function scanExactRemovalJournal(layout, hooks, context, invokeHooks = tru
         artifacts.push({
           name: entry.name,
           path,
-          identity,
+          identity: identity2,
           metadata,
           kind,
           removalId: candidate?.[1] ?? intent ?? quarantine?.[1] ?? legacyQuarantine,
@@ -16024,8 +16024,8 @@ async function scanExactRemovalJournalFinal(layout, context) {
     context,
     "directory",
     () => opendir2(layout.locks),
-    async (directory2) => {
-      for await (const entry of directory2) {
+    async (directory3) => {
+      for await (const entry of directory3) {
         entryBudget.consume();
         exactRemovalStep(context);
         totalEntries += 1;
@@ -16036,7 +16036,7 @@ async function scanExactRemovalJournalFinal(layout, context) {
         if (!candidate && !intent && !quarantine && !legacyQuarantine) continue;
         if (!entry.isFile()) throw new Error(`Exact-removal recovery artifact is not an ordinary file: ${entry.name}`);
         const path = join(layout.locks, entry.name);
-        const identity = await exactRemovalOperation(context, () => capturePathIdentity(path, "file"));
+        const identity2 = await exactRemovalOperation(context, () => capturePathIdentity(path, "file"));
         const metadata = await exactRemovalOperation(context, () => lstat3(path, { bigint: true }));
         const kind = candidate ? "candidate" : intent ? "intent" : quarantine ? "quarantine" : "legacy-quarantine";
         if (metadata.size > BigInt(exactRemovalArtifactMaxBytes(kind))) {
@@ -16049,7 +16049,7 @@ async function scanExactRemovalJournalFinal(layout, context) {
         artifacts.push({
           name: entry.name,
           path,
-          identity,
+          identity: identity2,
           metadata,
           kind,
           removalId: candidate?.[1] ?? intent ?? quarantine?.[1] ?? legacyQuarantine,
@@ -16080,8 +16080,8 @@ async function settleLostIntentTwoLinkQuarantine(layout, quarantine, hooks, cont
       directoryPath,
       "directory",
       () => opendir2(directoryPath),
-      async (directory2) => {
-        for await (const entry of directory2) {
+      async (directory3) => {
+        for await (const entry of directory3) {
           exactRemovalStep(context);
           const path = join(directoryPath, entry.name);
           if (entry.isSymbolicLink()) throw new Error("Lost-intent recovery encountered a symbolic-link cache entry");
@@ -16416,53 +16416,53 @@ function assertExactRemovalJournalHeadroom(currentEntries, additionalEntries, cu
     );
   }
 }
-async function inspectExactRemovalTargetSize(layout, identity, hooks, context, invokeHooks = true) {
+async function inspectExactRemovalTargetSize(layout, identity2, hooks, context, invokeHooks = true) {
   const operationHooks = invokeHooks ? hooks : { removalRecoveryNow: hooks.removalRecoveryNow };
-  await validateExactRemovalParent(layout, identity, context);
+  await validateExactRemovalParent(layout, identity2, context);
   const metadata = await withExactRemovalResource(
     context,
     operationHooks,
-    identity.path,
+    identity2.path,
     "file",
-    () => open2(identity.path, "r"),
+    () => open2(identity2.path, "r"),
     async (handle) => {
       const observed = await exactRemovalOperation(context, () => handle.stat({ bigint: true }));
-      if (!sameStatIdentity(identity, observed)) throw new Error("Exact-removal target identity changed before reservation");
-      assertSecureOwnerFileMetadata(observed, identity.path, 1n);
+      if (!sameStatIdentity(identity2, observed)) throw new Error("Exact-removal target identity changed before reservation");
+      assertSecureOwnerFileMetadata(observed, identity2.path, 1n);
       if (observed.size > BigInt(changesetRemovalRecoveryLimits.maxArtifactBytes)) {
         throw new Error("Exact-removal target exceeds its artifact byte limit");
       }
       return observed;
     }
   );
-  const finalMetadata = await exactRemovalOperation(context, () => lstat3(identity.path, { bigint: true }));
-  if (!sameStatIdentity(identity, finalMetadata) || finalMetadata.size !== metadata.size) {
+  const finalMetadata = await exactRemovalOperation(context, () => lstat3(identity2.path, { bigint: true }));
+  if (!sameStatIdentity(identity2, finalMetadata) || finalMetadata.size !== metadata.size) {
     throw new Error("Exact-removal target changed during reservation validation");
   }
-  assertSecureOwnerFileMetadata(finalMetadata, identity.path, 1n);
+  assertSecureOwnerFileMetadata(finalMetadata, identity2.path, 1n);
   return Number(finalMetadata.size);
 }
-async function inspectExactRemovalTargetSizeFinal(layout, identity, context) {
-  await validateExactRemovalParent(layout, identity, context);
+async function inspectExactRemovalTargetSizeFinal(layout, identity2, context) {
+  await validateExactRemovalParent(layout, identity2, context);
   const metadata = await withExactRemovalFinalResource(
     context,
     "file",
-    () => open2(identity.path, "r"),
+    () => open2(identity2.path, "r"),
     async (handle) => {
       const observed = await exactRemovalOperation(context, () => handle.stat({ bigint: true }));
-      if (!sameStatIdentity(identity, observed)) throw new Error("Exact-removal target identity changed before final reservation");
-      assertSecureOwnerFileMetadata(observed, identity.path, 1n);
+      if (!sameStatIdentity(identity2, observed)) throw new Error("Exact-removal target identity changed before final reservation");
+      assertSecureOwnerFileMetadata(observed, identity2.path, 1n);
       if (observed.size > BigInt(changesetRemovalRecoveryLimits.maxArtifactBytes)) {
         throw new Error("Exact-removal target exceeds its artifact byte limit");
       }
       return observed;
     }
   );
-  const finalMetadata = await exactRemovalOperation(context, () => lstat3(identity.path, { bigint: true }));
-  if (!sameStatIdentity(identity, finalMetadata) || finalMetadata.size !== metadata.size) {
+  const finalMetadata = await exactRemovalOperation(context, () => lstat3(identity2.path, { bigint: true }));
+  if (!sameStatIdentity(identity2, finalMetadata) || finalMetadata.size !== metadata.size) {
     throw new Error("Exact-removal target changed during final reservation validation");
   }
-  assertSecureOwnerFileMetadata(finalMetadata, identity.path, 1n);
+  assertSecureOwnerFileMetadata(finalMetadata, identity2.path, 1n);
   return Number(finalMetadata.size);
 }
 async function writeAllExactRemovalBytes(handle, bytes, start, end, hooks, context) {
@@ -16527,21 +16527,21 @@ async function validateWrittenExactRemovalCandidate(handle, candidateIdentity, c
   }
   assertSecureOwnerFileMetadata(finalMetadata, candidatePath, 1n);
 }
-async function safeRemoveExactCacheFile(layout, identity, hooks = {}) {
-  return withExactRemovalJournalLock(layout.locks, () => safeRemoveExactCacheFileUnlocked(layout, identity, hooks, createExactRemovalOperationContext(hooks)));
+async function safeRemoveExactCacheFile(layout, identity2, hooks = {}) {
+  return withExactRemovalJournalLock(layout.locks, () => safeRemoveExactCacheFileUnlocked(layout, identity2, hooks, createExactRemovalOperationContext(hooks)));
 }
-async function safeRemoveExactCacheFileUnlocked(layout, identity, hooks, context) {
-  if (identity.kind !== "file") throw new Error("Exact cache cleanup identity must describe a file");
+async function safeRemoveExactCacheFileUnlocked(layout, identity2, hooks, context) {
+  if (identity2.kind !== "file") throw new Error("Exact cache cleanup identity must describe a file");
   await reconcileExactRemovalIntentsUnlocked(layout, hooks, context);
-  await validateExactRemovalParent(layout, identity, context);
-  await validateExactOneLinkCacheFile(layout, identity, context);
-  await inspectExactRemovalTargetSize(layout, identity, hooks, context);
+  await validateExactRemovalParent(layout, identity2, context);
+  await validateExactOneLinkCacheFile(layout, identity2, context);
+  await inspectExactRemovalTargetSize(layout, identity2, hooks, context);
   const locksIdentity = await exactRemovalOperation(context, () => capturePathIdentity(layout.locks, "directory"));
   const removalId = randomUUID();
   const intentPath = join(layout.locks, `.remove-${removalId}.json`);
   const candidatePath = join(layout.locks, `.remove-${removalId}.owner-${randomUUID()}.tmp`);
-  const quarantinePath = join(layout.locks, `.removed-${removalId}-${identity.dev}-${identity.ino}.data`);
-  const bytes = Buffer.from(`${JSON.stringify(exactRemovalIntent(identity, quarantinePath))}
+  const quarantinePath = join(layout.locks, `.removed-${removalId}-${identity2.dev}-${identity2.ino}.data`);
+  const bytes = Buffer.from(`${JSON.stringify(exactRemovalIntent(identity2, quarantinePath))}
 `, "utf8");
   if (bytes.byteLength > maximumExactRemovalIntentBytes) throw new Error("Exact-removal intent exceeds its byte limit");
   let intentIdentity;
@@ -16556,7 +16556,7 @@ async function safeRemoveExactCacheFileUnlocked(layout, identity, hooks, context
   try {
     const candidateReservation = await withExactRemovalFinalWindow(context, async (finalContext) => {
       const reservation = await inspectExactRemovalJournalFinal(layout, finalContext);
-      const targetBytes = await inspectExactRemovalTargetSizeFinal(layout, identity, finalContext);
+      const targetBytes = await inspectExactRemovalTargetSizeFinal(layout, identity2, finalContext);
       assertExactRemovalJournalHeadroom(
         reservation.totalEntries,
         2,
@@ -16564,7 +16564,7 @@ async function safeRemoveExactCacheFileUnlocked(layout, identity, hooks, context
         bytes.byteLength + targetBytes
       );
       await exactRemovalOperation(finalContext, () => validateSecurePathIdentity(layout, locksIdentity));
-      await validateExactOneLinkCacheFile(layout, identity, finalContext);
+      await validateExactOneLinkCacheFile(layout, identity2, finalContext);
       const prepareCandidate = async (candidateHandle) => {
         const created = await exactRemovalOperation(finalContext, () => candidateHandle.stat({ bigint: true }));
         assertSecureOwnerFileMetadata(created, candidatePath, 1n);
@@ -16678,12 +16678,12 @@ async function safeRemoveExactCacheFileUnlocked(layout, identity, hooks, context
         )
       );
       if (hasExactRemovalInspectionHooks(hooks)) {
-        await inspectExactRemovalTargetSize(layout, identity, hooks, context);
+        await inspectExactRemovalTargetSize(layout, identity2, hooks, context);
         await inspectExactRemovalJournal(layout, hooks, context);
       }
       const beforeLink = await withExactRemovalFinalWindow(context, async (finalContext) => {
         const finalReservation = await inspectExactRemovalJournalFinal(layout, finalContext);
-        const currentTargetBytes = await inspectExactRemovalTargetSizeFinal(layout, identity, finalContext);
+        const currentTargetBytes = await inspectExactRemovalTargetSizeFinal(layout, identity2, finalContext);
         await exactRemovalOperation(finalContext, () => validateSecurePathIdentity(layout, locksIdentity));
         await withExactRemovalFinalResource(
           finalContext,
@@ -16728,7 +16728,7 @@ async function safeRemoveExactCacheFileUnlocked(layout, identity, hooks, context
       intentIdentity,
       2n,
       bytes,
-      identity,
+      identity2,
       quarantinePath,
       hooks,
       context,
@@ -16768,7 +16768,7 @@ async function safeRemoveExactCacheFileUnlocked(layout, identity, hooks, context
       intentIdentity,
       1n,
       bytes,
-      identity,
+      identity2,
       quarantinePath,
       hooks,
       context,
@@ -16779,7 +16779,7 @@ async function safeRemoveExactCacheFileUnlocked(layout, identity, hooks, context
       intentPath,
       intentIdentity,
       bytes,
-      identity,
+      identity2,
       quarantinePath,
       locksIdentity,
       hooks,
@@ -16800,14 +16800,14 @@ async function safeRemoveExactCacheFileUnlocked(layout, identity, hooks, context
       intentIdentity,
       1n,
       bytes,
-      identity,
+      identity2,
       quarantinePath,
       hooks,
       context,
       visibleState.ledger
     );
     if (hooks.afterExactRemovalUnlink) {
-      await exactRemovalOperation(context, () => hooks.afterExactRemovalUnlink(identity.path, intentPath));
+      await exactRemovalOperation(context, () => hooks.afterExactRemovalUnlink(identity2.path, intentPath));
     }
     await validateExpectedExactRemovalIntent(
       layout,
@@ -16815,13 +16815,13 @@ async function safeRemoveExactCacheFileUnlocked(layout, identity, hooks, context
       intentIdentity,
       1n,
       bytes,
-      identity,
+      identity2,
       quarantinePath,
       hooks,
       context,
       visibleState.ledger
     );
-    await exactRemovalOperation(context, () => syncPublicationDirectory(identity.parent, hooks));
+    await exactRemovalOperation(context, () => syncPublicationDirectory(identity2.parent, hooks));
     await exactRemovalOperation(context, () => syncPublicationDirectory(layout.locks, hooks));
     await validateExpectedExactRemovalIntent(
       layout,
@@ -16829,14 +16829,14 @@ async function safeRemoveExactCacheFileUnlocked(layout, identity, hooks, context
       intentIdentity,
       1n,
       bytes,
-      identity,
+      identity2,
       quarantinePath,
       hooks,
       context,
       visibleState.ledger
     );
     const quarantineMetadata = await exactRemovalOperation(context, () => lstat3(quarantinePath, { bigint: true }));
-    if (!sameStatIdentity(identity, quarantineMetadata)) throw new Error("Exact cache cleanup quarantine identity changed before unlink");
+    if (!sameStatIdentity(identity2, quarantineMetadata)) throw new Error("Exact cache cleanup quarantine identity changed before unlink");
     assertSecureOwnerFileMetadata(quarantineMetadata, quarantinePath, 1n);
     const quarantineIdentity = fileIdentity(quarantinePath, locksIdentity, quarantineMetadata);
     await validateExactRemovalArtifactForUse(
@@ -16861,7 +16861,7 @@ async function safeRemoveExactCacheFileUnlocked(layout, identity, hooks, context
       intentIdentity,
       1n,
       bytes,
-      identity,
+      identity2,
       quarantinePath,
       hooks,
       context,
@@ -16917,30 +16917,30 @@ function earlyDirectoryIdentity(path, parent, metadata) {
     parentIno: parent.ino
   };
 }
-async function removeExactEmptyCreatedDirectory(identity) {
-  const metadata = await optionalLstat(identity.path);
-  if (!metadata) throw new Error(`Owned directory cleanup could not find the exact created identity; retained path is ambiguous: ${identity.path}`);
-  if (metadata.isSymbolicLink() || !metadata.isDirectory() || !sameStatIdentity(identity, metadata)) {
-    throw new Error(`Owned directory cleanup retained exact path after identity changed: ${identity.path}`);
+async function removeExactEmptyCreatedDirectory(identity2) {
+  const metadata = await optionalLstat(identity2.path);
+  if (!metadata) throw new Error(`Owned directory cleanup could not find the exact created identity; retained path is ambiguous: ${identity2.path}`);
+  if (metadata.isSymbolicLink() || !metadata.isDirectory() || !sameStatIdentity(identity2, metadata)) {
+    throw new Error(`Owned directory cleanup retained exact path after identity changed: ${identity2.path}`);
   }
-  await rmdir(identity.path);
+  await rmdir(identity2.path);
 }
 async function createOwnedDirectoryExact(layout, path, parentIdentity, hooks) {
   let created = false;
-  let identity;
+  let identity2;
   let primaryError;
   try {
     await validateSecurePathIdentity(layout, parentIdentity);
     await mkdir(path, { mode: 448 });
     created = true;
-    identity = earlyDirectoryIdentity(path, parentIdentity, await lstat3(path, { bigint: true }));
-    await hooks.afterMkdir?.(identity);
+    identity2 = earlyDirectoryIdentity(path, parentIdentity, await lstat3(path, { bigint: true }));
+    await hooks.afterMkdir?.(identity2);
     const immediatelyBeforeRepair = await lstat3(path, { bigint: true });
-    if (!sameStatIdentity(identity, immediatelyBeforeRepair)) throw new Error(`Owned directory identity changed after creation: ${path}`);
+    if (!sameStatIdentity(identity2, immediatelyBeforeRepair)) throw new Error(`Owned directory identity changed after creation: ${path}`);
     await enforceOwnerDirectoryMetadata(path);
     await validateSecurePathIdentity(layout, parentIdentity);
     const completed = await capturePathIdentity(path, "directory");
-    if (!sameObjectIdentity(identity, completed) || completed.parentDev !== parentIdentity.dev || completed.parentIno !== parentIdentity.ino || !sameFilesystemPath(completed.parent, parentIdentity.path)) {
+    if (!sameObjectIdentity(identity2, completed) || completed.parentDev !== parentIdentity.dev || completed.parentIno !== parentIdentity.ino || !sameFilesystemPath(completed.parent, parentIdentity.path)) {
       throw new Error(`Owned directory or parent identity changed during creation: ${path}`);
     }
     return completed;
@@ -16949,11 +16949,11 @@ async function createOwnedDirectoryExact(layout, path, parentIdentity, hooks) {
   }
   if (!created) throw primaryError;
   let cleanupError;
-  if (!identity) {
+  if (!identity2) {
     cleanupError = new Error(`Owned directory identity could not be recorded; exact path retained: ${path}`);
   } else {
     try {
-      await removeExactEmptyCreatedDirectory(identity);
+      await removeExactEmptyCreatedDirectory(identity2);
     } catch (error2) {
       cleanupError = error2;
     }
@@ -16988,8 +16988,8 @@ async function claimOwnedSnapshotDirectory(layout, path, hooks = {}) {
   const parentIdentity = await capturePathIdentity(parent, "directory");
   return createPublicationClaim(layout, target, parentIdentity, hooks);
 }
-async function safeRemoveOwnedPublicationClaim(layout, identity, hooks = {}) {
-  await safeRemovePublicationClaim(layout, identity, true, hooks);
+async function safeRemoveOwnedPublicationClaim(layout, identity2, hooks = {}) {
+  await safeRemovePublicationClaim(layout, identity2, true, hooks);
 }
 async function observeOwnedSnapshotPublicationClaim(layout, targetPath, hooks = {}) {
   const target = assertCacheChild(layout, targetPath, "directory");
@@ -17041,29 +17041,29 @@ async function publishOwnedBuildDirectory(layout, build, targetPath, claim, hook
   }
   throw primaryError;
 }
-async function safeRemoveOwnedSnapshotDirectory(layout, identity, requirePresent = false) {
-  if (identity.kind !== "directory") throw new Error("Owned snapshot identity must describe a directory");
-  assertCacheChild(layout, identity.path, "directory");
-  if (!isStrictlyInside(layout.indexes, identity.path) || !/^[a-f0-9]{64}$/iu.test(basename2(identity.path))) {
+async function safeRemoveOwnedSnapshotDirectory(layout, identity2, requirePresent = false) {
+  if (identity2.kind !== "directory") throw new Error("Owned snapshot identity must describe a directory");
+  assertCacheChild(layout, identity2.path, "directory");
+  if (!isStrictlyInside(layout.indexes, identity2.path) || !/^[a-f0-9]{64}$/iu.test(basename2(identity2.path))) {
     throw new Error("Owned snapshot identity has an invalid snapshot-directory path");
   }
-  if (!await optionalLstat(identity.path)) {
-    if (requirePresent) throw new Error(`Published snapshot target disappeared before exact cleanup: ${identity.path}`);
+  if (!await optionalLstat(identity2.path)) {
+    if (requirePresent) throw new Error(`Published snapshot target disappeared before exact cleanup: ${identity2.path}`);
     return;
   }
-  await validateSecurePathIdentity(layout, identity);
-  await rm(identity.path, { recursive: true });
+  await validateSecurePathIdentity(layout, identity2);
+  await rm(identity2.path, { recursive: true });
 }
-async function safeRemoveOwnedBuildDirectory(layout, identity) {
-  if (identity.kind !== "directory") throw new Error("Owned build identity must describe a directory");
-  assertCacheChild(layout, identity.path, "directory");
-  if (!/^\.build-[a-f0-9-]{36}$/iu.test(basename2(identity.path))) {
+async function safeRemoveOwnedBuildDirectory(layout, identity2) {
+  if (identity2.kind !== "directory") throw new Error("Owned build identity must describe a directory");
+  assertCacheChild(layout, identity2.path, "directory");
+  if (!/^\.build-[a-f0-9-]{36}$/iu.test(basename2(identity2.path))) {
     throw new Error("Owned build identity has an invalid build-directory name");
   }
-  const metadata = await optionalLstat(identity.path);
+  const metadata = await optionalLstat(identity2.path);
   if (!metadata) return;
-  await validateSecurePathIdentity(layout, identity);
-  await rm(identity.path, { recursive: true });
+  await validateSecurePathIdentity(layout, identity2);
+  await rm(identity2.path, { recursive: true });
 }
 
 // src/security/cursor.ts
@@ -17679,11 +17679,11 @@ function exactKeys(value, fields3) {
 }
 async function readBoundedCacheFile(layout, path, maximumBytes, hooks = {}) {
   await validateCacheFile(layout, path, false);
-  const identity = await captureSecurePathIdentity(layout, path, "file");
-  await hooks.afterShardIdentity?.(identity);
+  const identity2 = await captureSecurePathIdentity(layout, path, "file");
+  await hooks.afterShardIdentity?.(identity2);
   const initialPath = await lstat5(path, { bigint: true });
   assertSecureOwnerFileMetadata(initialPath, path, 1n);
-  if (initialPath.dev !== BigInt(identity.dev) || initialPath.ino !== BigInt(identity.ino)) {
+  if (initialPath.dev !== BigInt(identity2.dev) || initialPath.ino !== BigInt(identity2.ino)) {
     throw new Error("Scope cache file path identity changed before bounded read");
   }
   const handle = await open4(path, "r");
@@ -17704,8 +17704,8 @@ async function readBoundedCacheFile(layout, path, maximumBytes, hooks = {}) {
       offset += read.bytesRead;
       await hooks.onBoundedFileRead?.(path, read.bytesRead);
     }
-    await hooks.beforeShardFinalIdentity?.(identity);
-    await validateSecurePathIdentity(layout, identity);
+    await hooks.beforeShardFinalIdentity?.(identity2);
+    await validateSecurePathIdentity(layout, identity2);
     const [finalPath, finalHandle] = await Promise.all([
       lstat5(path, { bigint: true }),
       handle.stat({ bigint: true })
@@ -17713,7 +17713,7 @@ async function readBoundedCacheFile(layout, path, maximumBytes, hooks = {}) {
     if (!samePublicationArtifactVersion(opened, finalPath) || !samePublicationArtifactVersion(opened, finalHandle)) {
       throw new Error("Scope cache file identity or metadata changed during bounded read");
     }
-    return { bytes, identity };
+    return { bytes, identity: identity2 };
   } finally {
     await handle.close();
   }
@@ -17722,15 +17722,15 @@ async function exactSnapshotEntries(target, metadata) {
   const expected = ["evidence.jsonl", "files.jsonl", "metadata.json", ...metadata.shards.details ? ["details.jsonl"] : []].sort((left, right) => left.localeCompare(right, "en-US"));
   const actual = [];
   const budget = new CounterBudget("Scope snapshot directory entries", expected.length + 1);
-  const directory2 = await opendir3(target);
+  const directory3 = await opendir3(target);
   try {
-    for await (const entry of directory2) {
+    for await (const entry of directory3) {
       budget.consume();
       if (!entry.isFile()) throw new Error("Scope snapshot contains a non-file entry");
       actual.push(entry.name);
     }
   } finally {
-    await directory2.close().catch(() => void 0);
+    await directory3.close().catch(() => void 0);
   }
   actual.sort((left, right) => left.localeCompare(right, "en-US"));
   if (actual.length !== expected.length || actual.some((entry, index2) => entry !== expected[index2])) {
@@ -17742,12 +17742,12 @@ async function readJsonLinesShard(layout, path, expected, parse5, hooks = {}) {
     throw new Error("Scope shard metadata exceeds the hard limits");
   }
   await validateCacheFile(layout, path, false);
-  const identity = await captureSecurePathIdentity(layout, path, "file");
-  await hooks.afterShardIdentity?.(identity);
+  const identity2 = await captureSecurePathIdentity(layout, path, "file");
+  await hooks.afterShardIdentity?.(identity2);
   const handle = await open4(path, "r");
   try {
     const opened = await handle.stat({ bigint: true });
-    if (opened.dev !== BigInt(identity.dev) || opened.ino !== BigInt(identity.ino)) {
+    if (opened.dev !== BigInt(identity2.dev) || opened.ino !== BigInt(identity2.ino)) {
       throw new Error("Scope shard handle identity does not match the captured path");
     }
     assertSecureOwnerFileMetadata(opened, path, 1n);
@@ -17758,10 +17758,10 @@ async function readJsonLinesShard(layout, path, expected, parse5, hooks = {}) {
     let consumed = 0;
     let pending = "";
     let pendingBytes = 0;
-    const finish = (line) => {
-      if (line.length === 0) throw new Error("Scope shard contains an empty JSON line");
-      const parsed = JSON.parse(line);
-      if (JSON.stringify(parsed) !== line) throw new Error("Scope shard JSON line is not canonical");
+    const finish = (line2) => {
+      if (line2.length === 0) throw new Error("Scope shard contains an empty JSON line");
+      const parsed = JSON.parse(line2);
+      if (JSON.stringify(parsed) !== line2) throw new Error("Scope shard JSON line is not canonical");
       values.push(parse5(parsed));
       if (values.length > expected.count) throw new Error("Scope shard count exceeds metadata");
     };
@@ -17806,9 +17806,9 @@ async function readJsonLinesShard(layout, path, expected, parse5, hooks = {}) {
       throw new Error("Scope shard handle identity changed during read");
     }
     assertSecureOwnerFileMetadata(finalHandle, path, 1n);
-    await hooks.beforeShardFinalIdentity?.(identity);
-    await validateSecurePathIdentity(layout, identity);
-    return { values, identity };
+    await hooks.beforeShardFinalIdentity?.(identity2);
+    await validateSecurePathIdentity(layout, identity2);
+    return { values, identity: identity2 };
   } finally {
     await handle.close();
   }
@@ -17873,7 +17873,7 @@ function validateDriftShardRelationships(metadata, details) {
   }
 }
 async function validateSnapshotDirectory(layout, target, bindings, hooks = {}) {
-  const identity = await captureSecurePathIdentity(layout, target, "directory");
+  const identity2 = await captureSecurePathIdentity(layout, target, "directory");
   const metadataPath = join3(target, "metadata.json");
   await hooks.beforeReadShard?.(metadataPath);
   const metadataFile = await readBoundedCacheFile(layout, metadataPath, maximumMetadataBytes, hooks);
@@ -17896,7 +17896,7 @@ async function validateSnapshotDirectory(layout, target, bindings, hooks = {}) {
   if (metadata.projectKey !== bindings.projectKey || metadata.cursorScopeKey !== bindings.cursorScopeKey || metadata.snapshotId !== bindings.snapshotId || bindings.scopeKey !== void 0 && metadata.scopeKey !== bindings.scopeKey || bindings.scopePaths !== void 0 && JSON.stringify(metadata.scopePaths) !== JSON.stringify(bindings.scopePaths)) {
     throw new Error("Scope snapshot metadata binding is invalid");
   }
-  await validateSecurePathIdentity(layout, identity);
+  await validateSecurePathIdentity(layout, identity2);
   await exactSnapshotEntries(target, metadata);
   const filesPath = join3(target, metadata.shards.files.path);
   const evidencePath = join3(target, metadata.shards.evidence.path);
@@ -17929,7 +17929,7 @@ async function validateSnapshotDirectory(layout, target, bindings, hooks = {}) {
   });
   if (metadata.snapshotId !== derivedSnapshotId) throw new Error("Scope snapshot content binding is invalid");
   await hooks.afterSnapshotReads?.(target);
-  await validateSecurePathIdentity(layout, identity);
+  await validateSecurePathIdentity(layout, identity2);
   await exactSnapshotEntries(target, metadata);
   await Promise.all([
     validateSecurePathIdentity(layout, metadataFile.identity),
@@ -17937,7 +17937,7 @@ async function validateSnapshotDirectory(layout, target, bindings, hooks = {}) {
     validateSecurePathIdentity(layout, evidenceShard.identity),
     ...detailsIdentity ? [validateSecurePathIdentity(layout, detailsIdentity)] : []
   ]);
-  return { identity, metadata, metadataBytes: metadataFile.bytes.byteLength, files, evidence, ...details ? { details } : {} };
+  return { identity: identity2, metadata, metadataBytes: metadataFile.bytes.byteLength, files, evidence, ...details ? { details } : {} };
 }
 var scopeSnapshotLifetimeMs = 7 * 24 * 60 * 60 * 1e3;
 var scopeProjectByteLimit = 256 * 1024 * 1024;
@@ -18759,21 +18759,21 @@ function sameResolvedPath2(left, right) {
 }
 async function boundedDirectoryEntries(path, work, deadline) {
   const values = [];
-  let directory2;
+  let directory3;
   try {
-    directory2 = await opendir3(path);
+    directory3 = await opendir3(path);
   } catch (error2) {
     if (missingPath(error2)) return values;
     throw error2;
   }
   try {
-    for await (const entry of directory2) {
+    for await (const entry of directory3) {
       deadline.check();
       work.consume();
       values.push({ name: entry.name, directory: entry.isDirectory() });
     }
   } finally {
-    await directory2.close().catch(() => void 0);
+    await directory3.close().catch(() => void 0);
   }
   return values.sort((left, right) => left.name.localeCompare(right.name, "en-US"));
 }
@@ -18947,9 +18947,9 @@ async function inventoryScopeSnapshotsAttempt(layout, hooks, work, joinWork, dea
       await hooks.onBoundedFileRead?.(path, bytes);
       deadline.check();
     },
-    beforeShardFinalIdentity: async (identity) => {
+    beforeShardFinalIdentity: async (identity2) => {
       deadline.check();
-      await hooks.beforeShardFinalIdentity?.(identity);
+      await hooks.beforeShardFinalIdentity?.(identity2);
       deadline.check();
     },
     afterSnapshotReads: async (target) => {
@@ -19511,21 +19511,21 @@ async function discoverRecursive(scope3, state) {
   }
   const pending = [scope3.target];
   while (pending.length > 0 && !state.stopped) {
-    const directory2 = pending.pop();
-    if (!checkDiscoveryBudget(state, outputPath(state.base, directory2))) break;
+    const directory3 = pending.pop();
+    if (!checkDiscoveryBudget(state, outputPath(state.base, directory3))) break;
     const directories2 = [];
     const files = [];
     try {
-      const handle = await opendir4(directory2, { bufferSize: 32 });
+      const handle = await opendir4(directory3, { bufferSize: 32 });
       for await (const entry of handle) {
-        const fullPath = join4(directory2, entry.name);
+        const fullPath = join4(directory3, entry.name);
         if (!checkDiscoveryBudget(state, outputPath(state.base, fullPath))) break;
         if (generatedPath(relative3(scope3.target, fullPath))) continue;
         if (entry.isDirectory()) directories2.push(fullPath);
         else if (entry.isFile() || entry.isSymbolicLink()) files.push(fullPath);
       }
     } catch {
-      recordDiscoveryOmission(state, outputPath(state.base, directory2), "unreadable");
+      recordDiscoveryOmission(state, outputPath(state.base, directory3), "unreadable");
       continue;
     }
     files.sort((left, right) => left.localeCompare(right, "en-US"));
@@ -19727,8 +19727,8 @@ function differences(current, previous, budget) {
   if (Object.keys(prior).length > (budget?.maxFiles ?? resolveKeeperLimits().scan.maxFiles)) {
     throw new Error(`Previous snapshot files exceed the file limit of ${budget?.maxFiles ?? resolveKeeperLimits().scan.maxFiles}`);
   }
-  const currentByKey = new Map(Object.entries(current).map(([path, fingerprint2]) => [pathKey(path), { path, fingerprint: fingerprint2 }]));
-  const priorByKey = new Map(Object.entries(prior).map(([path, fingerprint2]) => [pathKey(path), { path, fingerprint: fingerprint2 }]));
+  const currentByKey = new Map(Object.entries(current).map(([path, fingerprint3]) => [pathKey(path), { path, fingerprint: fingerprint3 }]));
+  const priorByKey = new Map(Object.entries(prior).map(([path, fingerprint3]) => [pathKey(path), { path, fingerprint: fingerprint3 }]));
   const changed = [...currentByKey.entries()].flatMap(([key, value]) => {
     const earlier = priorByKey.get(key);
     return earlier && earlier.fingerprint !== value.fingerprint ? [value.path] : [];
@@ -19971,8 +19971,8 @@ function textOf(record2) {
 function evidenceReference(value) {
   const match = /^(.*):([0-9]+)$/u.exec(value);
   if (!match) return void 0;
-  const line = Number(match[2]);
-  return Number.isSafeInteger(line) && line > 0 ? { path: match[1], line } : void 0;
+  const line2 = Number(match[2]);
+  return Number.isSafeInteger(line2) && line2 > 0 ? { path: match[1], line: line2 } : void 0;
 }
 function recordEvidence(record2) {
   if (!Array.isArray(record2.evidence)) return [];
@@ -19983,13 +19983,13 @@ function recordEvidence(record2) {
     }
     if (!value || typeof value !== "object" || Array.isArray(value)) return [];
     const evidence = value;
-    const line = Number(evidence.startLine);
+    const line2 = Number(evidence.startLine);
     const endLine = Number(evidence.endLine ?? evidence.startLine);
-    if (evidence.endLine !== void 0 && (!Number.isSafeInteger(endLine) || endLine < line)) return [];
-    return typeof evidence.path === "string" && Number.isSafeInteger(line) && line > 0 ? [{
+    if (evidence.endLine !== void 0 && (!Number.isSafeInteger(endLine) || endLine < line2)) return [];
+    return typeof evidence.path === "string" && Number.isSafeInteger(line2) && line2 > 0 ? [{
       path: evidence.path,
-      line,
-      ...Number.isSafeInteger(endLine) && endLine >= line ? { endLine } : {},
+      line: line2,
+      ...Number.isSafeInteger(endLine) && endLine >= line2 ? { endLine } : {},
       reference: `${evidence.path}:${String(evidence.startLine)}`
     }] : [];
   });
@@ -20024,9 +20024,9 @@ function revisionFiles(value, maximumEntries = resolveKeeperLimits().scan.maxFil
   const entries = Object.entries(candidate);
   if (entries.length > maximumEntries) throw new Error(`Source revision files exceed the file limit of ${maximumEntries}`);
   const result = {};
-  for (const [path, fingerprint2] of entries) {
+  for (const [path, fingerprint3] of entries) {
     deadline?.check();
-    if (typeof fingerprint2 === "string" && safeRepositoryPath(path)) result[path] = fingerprint2;
+    if (typeof fingerprint3 === "string" && safeRepositoryPath(path)) result[path] = fingerprint3;
   }
   return result;
 }
@@ -20151,8 +20151,8 @@ function recordModules(record2) {
   const scope3 = typeof record2.scope === "string" ? record2.scope : "";
   return [...explicit, ...scope3.split(/[^A-Za-z0-9_-]+/u).filter(Boolean)];
 }
-function chunkKey(path, line) {
-  return `${pathKey(path)}:${line}`;
+function chunkKey(path, line2) {
+  return `${pathKey(path)}:${line2}`;
 }
 function chunkLookup(chunks) {
   return new Map(chunks.map((chunk) => [chunkKey(chunk.path, chunk.line), chunk]));
@@ -20392,7 +20392,7 @@ async function documentsForContext(scope3, manifest2, related, query, paths, opt
   }
   const queryTerm = query.toLocaleLowerCase();
   return routed.filter(
-    ({ document, recordIds }) => [...recordIds].some((id2) => relatedIds.has(id2)) || queryTerm.length > 0 && textOf(document).includes(queryTerm) || paths.some((path) => typeof document.path === "string" && pathApplies(document.path, path))
+    ({ document, recordIds }) => [...recordIds].some((id3) => relatedIds.has(id3)) || queryTerm.length > 0 && textOf(document).includes(queryTerm) || paths.some((path) => typeof document.path === "string" && pathApplies(document.path, path))
   ).map(({ document }) => documentSummary(document));
 }
 function assertContinuationCursorCurrent(cursor, now) {
@@ -20423,11 +20423,11 @@ function evidenceForContext(chunks, query, requestedPaths, requestedModules, rel
   const modulePaths = [];
   for (const module of modules) {
     consumeSelectorWork(budget, options2, "record-filter");
-    const id2 = module.id.toLocaleLowerCase("en-US");
-    let applies = requestedModuleSet.has(id2);
-    for (let separator = id2.indexOf("."); !applies && separator >= 0; separator = id2.indexOf(".", separator + 1)) {
+    const id3 = module.id.toLocaleLowerCase("en-US");
+    let applies = requestedModuleSet.has(id3);
+    for (let separator = id3.indexOf("."); !applies && separator >= 0; separator = id3.indexOf(".", separator + 1)) {
       consumeSelectorWork(budget, options2, "record-filter");
-      applies = requestedModuleSet.has(id2.slice(separator + 1));
+      applies = requestedModuleSet.has(id3.slice(separator + 1));
     }
     if (applies) modulePaths.push(...module.paths);
   }
@@ -20690,10 +20690,10 @@ async function queryContext(input, options2 = {}) {
   const withheldRecords = verified.records.flatMap((state) => {
     const lifecycle = state.record.lifecycle;
     const terminal = state.record.status === "superseded" || lifecycle && typeof lifecycle === "object" && !Array.isArray(lifecycle) && lifecycle.state === "terminal";
-    const id2 = typeof state.record.id === "string" ? state.record.id : "unknown-record";
-    if (terminal) return [{ id: id2, reason: "terminal", reasons: state.reasons }];
-    if (state.verification === "historical") return [{ id: id2, reason: "stale", reasons: state.reasons }];
-    if (state.verification === "unverified") return [{ id: id2, reason: "unverified", reasons: state.reasons }];
+    const id3 = typeof state.record.id === "string" ? state.record.id : "unknown-record";
+    if (terminal) return [{ id: id3, reason: "terminal", reasons: state.reasons }];
+    if (state.verification === "historical") return [{ id: id3, reason: "stale", reasons: state.reasons }];
+    if (state.verification === "unverified") return [{ id: id3, reason: "unverified", reasons: state.reasons }];
     return [];
   });
   const hasOnlyWithheldMatches = related.length > 0 && currentRecords.length === 0;
@@ -20850,11 +20850,11 @@ async function detectDrift(input, options2 = {}) {
       const current = excerptAt(evidence.startLine);
       if (current !== void 0 && sha256(Buffer.from(current, "utf8")) === evidence.excerptHash) continue;
       const matches = [];
-      for (let line = 1; line + span - 1 <= file.lineCount; line += 1) {
+      for (let line2 = 1; line2 + span - 1 <= file.lineCount; line2 += 1) {
         budget.deadline.check();
-        const excerpt = excerptAt(line);
+        const excerpt = excerptAt(line2);
         if (excerpt !== void 0 && sha256(Buffer.from(excerpt, "utf8")) === evidence.excerptHash) {
-          matches.push(line);
+          matches.push(line2);
           if (matches.length > 1) break;
         }
       }
@@ -20989,10 +20989,10 @@ var envName = (field2) => "LUOJIAN_" + field2.replace(/[A-Z]/g, (c) => "_" + c).
 var profileEnvNames = fields.map(envName);
 function sessionFrom(meta, env = process.env) {
   const turn = meta?.["x-codex-turn-metadata"];
-  const id2 = meta?.sessionId ?? turn?.session_id ?? meta?.threadId ?? turn?.thread_id ?? env.CODEX_SESSION_ID ?? env.CODEX_THREAD_ID;
-  if (id2 === void 0) return;
-  if (typeof id2 !== "string" || !id2 || id2.length > 512) invalid();
-  return id2;
+  const id3 = meta?.sessionId ?? turn?.session_id ?? meta?.threadId ?? turn?.thread_id ?? env.CODEX_SESSION_ID ?? env.CODEX_THREAD_ID;
+  if (id3 === void 0) return;
+  if (typeof id3 !== "string" || !id3 || id3.length > 512) invalid();
+  return id3;
 }
 async function directory(create) {
   const root = profileDirectory();
@@ -21220,10 +21220,10 @@ var TransientProcessLeaseObservationError = class extends Error {
 };
 var AmbiguousProcessLeaseCleanupError = class extends Error {
 };
-function duration(value, fallback, label) {
+function duration(value, fallback, label2) {
   const selected2 = value ?? fallback;
   if (!Number.isSafeInteger(selected2) || selected2 <= 0 || selected2 > maximumDurationMs) {
-    throw new Error(`${label} must be a positive bounded integer`);
+    throw new Error(`${label2} must be a positive bounded integer`);
   }
   return selected2;
 }
@@ -21414,7 +21414,7 @@ async function optionalObservedLease(layout, path, projectDigest2, deadline, bou
     throw new TransientProcessLeaseObservationError("Project lease owner publication is not complete");
   }
   if (metadata.size > BigInt(maximumOwnerBytes)) invalidOwner2();
-  const identity = await withinDeadline(
+  const identity2 = await withinDeadline(
     deadline,
     "lease-path identity capture",
     () => captureSecurePathIdentity(layout, path, "file"),
@@ -21445,7 +21445,7 @@ async function optionalObservedLease(layout, path, projectDigest2, deadline, bou
       () => handle.stat({ bigint: true }),
       { boundary }
     );
-    if (!sameLeaseFileVersion(metadata, before) || before.dev !== identity.dev || before.ino !== identity.ino) {
+    if (!sameLeaseFileVersion(metadata, before) || before.dev !== identity2.dev || before.ino !== identity2.ino) {
       throw new TransientProcessLeaseObservationError("Project lease identity changed during bounded read");
     }
     try {
@@ -21483,7 +21483,7 @@ async function optionalObservedLease(layout, path, projectDigest2, deadline, bou
       () => handle.stat({ bigint: true }),
       { boundary }
     );
-    if (!sameLeaseFileVersion(before, after) || after.dev !== identity.dev || after.ino !== identity.ino || after.size !== BigInt(offset)) {
+    if (!sameLeaseFileVersion(before, after) || after.dev !== identity2.dev || after.ino !== identity2.ino || after.size !== BigInt(offset)) {
       throw new TransientProcessLeaseObservationError("Project lease identity changed during bounded read");
     }
   } catch (error2) {
@@ -21511,12 +21511,12 @@ async function optionalObservedLease(layout, path, projectDigest2, deadline, bou
     "lease owner final path and parent validation",
     () => Promise.all([
       lstat8(path, { bigint: true }),
-      lstat8(identity.parent, { bigint: true }),
+      lstat8(identity2.parent, { bigint: true }),
       realpath6(path)
     ]),
     { boundary }
   );
-  if (!sameLeaseFileVersion(metadata, finalMetadata) || finalParentMetadata.dev !== identity.parentDev || finalParentMetadata.ino !== identity.parentIno || finalParentMetadata.isSymbolicLink() || !finalParentMetadata.isDirectory() || !sameFilesystemPath(finalCanonical, identity.path)) {
+  if (!sameLeaseFileVersion(metadata, finalMetadata) || finalParentMetadata.dev !== identity2.parentDev || finalParentMetadata.ino !== identity2.parentIno || finalParentMetadata.isSymbolicLink() || !finalParentMetadata.isDirectory() || !sameFilesystemPath(finalCanonical, identity2.path)) {
     throw new TransientProcessLeaseObservationError("Project lease version changed after bounded read");
   }
   let parsed;
@@ -21526,7 +21526,7 @@ async function optionalObservedLease(layout, path, projectDigest2, deadline, bou
     invalidOwner2();
   }
   deadlineRemaining(deadline, "after lease owner parse", boundary);
-  return { owner: parseOwner(parsed, projectDigest2), identity, metadata: finalMetadata };
+  return { owner: parseOwner(parsed, projectDigest2), identity: identity2, metadata: finalMetadata };
 }
 async function createLease(layout, path, owner2, deadline, hooks) {
   let handle;
@@ -21621,9 +21621,9 @@ async function createLease(layout, path, owner2, deadline, hooks) {
     const captureError = new Error("Project lease identity was not captured from the owned handle");
     primaryError = primaryError === void 0 ? captureError : new AggregateError([primaryError, captureError], "Project lease handle identity capture failed", { cause: primaryError });
   }
-  let identity;
+  let identity2;
   try {
-    identity = await withinDeadline(
+    identity2 = await withinDeadline(
       deadline,
       "created lease path identity capture",
       () => captureSecurePathIdentity(layout, path, "file"),
@@ -21636,8 +21636,8 @@ async function createLease(layout, path, owner2, deadline, hooks) {
       { cause: primaryError }
     );
   }
-  const pathIsExactCreatedInode = created !== void 0 && created.dev === identity.dev && created.ino === identity.ino;
-  const parentIsExact = parentIdentity !== void 0 && identity.parentDev === parentIdentity.dev && identity.parentIno === parentIdentity.ino && sameFilesystemPath(identity.parent, parentIdentity.path);
+  const pathIsExactCreatedInode = created !== void 0 && created.dev === identity2.dev && created.ino === identity2.ino;
+  const parentIsExact = parentIdentity !== void 0 && identity2.parentDev === parentIdentity.dev && identity2.parentIno === parentIdentity.ino && sameFilesystemPath(identity2.parent, parentIdentity.path);
   if (!parentIsExact || !pathIsExactCreatedInode) {
     const identityError = new Error("Project lease identity changed during exclusive creation");
     primaryError = primaryError === void 0 ? identityError : new AggregateError([primaryError, identityError], "Project lease creation identity was ambiguous", { cause: primaryError });
@@ -21652,7 +21652,7 @@ async function createLease(layout, path, owner2, deadline, hooks) {
         deadline,
         "reconcile"
       );
-      if (!observed || !sameIdentity2(observed.identity, identity) || !sameOwner(observed.owner, owner2) || !sameLeaseFileVersion(observed.metadata, publishedMetadata)) {
+      if (!observed || !sameIdentity2(observed.identity, identity2) || !sameOwner(observed.owner, owner2) || !sameLeaseFileVersion(observed.metadata, publishedMetadata)) {
         throw new Error("Project lease persisted owner or version changed during exclusive creation");
       }
       verifiedLease = observed;
@@ -21681,28 +21681,28 @@ async function createLease(layout, path, owner2, deadline, hooks) {
         if (!current || !verifiedLease || !sameIdentity2(current.identity, verifiedLease.identity) || !sameOwner(current.owner, owner2) || !sameLeaseFileVersion(current.metadata, verifiedLease.metadata)) {
           throw new Error("Project lease persisted owner changed before failed-create cleanup");
         }
-        identity = current.identity;
+        identity2 = current.identity;
       }
       await withinDeadline(
         deadline,
         "failed-create exact identity validation",
-        () => validateSecurePathIdentity(layout, identity),
+        () => validateSecurePathIdentity(layout, identity2),
         { boundary: "reconcile" }
       );
       const cleanupMetadata = await withinDeadline(
         deadline,
         "failed-create exact metadata validation",
-        () => lstat8(identity.path, { bigint: true }),
+        () => lstat8(identity2.path, { bigint: true }),
         { boundary: "reconcile" }
       );
-      assertSecureOwnerFileMetadata(cleanupMetadata, identity.path, 1n);
-      if (cleanupMetadata.dev !== identity.dev || cleanupMetadata.ino !== identity.ino) {
+      assertSecureOwnerFileMetadata(cleanupMetadata, identity2.path, 1n);
+      if (cleanupMetadata.dev !== identity2.dev || cleanupMetadata.ino !== identity2.ino) {
         throw new Error("Project lease created identity changed before failed-create cleanup");
       }
       await withinDeadline(
         deadline,
         "failed-create exact unlink",
-        () => unlink2(identity.path),
+        () => unlink2(identity2.path),
         { boundary: "reconcile" }
       );
     } catch (cleanupError) {
@@ -22471,11 +22471,23 @@ async function withProcessLease(options2, operation) {
 // src/development/state.ts
 var hash = (value) => createHash7("sha256").update(JSON.stringify(value)).digest("hex");
 var short = external_exports.string().trim().min(1).max(128).regex(/^[^\p{C}]+$/u);
+var directory2 = external_exports.array(short.refine((s) => !/[/\\]/u.test(s) && s !== "." && s !== "..")).min(1).max(31);
 var identifier = external_exports.string().regex(/^[a-zA-Z0-9_][.a-zA-Z0-9_-]{0,79}$/);
 var rootInput = external_exports.string().min(1).max(4096);
 var description = external_exports.string().trim().max(1600).default("");
 var recordSchema = external_exports.object({
-  taskId: short,
+  taskId: short.optional(),
+  status: short.optional(),
+  criteria: description.optional(),
+  knowledge: external_exports.object({
+    pageId: external_exports.string().regex(/^[A-Za-z_][A-Za-z0-9_-]{0,63}$/).optional(),
+    title: short.optional(),
+    system: short.optional(),
+    directory: directory2.optional(),
+    scope: description.optional(),
+    rationale: description.optional(),
+    impact: description.optional()
+  }).strict().optional(),
   task: short,
   kind: external_exports.enum([
     "development",
@@ -22505,6 +22517,8 @@ function checkText(value) {
     return item;
   });
   const source = strings2.join("\n");
+  if (/〔Keeper |(?:^|\n)\s*(?:user|assistant|system|用户|助手)\s*[:：]/iu.test(source))
+    throw Error("\u8BF7\u63D0\u70BC\u9636\u6BB5\u7ED3\u8BBA\uFF0C\u4E0D\u8981\u63D0\u4EA4\u804A\u5929\u539F\u6587\u6216\u5185\u90E8\u8BB0\u5F55\u6807\u8BB0\u3002");
   if (/(?:-----BEGIN [^-]*PRIVATE KEY|(?:api[-_ ]?key|password|passwd|secret|authorization|cookie|token|密码|密钥|令牌)["']?[ \t]*(?:=|:|：)[ \t]*["']?[^\s"'\]]+|\bbearer\s+[\w.-]+|\b(?:sk-|gh[pousr]_|github_pat_|AKIA)[a-zA-Z0-9_-]{12,}|https?:\/\/[^/"\s]+:[^/"\s]+@|[?&](?:sig|signature|access_token|token|api_key|key|code|x-amz-signature)=)/iu.test(
     source
   ))
@@ -23785,8 +23799,8 @@ var Doc = class {
     const lines = content.split("\n").filter((x) => x);
     const minIndent = Math.min(...lines.map((x) => x.length - x.trimStart().length));
     const dedented = lines.map((x) => x.slice(minIndent)).map((x) => " ".repeat(this.indent * 2) + x);
-    for (const line of dedented) {
-      this.content.push(line);
+    for (const line2 of dedented) {
+      this.content.push(line2);
     }
   }
   compile() {
@@ -24381,38 +24395,38 @@ var $ZodObject = /* @__PURE__ */ $constructor("$ZodObject", (inst, def) => {
     doc.write(`const newResult = {}`);
     for (const key of normalized4.keys) {
       if (normalized4.optionalKeys.has(key)) {
-        const id2 = ids[key];
-        doc.write(`const ${id2} = ${parseStr(key)};`);
+        const id3 = ids[key];
+        doc.write(`const ${id3} = ${parseStr(key)};`);
         const k = esc(key);
         doc.write(`
-        if (${id2}.issues.length) {
+        if (${id3}.issues.length) {
           if (input[${k}] === undefined) {
             if (${k} in input) {
               newResult[${k}] = undefined;
             }
           } else {
             payload.issues = payload.issues.concat(
-              ${id2}.issues.map((iss) => ({
+              ${id3}.issues.map((iss) => ({
                 ...iss,
                 path: iss.path ? [${k}, ...iss.path] : [${k}],
               }))
             );
           }
-        } else if (${id2}.value === undefined) {
+        } else if (${id3}.value === undefined) {
           if (${k} in input) newResult[${k}] = undefined;
         } else {
-          newResult[${k}] = ${id2}.value;
+          newResult[${k}] = ${id3}.value;
         }
         `);
       } else {
-        const id2 = ids[key];
-        doc.write(`const ${id2} = ${parseStr(key)};`);
+        const id3 = ids[key];
+        doc.write(`const ${id3} = ${parseStr(key)};`);
         doc.write(`
-          if (${id2}.issues.length) payload.issues = payload.issues.concat(${id2}.issues.map(iss => ({
+          if (${id3}.issues.length) payload.issues = payload.issues.concat(${id3}.issues.map(iss => ({
             ...iss,
             path: iss.path ? [${esc(key)}, ...iss.path] : [${esc(key)}]
           })));`);
-        doc.write(`newResult[${esc(key)}] = ${id2}.value`);
+        doc.write(`newResult[${esc(key)}] = ${id3}.value`);
       }
     }
     doc.write(`payload.value = newResult;`);
@@ -25593,12 +25607,12 @@ function _startsWith(prefix, params) {
     prefix
   });
 }
-function _endsWith(suffix, params) {
+function _endsWith(suffix2, params) {
   return new $ZodCheckEndsWith({
     check: "string_format",
     format: "ends_with",
     ...normalizeParams(params),
-    suffix
+    suffix: suffix2
   });
 }
 function _overwrite(tx) {
@@ -26145,13 +26159,13 @@ var JSONSchemaGenerator = class {
       const defsSegment = this.target === "draft-2020-12" ? "$defs" : "definitions";
       if (params.external) {
         const externalId = params.external.registry.get(entry[0])?.id;
-        const uriGenerator = params.external.uri ?? ((id3) => id3);
+        const uriGenerator = params.external.uri ?? ((id4) => id4);
         if (externalId) {
           return { ref: uriGenerator(externalId) };
         }
-        const id2 = entry[1].defId ?? entry[1].schema.id ?? `schema${this.counter++}`;
-        entry[1].defId = id2;
-        return { defId: id2, ref: `${uriGenerator("__shared")}#/${defsSegment}/${id2}` };
+        const id3 = entry[1].defId ?? entry[1].schema.id ?? `schema${this.counter++}`;
+        entry[1].defId = id3;
+        return { defId: id3, ref: `${uriGenerator("__shared")}#/${defsSegment}/${id3}` };
       }
       if (entry[1] === root) {
         return { ref: "#" };
@@ -26199,8 +26213,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
           continue;
         }
       }
-      const id2 = this.metadataRegistry.get(entry[0])?.id;
-      if (id2) {
+      const id3 = this.metadataRegistry.get(entry[0])?.id;
+      if (id3) {
         extractToDef(entry);
         continue;
       }
@@ -26254,10 +26268,10 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       console.warn(`Invalid target: ${this.target}`);
     }
     if (params.external?.uri) {
-      const id2 = params.external.registry.get(schema)?.id;
-      if (!id2)
+      const id3 = params.external.registry.get(schema)?.id;
+      if (!id3)
         throw new Error("Schema is missing an `id` property");
-      result.$id = params.external.uri(id2);
+      result.$id = params.external.uri(id3);
     }
     Object.assign(result, root.def);
     const defs = params.external?.defs ?? {};
@@ -31929,16 +31943,16 @@ var ReadBuffer = class {
     if (index2 === -1) {
       return null;
     }
-    const line = this._buffer.toString("utf8", 0, index2).replace(/\r$/, "");
+    const line2 = this._buffer.toString("utf8", 0, index2).replace(/\r$/, "");
     this._buffer = this._buffer.subarray(index2 + 1);
-    return deserializeMessage(line);
+    return deserializeMessage(line2);
   }
   clear() {
     this._buffer = void 0;
   }
 };
-function deserializeMessage(line) {
-  return JSONRPCMessageSchema.parse(JSON.parse(line));
+function deserializeMessage(line2) {
+  return JSONRPCMessageSchema.parse(JSON.parse(line2));
 }
 function serializeMessage(message) {
   return JSON.stringify(message) + "\n";
@@ -32116,7 +32130,7 @@ var StdioClientTransport = class {
 };
 
 // src/development/transport.ts
-var allowed = /* @__PURE__ */ new Set(["page.create", "block.add", "block.update", "smartTable.create", "smartTable.edit"]);
+var allowed = /* @__PURE__ */ new Set(["page.create", "page.update", "block.add", "block.update", "smartTable.create", "smartTable.edit"]);
 var missing2 = "\u672A\u627E\u5230\u53EF\u4FE1\u7684\u7EDC\u7B80 MCP\uFF0C\u8BF7\u5B89\u88C5\u5B98\u65B9\u63D2\u4EF6\u6216\u7531\u672C\u673A\u7528\u6237\u8BBE\u7F6E KEEPER_LUOJIAN_MCP \u6307\u5411\u5176 dist/server.cjs\u3002";
 var invalid2 = "\u7EDC\u7B80 MCP \u8FD4\u56DE\u7684\u6570\u636E\u4E0D\u5B8C\u6574\u6216\u4E0E\u76EE\u6807\u5DE5\u7A0B\u4E0D\u7B26\uFF0C\u5DF2\u505C\u6B62\u540C\u6B65\u3002";
 var conflict = "\u7EDC\u7B80\u5DE5\u7A0B\u4FEE\u8BA2\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u8BFB\u53D6\u5E76\u9884\u6F14\u3002";
@@ -32264,7 +32278,7 @@ async function openSession(client, projectId, expected, selection) {
     snapshot: { origin, workspaceId, actor, project },
     async commit(steps, requestId, beforeWrite) {
       if (!expected || attempted) throw new Error("\u8BF7\u5148\u786E\u8BA4\u7ED1\u5B9A\u5E76\u91CD\u65B0\u8BFB\u53D6\u5DE5\u7A0B\u3002");
-      if (!steps.length || steps.length > 64 || steps.some((s) => !allowed.has(s.action) || !actions.includes(s.action))) {
+      if (!steps.length || steps.length > 64 || steps.some((s) => !allowed.has(s.action) || !actions.includes(s.action) || s.action === "page.update" && (Object.keys(s.args).length !== 2 || typeof s.args.pageId !== "string" || Object.keys(data(s.args.patch)).length !== 1 || typeof data(s.args.patch).summary !== "string"))) {
         throw new Error("\u7EDC\u7B80\u670D\u52A1\u4E0D\u652F\u6301\u672C\u6B21\u5F00\u53D1\u8BB0\u5F55\u64CD\u4F5C\u3002");
       }
       attempted = true;
@@ -32314,7 +32328,7 @@ async function withLuojian(projectId, expected, operation, selection) {
     stderr: "ignore",
     env
   });
-  const client = new Client({ name: "project-design-keeper", version: "1.5.2" });
+  const client = new Client({ name: "project-design-keeper", version: "1.6.0" });
   try {
     await client.connect(transport, { timeout: 2e4 }).catch(() => {
       throw new Error(unavailable);
@@ -32328,26 +32342,26 @@ async function withLuojian(projectId, expected, operation, selection) {
 }
 
 // src/development/profile.ts
-async function developmentProfile(context, settings) {
-  const { namespace, view, identity } = await resolveProfile(context);
+async function developmentProfile(context, settings2) {
+  const { namespace, view, identity: identity2 } = await resolveProfile(context);
   const store = developmentStore(namespace ? join9(homedir5(), ".config", "project-design-keeper", "development", namespace) : void 0);
   const check2 = async () => {
     const current = await resolveProfile(context);
-    if (current.view.revision !== view.revision || current.identity !== identity)
+    if (current.view.revision !== view.revision || current.identity !== identity2)
       throw Error("\u7EDC\u7B80\u914D\u7F6E\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u68C0\u67E5\u76EE\u6807\u3002");
   };
   const readMode = async () => {
     await check2();
-    const mode = await settings();
+    const mode = await settings2();
     return { ...mode, hookEnabled: view.effective.hookEnabled, revision: hash([mode.revision, view.revision]) };
   };
-  const online = async (id2, expected, run) => {
+  const online = async (id3, expected, run) => {
     await check2();
-    if (view.effective.projectId && view.effective.projectId !== id2)
+    if (view.effective.projectId && view.effective.projectId !== id3)
       throw Error("\u76EE\u6807\u5DE5\u7A0B\u4E0E\u5F53\u524D\u7EDC\u7B80\u914D\u7F6E\u4E0D\u7B26\u3002");
-    return withLuojian(id2, expected, run, {
+    return withLuojian(id3, expected, run, {
       ...context,
-      identity,
+      identity: identity2,
       revision: view.revision,
       scoped: !!namespace,
       check: check2
@@ -32380,15 +32394,15 @@ async function readSettings(layout) {
     throw error2;
   }
   try {
-    const identity = await captureSecurePathIdentity(layout, path, "file");
+    const identity2 = await captureSecurePathIdentity(layout, path, "file");
     const metadata = await handle.stat({ bigint: true });
     assertSecureOwnerFileMetadata(metadata, path, 1n);
-    if (metadata.dev !== identity.dev || metadata.ino !== identity.ino) throw new Error("Settings file identity changed");
+    if (metadata.dev !== identity2.dev || metadata.ino !== identity2.ino) throw new Error("Settings file identity changed");
     if (metadata.size > 4096n) throw new Error("Settings file exceeds the 4096-byte limit");
     const bytes = Buffer.alloc(4097);
     const { bytesRead } = await handle.read(bytes, 0, bytes.length, 0);
     if (bytesRead > 4096) throw new Error("Settings file exceeds the 4096-byte limit");
-    await validateSecurePathIdentity(layout, identity);
+    await validateSecurePathIdentity(layout, identity2);
     return settingsSchema.parse(JSON.parse(bytes.subarray(0, bytesRead).toString("utf8")));
   } catch (error2) {
     throw new Error("Invalid Keeper settings; repair the settings file before continuing", { cause: error2 });
@@ -32453,11 +32467,11 @@ function createSettingsStore(options2 = {}) {
             await finalHandle.close();
           }
           if (process.platform !== "win32") {
-            const directory2 = await open9(layout.root, "r");
+            const directory3 = await open9(layout.root, "r");
             try {
-              await directory2.sync();
+              await directory3.sync();
             } finally {
-              await directory2.close();
+              await directory3.close();
             }
           }
           return next2;
@@ -32482,9 +32496,6 @@ function createSettingsStore(options2 = {}) {
 // src/development/service.ts
 import { randomUUID as randomUUID6 } from "node:crypto";
 
-// src/development/plan.ts
-import { createHash as createHash10 } from "node:crypto";
-
 // ../luojian-mcp/src/organization.mjs
 import { createHash as createHash9 } from "node:crypto";
 var normalized = (value) => String(value ?? "").normalize("NFKC").trim().replace(/\s+/gu, " ").toLowerCase();
@@ -32493,15 +32504,15 @@ var stableId2 = (kind, ...parts2) => "lj_" + kind + "_" + createHash9("sha256").
 var within = (actual, path) => path.every((title, i) => actual[i] === title);
 var parts = (path) => path ? path.split("/") : [];
 var unique = (paths) => [...new Map(paths.map((path) => [JSON.stringify(path), path])).values()];
-function ancestors(pages, id2) {
+function ancestors(pages, id3) {
   const result = [], seen = /* @__PURE__ */ new Set();
-  while (id2) {
-    const matches = pages.filter((item) => item.id === id2);
-    if (matches.length !== 1 || seen.has(id2) || matches[0].archived)
+  while (id3) {
+    const matches = pages.filter((item) => item.id === id3);
+    if (matches.length !== 1 || seen.has(id3) || matches[0].archived)
       throw Error("\u4E0A\u7EA7\u9875\u9762\u4E0D\u5B58\u5728\u3001\u5DF2\u5F52\u6863\u6216\u5C42\u7EA7\u5F02\u5E38\uFF0C\u8BF7\u6838\u5BF9\u76EE\u5F55\u3002");
     result.unshift(matches[0].title.trim());
-    seen.add(id2);
-    id2 = matches[0].parentId;
+    seen.add(id3);
+    id3 = matches[0].parentId;
   }
   return result;
 }
@@ -32529,6 +32540,10 @@ function titleVariants(project, title, kinds) {
   const groups = options(rulesOf(project).placements, kinds);
   return /* @__PURE__ */ new Set([normalized(title), ...groups.flat().map(({ prefix = "" }) => normalized(title.startsWith(prefix) ? title.slice(prefix.length) : prefix + title))]);
 }
+function declaredDirectory(project, path) {
+  const { rootTitles, requiredPaths, placements } = rulesOf(project);
+  return path.length === 1 && rootTitles.includes(path[0]) || [...requiredPaths, ...placements.map((r) => r.path)].some((value) => within(parts(value), path));
+}
 function directories(project, path, summaryRequired, declared) {
   let parentId = null;
   const steps = [];
@@ -32540,8 +32555,8 @@ function directories(project, path, summaryRequired, declared) {
         throw Error("\u9879\u76EE\u76EE\u5F55\u540C\u540D\u3001\u5DF2\u5F52\u6863\u6216\u7C7B\u578B\u4E0D\u7B26\uFF0C\u8BF7\u6307\u5B9A\u53EF\u7528\u7684\u4E0A\u7EA7\u9875\u9762\u3002");
       parentId = item.id;
     } else {
-      const id2 = stableId2("dir", project.id, path.slice(0, index2 + 1));
-      if (project.pages.some((p) => p.id === id2)) throw Error("\u539F\u76EE\u5F55\u5DF2\u66F4\u540D\u6216\u79FB\u52A8\uFF0C\u8BF7\u6838\u5BF9\u76EE\u5F55\u7F16\u53F7\u3002");
+      const id3 = stableId2("dir", project.id, path.slice(0, index2 + 1));
+      if (project.pages.some((p) => p.id === id3)) throw Error("\u539F\u76EE\u5F55\u5DF2\u66F4\u540D\u6216\u79FB\u52A8\uFF0C\u8BF7\u6838\u5BF9\u76EE\u5F55\u7F16\u53F7\u3002");
       const structural = declared.some((dir) => within(dir, path.slice(0, index2 + 1)));
       if (!structural && !namesFor(
         options(rulesOf(project).placements, ["page", "document"]),
@@ -32551,20 +32566,20 @@ function directories(project, path, summaryRequired, declared) {
       ).length)
         throw Error("\u62DF\u65B0\u5EFA\u7684\u4E0A\u7EA7\u9875\u9762\u4E0D\u7B26\u5408\u9879\u76EE\u76EE\u5F55\u6216\u524D\u7F00\u89C4\u5219\uFF0C\u8BF7\u4F7F\u7528\u89C4\u5B9A\u76EE\u5F55\u3002");
       const summary2 = summaryRequired && !structural ? { summary: title + "\u7684\u9875\u9762\u76EE\u5F55\u3002" } : {};
-      steps.push({ action: "page.create", args: { id: id2, title, parentId, blocks: [], ...summary2 } });
-      parentId = id2;
+      steps.push({ action: "page.create", args: { id: id3, title, parentId, blocks: [], ...summary2 } });
+      parentId = id3;
     }
   }
   return { parentId, steps };
 }
 function placement(project, input) {
   const { placements, rootTitles, requiredPaths, maxDepth } = rulesOf(project);
-  const { page, kinds, tracker, resource, parentId, directory: directory2, defaultDirectory } = input;
+  const { page, kinds, tracker, resource, parentId, directory: directory3, defaultDirectory } = input;
   const base2 = (page?.title ?? input.title).trim();
   const fixed = page ? page.parentId ?? null : parentId;
   if (page && (page.archived || parentId !== void 0 && fixed !== parentId))
     throw Error("\u5DF2\u6709\u9875\u9762\u5DF2\u5F52\u6863\u6216\u4E0A\u7EA7\u9875\u9762\u4E0D\u7B26\uFF0C\u8BF7\u6838\u5BF9\u539F\u9875\u9762\u3002");
-  if (directory2 && fixed !== void 0 && JSON.stringify(ancestors(project.pages, fixed)) !== JSON.stringify(directory2))
+  if (directory3 && fixed !== void 0 && JSON.stringify(ancestors(project.pages, fixed)) !== JSON.stringify(directory3))
     throw Error("\u5DF2\u6709\u9875\u9762\u4E0E\u6307\u5B9A\u76EE\u5F55\u4E0D\u7B26\uFF0C\u8BF7\u6838\u5BF9\u539F\u9875\u9762\u3002");
   const pageGroups = options(placements, ["page", ...kinds]);
   const resourceGroups = tracker ? options(placements, ["resource"]) : [];
@@ -32580,8 +32595,8 @@ function placement(project, input) {
   const directoriesInRules = [...roots, ...requiredPaths.map(parts), ...placements.map((rule) => parts(rule.path))];
   const development = /^(开发|研发|开发记录|研发记录|开发跟踪|研发跟踪|开发任务|研发任务|开发进度|研发进度|development)$/iu;
   const preferred = input.development ? directoriesInRules.filter((path2) => development.test(path2.at(-1))) : [];
-  const candidates = fixed !== void 0 ? [ancestors(project.pages, fixed)] : directory2 ? [directory2] : unique([[], ...roots, ...paths, ...preferred]);
-  if (fixed === void 0 && !directory2 && defaultDirectory && !paths.length && !roots.length && !preferred.length && !directoriesInRules.some((path2) => path2[0] === base2) && (!maxDepth || maxDepth >= 2) && !pageGroups.length && normalized(base2) !== normalized(defaultDirectory)) {
+  const candidates = fixed !== void 0 ? [ancestors(project.pages, fixed)] : directory3 ? [directory3] : unique([[], ...roots, ...paths, ...preferred]);
+  if (fixed === void 0 && !directory3 && defaultDirectory && !paths.length && !roots.length && !preferred.length && !directoriesInRules.some((path2) => path2[0] === base2) && (!maxDepth || maxDepth >= 2) && !pageGroups.length && normalized(base2) !== normalized(defaultDirectory)) {
     const existing = project.pages.filter((p) => !p.parentId && !p.archived && (input.development ? development.test(p.title.trim()) : normalized(p.title) === normalized(defaultDirectory)) && !p.blocks?.some((b) => b.id === "pdk_tracking"));
     if (existing.length > 1) throw Error("\u5DF2\u6709\u591A\u4E2A\u53EF\u7528\u76EE\u5F55\uFF0C\u8BF7\u660E\u786E\u4E0A\u7EA7\u9875\u9762\u3002");
     candidates.splice(0, candidates.length, [existing[0]?.title.trim() ?? defaultDirectory]);
@@ -32616,10 +32631,786 @@ function placement(project, input) {
   };
 }
 
+// src/development/tracker.ts
+var aliases = {
+  owner: ["\u59D3\u540D", "\u8D1F\u8D23\u4EBA", "\u6210\u5458", "owner", "name"],
+  week: ["ISO\u5468\u6B21", "\u5468\u6B21", "ISO\u5468", "isoweek", "week"],
+  taskId: ["\u4EFB\u52A1ID", "\u4EFB\u52A1\u53F7", "\u4EFB\u52A1\u7F16\u53F7", "taskid"],
+  task: ["\u4EFB\u52A1", "\u4EFB\u52A1\u6807\u9898", "\u4EFB\u52A1\u540D\u79F0", "task", "title"],
+  knowledge: ["\u5173\u8054\u77E5\u8BC6\u9875\u9762", "\u77E5\u8BC6\u9875", "\u5173\u8054\u9875\u9762", "\u77E5\u8BC6\u9875\u9762", "\u5173\u8054\u77E5\u8BC6\u9875", "knowledge", "pages"],
+  result: ["\u6267\u884C\u7ED3\u679C", "\u8FDB\u5C55\u6458\u8981", "\u5DE5\u4F5C\u7ED3\u679C", "\u7ED3\u679C", "result"],
+  status: ["\u72B6\u6001", "\u4EFB\u52A1\u72B6\u6001", "status"],
+  next: ["\u4E0B\u4E00\u6B65", "\u540E\u7EED\u8BA1\u5212", "next"],
+  key: ["\u552F\u4E00\u952E", "\u53BB\u91CD\u952E", "\u552F\u4E00\u6807\u8BC6", "key", "uniquekey"]
+};
+var columns = Object.keys(aliases);
+var keyPart = external_exports.enum(["owner", "week", "taskId"]);
+var id = external_exports.string().regex(/^[A-Za-z_][A-Za-z0-9_-]{0,63}$/);
+var settings = external_exports.object({
+  version: external_exports.literal(1),
+  pageId: id.optional(),
+  resourceId: id.optional(),
+  tableId: id.optional(),
+  fields: external_exports.object(Object.fromEntries(columns.map((c) => [c, id.optional()]))).strict().optional(),
+  key: external_exports.array(keyPart).min(1).max(3).refine((k) => k.includes("taskId") && new Set(k).size === k.length).default(["owner", "week", "taskId"]),
+  separator: external_exports.string().regex(/^ *[|/:#_-] *$/).max(8).optional(),
+  routes: external_exports.array(external_exports.object({ system: short, directory: directory2, prefix: short.optional() }).strict()).max(32).default([]),
+  statuses: external_exports.object({ active: short, blocked: short, delivered: short, accepted: short }).strict().optional()
+}).strict();
+function declaration(project) {
+  const rules = project.aiRules;
+  if (!rules) return;
+  if (rules.version !== 1) throw Error("\u65E0\u6CD5\u8BC6\u522B\u9879\u76EE AI \u5199\u5165\u89C4\u5219\u7248\u672C\u3002");
+  const lines = String(rules.instructions ?? "").split(/\r?\n/).filter((line2) => /^\s*Keeper\s*[:：]/iu.test(line2));
+  if (!lines.length) return;
+  if (lines.length === 1) {
+    try {
+      return settings.parse(JSON.parse(lines[0].replace(/^\s*Keeper\s*[:：]/iu, "")));
+    } catch {
+    }
+  }
+  throw Error("\u8BF7\u68C0\u67E5\u9879\u76EE AI \u5199\u5165\u8BF4\u660E\u4E2D\u7684 Keeper \u58F0\u660E\uFF0C\u53EA\u80FD\u6709\u4E00\u884C\u6709\u6548\u7684\u7248\u672C 1 JSON\u3002");
+}
+var label = (s) => normalized(s).replace(/\s+/gu, "");
+var taskName = (s) => /^(?:任务智能表格|任务(?:跟踪|管理)?表格?|任务台账|tasks?|tasktracker)$/iu.test(label(s));
+function mapping(table2, spec) {
+  const fields3 = {};
+  for (const c of columns) {
+    const pinned = spec?.fields?.[c];
+    const matches = table2.fields.filter((f) => pinned ? f.id === pinned : aliases[c].some((a) => label(a) === label(f.title)));
+    if (matches.length !== 1) continue;
+    const [field2] = matches;
+    if (c === "knowledge" ? field2.type !== "pageLink" : !["text", "longText"].includes(field2.type) && !(c === "status" && field2.type === "select")) continue;
+    if (!id.safeParse(field2.id).success || ["constructor", "prototype", "__proto__"].includes(field2.id)) continue;
+    fields3[c] = field2.id;
+  }
+  return fields3;
+}
+function mappedRows(table2, fields3) {
+  return table2.records.map((row) => {
+    const task = { id: row.id };
+    for (const c of columns) {
+      const v = row.values[fields3[c]];
+      if (c === "knowledge") {
+        if (v != null && (!Array.isArray(v) || v.some((x) => typeof x !== "string"))) throw Error("\u5173\u8054\u77E5\u8BC6\u9875\u9762\u5B57\u6BB5\u683C\u5F0F\u4E0D\u517C\u5BB9\u3002");
+        task.knowledge = v ?? [];
+      } else {
+        if (v != null && typeof v !== "string") throw Error("\u9879\u76EE\u4EFB\u52A1\u5B57\u6BB5\u542B\u975E\u6587\u672C\u503C\uFF0C\u8BF7\u6838\u5BF9\u5B57\u6BB5\u6620\u5C04\u3002");
+        task[c] = v ?? "";
+      }
+    }
+    return task;
+  });
+}
+function rowKey(config2, row) {
+  const values = config2.key.map((c) => row[c].trim());
+  if (values.some((v) => !v || values.length > 1 && !["-", "_"].includes(config2.separator) && v.includes(config2.separator)))
+    throw Error("\u4EFB\u52A1\u552F\u4E00\u952E\u4E0D\u5B8C\u6574\u6216\u542B\u5206\u9694\u7B26\u3002");
+  return values.join(config2.separator);
+}
+function inferSeparator(policy, rows) {
+  if (policy.separator || policy.key.length === 1) return policy.separator ?? " | ";
+  const samples = rows.filter((row) => row.key && policy.key.every((k) => row[k]));
+  if (!samples.length) return " | ";
+  const separator = [" | ", "|", "/", " / ", ":", " : ", "#", "_", "-"].find((sep6) => samples.every((row) => policy.key.map((k) => row[k].trim()).join(sep6) === row.key));
+  if (!separator) throw Error("\u4EFB\u52A1\u552F\u4E00\u952E\u4E0E\u9879\u76EE\u58F0\u660E\u4E0D\u4E00\u81F4\uFF0C\u8BF7\u6838\u5BF9\u5B57\u6BB5\u987A\u5E8F\u548C\u5206\u9694\u7B26\u3002");
+  return separator;
+}
+function referenceIssues(project, page, resource) {
+  const issues = [];
+  const typed = page.kind === "smartTable";
+  if (typed && project.aiRules?.requireSummary && !page.summary?.trim()) issues.push("\u7F3A\u5C11\u6458\u8981");
+  try {
+    const route = placement(project, {
+      page,
+      title: page.title,
+      kinds: [typed ? "smartTable" : "document"],
+      tracker: resource.name,
+      resource
+    });
+    if (!typed && route.summaryRequired && !page.summary?.trim()) issues.push("\u7F3A\u5C11\u6458\u8981");
+  } catch {
+    issues.push("\u76EE\u5F55\u6216\u524D\u7F00\u4E0E\u9879\u76EE\u89C4\u5219\u51B2\u7A81");
+  }
+  return issues;
+}
+function discoverTracker(project, selected2) {
+  const spec = declaration(project);
+  const policy = spec ?? settings.parse({ version: 1 });
+  const candidates = [];
+  let reserved = !!spec || project.aiRules?.placements?.some((r) => r.kind === "smartTable" && taskName(r.prefix));
+  for (const resource of project.resources) {
+    if (resource.type !== "smartTable" || resource.archived) continue;
+    const refs = project.pages.filter((p) => !p.archived && (p.resourceId === resource.id || p.blocks?.some((b) => b.type === "smartTable" && b.resourceId === resource.id)));
+    const managed = refs.some((p) => p.blocks?.some((b) => b.id === "pdk_tracking" && b.resourceId === resource.id));
+    if (!spec && (managed || resource.smartTable?.tables?.some((t) => t.id === "events" && t.fields.some((f) => f.id === "historyHash")))) continue;
+    if (taskName(resource.name) || refs.some((p) => taskName(p.title))) reserved = true;
+    for (const table2 of resource.smartTable?.tables ?? []) {
+      const fields3 = mapping(table2, spec);
+      const count = new Set(Object.values(fields3)).size;
+      if (spec?.resourceId && resource.id !== spec.resourceId || spec?.tableId && table2.id !== spec.tableId) continue;
+      if (taskName(table2.title) && count >= 3 || fields3.taskId && (fields3.key || fields3.week || fields3.knowledge) || count === columns.length) reserved = true;
+      if (selected2 && selected2 !== resource.id) continue;
+      if (count !== columns.length || !Array.isArray(table2.records)) continue;
+      const references = refs.map((page) => ({ page, issues: referenceIssues(project, page, resource) }));
+      let primary = references.filter((r) => spec?.pageId ? spec.pageId === r.page.id : !r.issues.length);
+      if (!spec?.pageId && !primary.length && refs.length === 1) primary = references;
+      if (spec?.pageId && !primary.length) continue;
+      if (primary.length !== 1) throw Error("\u9879\u76EE\u4EFB\u52A1\u8868\u6CA1\u6709\u552F\u4E00\u53EF\u7528\u7684\u9875\u9762\u5165\u53E3\uFF0C\u8BF7\u5728 Keeper \u58F0\u660E\u6307\u5B9A pageId\u3002");
+      const pageId = primary[0].page.id;
+      const referenceIds = refs.map((p) => p.id);
+      const blockers = references.filter((r) => r.issues.length).map(({ page, issues }) => ({
+        pageId: page.id,
+        title: page.title,
+        issues
+      }));
+      const rows = mappedRows(table2, fields3);
+      const tracker = {
+        tableId: table2.id,
+        fields: fields3,
+        key: policy.key,
+        separator: inferSeparator(policy, rows),
+        policy: hash([policy, columns.map((c) => {
+          const f = table2.fields.find((f2) => f2.id === fields3[c]);
+          return [f.id, f.type, f.options];
+        })])
+      };
+      candidates.push({ pageId, referenceIds, resourceId: resource.id, tracker, policy, rows, table: table2, blockers });
+    }
+  }
+  if (candidates.length > 1) throw Error("\u9879\u76EE\u6709\u591A\u4E2A\u4EFB\u52A1\u8868\u5019\u9009\uFF0C\u8BF7\u5728 Keeper \u58F0\u660E\u6307\u5B9A resourceId \u548C tableId\u3002");
+  if (!candidates.length && reserved) throw Error("\u9879\u76EE\u6307\u5B9A\u6216\u5DF2\u6709\u4EFB\u52A1\u8868\uFF0C\u4F46\u627E\u4E0D\u5230\u517C\u5BB9\u7684\u5B57\u6BB5\u548C\u9875\u9762\u3002\u8BF7\u6838\u5BF9\u6620\u5C04\uFF0C\u672A\u521B\u5EFA\u7B2C\u4E8C\u5957\u8868\u3002");
+  return candidates[0];
+}
+function trackerData(project, target) {
+  const found = discoverTracker(project, target.resourceId);
+  if (!target.tracker || project.id !== target.projectId || !found || found.pageId !== target.pageId || hash(found.tracker) !== hash(target.tracker)) throw Error("\u9879\u76EE\u4EFB\u52A1\u8868\u6216\u89C4\u5219\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u65B0\u6838\u5BF9\u7ED1\u5B9A\u3002");
+  return found;
+}
+function pagePath(project, pageId) {
+  return ancestors(project.pages, pageId);
+}
+function calendar(at) {
+  const day2 = new Date(Date.parse(at) + 8 * 36e5).toISOString().slice(0, 10);
+  const date3 = new Date(day2);
+  date3.setUTCDate(date3.getUTCDate() + 4 - (date3.getUTCDay() || 7));
+  const year = date3.getUTCFullYear();
+  const n = Math.floor((date3.getTime() - Date.UTC(year, 0, 1)) / 6048e5) + 1;
+  return { day: day2, week: `${year}-W${String(n).padStart(2, "0")}`, weekMonth: date3.toISOString().slice(0, 7) };
+}
+
+// src/development/tracker-history.ts
+var labels = {
+  development: "\u5F00\u53D1",
+  research: "\u8C03\u7814",
+  fix: "\u4FEE\u590D",
+  test: "\u6D4B\u8BD5",
+  delivery: "\u4EA4\u4ED8",
+  blocker: "\u963B\u585E",
+  decision: "\u51B3\u7B56",
+  acceptance: "\u9A8C\u6536",
+  correction: "\u66F4\u6B63"
+};
+var line = (s) => s.replace(/\\r\\n|\\n|\\u000[ad]|\s+/gu, " ").trim();
+var clip = (s, n = 300) => s.length <= n ? s : s.slice(0, n - 1).replace(/[\uD800-\uDBFF]$/, "") + "\u2026";
+var signature = (value) => hash(value).slice(0, 20);
+var actorId = ({ actor }) => signature([actor.authProvider, actor.userId ?? actor.nickname]);
+var taskState = (row) => signature([row.id, row.key, row.owner, row.week, row.taskId, row.task, row.status, row.next, row.knowledge]);
+function fingerprint(snapshot2, key, { id: id3, at, ...data2 }) {
+  return signature([actorId(snapshot2), key, data2]);
+}
+function appendResult(snapshot2, row, event, confirmed) {
+  const { scope: scope3, rationale, impact } = event.knowledge ?? {};
+  const values = {
+    \u7ED3\u8BBA: event.summary,
+    \u8303\u56F4: scope3,
+    \u8BE6\u60C5: event.details,
+    \u4F9D\u636E\u4E0E\u53D6\u820D: rationale,
+    \u5F71\u54CD: impact,
+    \u9A8C\u6536\u6807\u51C6: event.criteria,
+    \u5B9E\u73B0: event.current,
+    \u9A8C\u8BC1: event.verification,
+    \u8BC1\u636E: event.evidence.join(" \xB7 "),
+    \u4EA4\u4ED8: event.artifacts.map((a) => [a.name, a.version, a.reference].join(" ")).join(" \xB7 "),
+    \u963B\u585E: event.blocker || (event.kind === "blocker" ? event.summary : ""),
+    \u4E0B\u4E00\u6B65: event.next,
+    \u66F4\u6B63: event.corrects
+  };
+  const body2 = [
+    `\u3010${calendar(event.at).day} \xB7 ${labels[event.kind]}\u3011${line(event.task)}`,
+    ...Object.entries(values).filter(([, v]) => v).map(([k, v]) => k + "\u3000" + line(v))
+  ].join("\n");
+  const meta = [
+    event.id,
+    event.at,
+    event.kind,
+    actorId(snapshot2),
+    fingerprint(snapshot2, row.key, event),
+    taskState(row),
+    Number(confirmed)
+  ].join(" ");
+  const result = [row.result, body2 + `
+\u3014Keeper ${meta} ${signature([row.id, row.key, body2, meta])}\u3015`].filter(Boolean).join("\n\n");
+  if (result.length > 32767) throw Error("\u4EFB\u52A1\u7ED3\u679C\u63A5\u8FD1\u5355\u5143\u683C\u4E0A\u9650\uFF0C\u8BF7\u5148\u6838\u5BF9\u5F52\u6863\u65B9\u5F0F\u3002\u672A\u622A\u65AD\u65E7\u8BB0\u5F55\u3002");
+  return result;
+}
+function history(row) {
+  const pattern = /^【\d{4}-\d\d-\d\d · [^】\n]+】[^\n]*\n(?:[\p{L}]{2,8}　[^\n]*\n)+〔Keeper ([\w.-]+) ([\dT:.Z-]+) ([a-z]+) ([a-f0-9]{20}) ([a-f0-9]{20}) ([a-f0-9]{20}) ([01]) ([a-f0-9]{20})〕$/gmu;
+  const entries = [];
+  let end = 0, manual = "";
+  for (const m of row.result.matchAll(pattern)) {
+    const [all, id3, at, kind, author, digest2, state, confirmed, check2] = m;
+    const body2 = all.slice(0, all.lastIndexOf("\n"));
+    if (!Number.isFinite(Date.parse(at)) || !Object.hasOwn(labels, kind) || signature([row.id, row.key, body2, m.slice(1, 8).join(" ")]) !== check2) continue;
+    manual += row.result.slice(end, m.index);
+    end = m.index + all.length;
+    const parts2 = body2.split("\n");
+    const value = (key) => parts2.find((s) => s.startsWith(key + "\u3000"))?.slice(key.length + 1) ?? "";
+    entries.push({
+      id: id3,
+      at,
+      kind,
+      author,
+      digest: digest2,
+      state,
+      confirmed: confirmed === "1",
+      ...calendar(at),
+      summary: value("\u7ED3\u8BBA"),
+      details: value("\u8BE6\u60C5"),
+      verification: value("\u9A8C\u8BC1"),
+      evidence: value("\u8BC1\u636E"),
+      blocker: value("\u963B\u585E"),
+      next: value("\u4E0B\u4E00\u6B65"),
+      corrects: value("\u66F4\u6B63"),
+      artifacts: value("\u4EA4\u4ED8"),
+      current: value("\u5B9E\u73B0"),
+      criteria: value("\u9A8C\u6536\u6807\u51C6"),
+      scope: value("\u8303\u56F4"),
+      rationale: value("\u4F9D\u636E\u4E0E\u53D6\u820D"),
+      impact: value("\u5F71\u54CD")
+    });
+  }
+  manual += row.result.slice(end);
+  return { entries, manual: manual.trim(), damaged: manual.includes("\u3014Keeper ") };
+}
+function weekRange(week) {
+  if (!/^\d{4}-W\d\d$/.test(week)) return;
+  const date3 = /* @__PURE__ */ new Date(week.slice(0, 4) + "-01-04");
+  date3.setUTCDate(5 - (date3.getUTCDay() || 7) + 7 * (Number(week.slice(-2)) - 1));
+  const monday = date3.toISOString().slice(0, 10);
+  if (calendar(monday).week !== week) return;
+  date3.setUTCDate(date3.getUTCDate() + 6);
+  return { monday, sunday: date3.toISOString().slice(0, 10), weekMonth: calendar(monday).weekMonth };
+}
+function projectReport(snapshot2, target, filter) {
+  const { rows, tracker } = trackerData(snapshot2.project, target);
+  if (filter.featureOnly && !target.knowledgePageId) throw Error("\u5F53\u524D\u7ED1\u5B9A\u8986\u76D6\u9879\u76EE\u4EFB\u52A1\u8868\uFF0C\u8BF7\u6309\u4EFB\u52A1\u53F7\u6216\u6210\u5458\u7B5B\u9009\u3002");
+  let unknownDateCount = 0, damagedCount = 0;
+  const tasks = [];
+  for (const row of rows) {
+    if (filter.taskId && row.taskId !== filter.taskId || filter.member && row.owner !== filter.member || filter.featureOnly && !row.knowledge.includes(target.knowledgePageId)) continue;
+    const { entries, manual, damaged } = history(row);
+    if (damaged) damagedCount++;
+    const range = weekRange(row.week);
+    const includeWeek = range && (!filter.from || range.sunday >= filter.from) && (!filter.to || range.monday <= filter.to);
+    const undated = Boolean(manual || !entries.length);
+    if (undated && !range) unknownDateCount++;
+    const includeManual = undated && (includeWeek || !filter.from && !filter.to);
+    const selected2 = entries.filter((e) => (!filter.from || e.day >= filter.from) && (!filter.to || e.day <= filter.to)).sort((a, b) => b.at.localeCompare(a.at));
+    if (!includeManual && !selected2.length) continue;
+    const effective = selected2.find((e) => !e.corrects);
+    const current = entries.filter((e) => !e.corrects).sort((a, b) => b.at.localeCompare(a.at))[0];
+    const corrections2 = new Map(entries.filter((e) => e.corrects).map((e) => [e.corrects, e]));
+    const corrected = (id3) => {
+      const seen = /* @__PURE__ */ new Set();
+      let correction = corrections2.get(id3);
+      while (correction && corrections2.has(correction.id) && !seen.has(correction.id)) {
+        seen.add(correction.id);
+        correction = corrections2.get(correction.id);
+      }
+      return correction;
+    };
+    tasks.push({
+      rowId: row.id,
+      key: clip(row.key),
+      taskId: clip(row.taskId),
+      task: clip(row.task),
+      owner: clip(row.owner),
+      week: row.week,
+      weekMonth: range?.weekMonth,
+      knowledge: row.knowledge,
+      currentStatus: clip(row.status),
+      next: clip(row.next),
+      latestInPeriod: effective?.summary,
+      currentBlocker: current?.blocker,
+      latestCorrectedSummary: effective && corrected(effective.id)?.summary,
+      ...includeManual && { undatedResult: clip(manual, 1600), datePrecision: range ? "week" : "unknown" },
+      entries: selected2.map(({ author, digest: digest2, state, ...e }) => {
+        const c = corrected(e.id);
+        const previous = e.current && !e.corrects ? entries.filter((p) => p.current && !p.corrects && p.at < e.at).sort((a, b) => b.at.localeCompare(a.at))[0] : void 0;
+        return { ...e, implementation: e.current && !e.corrects ? {
+          previousEventId: previous?.id ?? null,
+          before: previous?.current ?? null,
+          after: e.current,
+          truncated: false
+        } : void 0, correctedBy: c?.id, correction: c && { summary: c.summary, at: c.at, verification: c.verification, evidence: c.evidence } };
+      })
+    });
+  }
+  tasks.sort((a, b) => b.week.localeCompare(a.week) || (b.entries[0]?.at ?? "").localeCompare(a.entries[0]?.at ?? ""));
+  const count = tasks.reduce((n, t) => n + t.entries.length, 0);
+  const corrections = tasks.reduce((n, t) => n + t.entries.filter((e) => e.corrects).length, 0);
+  const offset = filter.offset ?? 0;
+  const page = tasks.slice(offset, offset + 12);
+  while (page.length > 1 && Buffer.byteLength(JSON.stringify(page)) > 300 * 1024) page.pop();
+  return {
+    revision: snapshot2.project.revision,
+    resourceId: target.resourceId,
+    tableId: tracker.tableId,
+    timezone: "Asia/Shanghai",
+    taskCount: tasks.length,
+    eventCount: count,
+    correctionCount: corrections,
+    milestoneCount: count - corrections,
+    coverage: "\u6309\u4E0A\u6D77\u65E5\u671F\u7B5B\u9009\uFF0C\u5468\u5F52\u5468\u56DB\u6240\u5728\u6708\u3002\u4EC5\u6709\u5468\u6B21\u7684\u539F\u6587\u6309\u5468\u4EA4\u96C6\u5217\u4E3A\u672A\u5B9A\u65E5\u8D44\u6599\uFF0C\u4E0D\u8BA1\u4E3A\u5DF2\u9A8C\u8BC1\u4E8B\u4EF6\u3002\u5F53\u524D\u72B6\u6001\u4E0D\u4EE3\u8868\u5386\u53F2\u72B6\u6001\u3002",
+    unknownDateCount,
+    damagedCount,
+    tasks: page,
+    nextOffset: offset + page.length < tasks.length ? offset + page.length : null
+  };
+}
+
+// src/development/tracker-pages.ts
+var same = (a, b) => hash(a) === hash(b);
+var periodic = (path) => path.some((s) => /^(周报|月报|季报|季度报告|年报|周总结|月总结|季度总结|年度总结)$/.test(s));
+var md = (s, n = 300) => clip(line(s), n).replace(/[\\[\]*_~`<>]/gu, "\\$&");
+function documentPage(project, id3) {
+  const page = project.pages.find((p) => p.id === id3);
+  if (!page || page.archived || page.kind && page.kind !== "document" || !Array.isArray(page.blocks))
+    throw Error("\u5173\u8054\u77E5\u8BC6\u9875\u4E0D\u5B58\u5728\u3001\u5DF2\u5F52\u6863\u6216\u4E0D\u662F\u666E\u901A\u6587\u6863\uFF0C\u8BF7\u6838\u5BF9\u539F\u4EF6\u3002");
+  pagePath(project, id3);
+  return page;
+}
+function knowledgeContext(project, id3) {
+  let path;
+  const page = project.pages.find((p) => p.id === id3);
+  const summary2 = clip(page?.summary ?? "");
+  try {
+    documentPage(project, id3);
+    path = pagePath(project, id3);
+    if (periodic(path) || declaredDirectory(project, path)) throw Error();
+    placement(project, {
+      page,
+      title: page.title,
+      kinds: page.blocks.some((b) => b.type === "diagram") ? ["document", "graph"] : ["document"]
+    });
+    return { pageId: id3, path, summary: summary2 };
+  } catch {
+    return { pageId: id3, path: path ?? null, summary: summary2, issue: "\u539F\u77E5\u8BC6\u9875\u4E0D\u53EF\u7528\u6216\u4E0E\u9879\u76EE\u76EE\u5F55\u89C4\u5219\u51B2\u7A81\uFF0C\u8BF7\u6838\u5BF9\u539F\u4EF6\u3002" };
+  }
+}
+function resolveKnowledge(project, data2, target, event, linked) {
+  const k = event.knowledge;
+  if (!k && !target.knowledgePageId && !linked.length) return;
+  const { system, title } = k ?? {};
+  let directory3 = k?.directory;
+  const routes = data2.policy.routes;
+  const routeOptions = routes.filter((r) => (!system || normalized(r.system) === normalized(system)) && (!directory3 || same(r.directory, directory3)));
+  let id3 = k?.pageId ?? target.knowledgePageId;
+  if (target.knowledgePageId && id3 !== target.knowledgePageId) throw Error("\u77E5\u8BC6\u9875\u4E0E\u5F53\u524D\u6A21\u5757\u7ED1\u5B9A\u4E0D\u4E00\u81F4\u3002");
+  if (!id3 && !title) {
+    if (linked.length > 1) throw Error("\u4EFB\u52A1\u5173\u8054\u591A\u4E2A\u77E5\u8BC6\u9875\uFF0C\u8BF7\u6307\u5B9A\u672C\u6B21\u66F4\u65B0\u7684 pageId\u3002");
+    id3 = linked[0];
+  }
+  const names = titleVariants(project, title ?? event.task, ["page", "document"]);
+  for (const route2 of routeOptions) if (route2.prefix) names.add(normalized(route2.prefix + (title ?? event.task)));
+  if (!id3) {
+    const matches = project.pages.filter((p) => names.has(normalized(p.title)));
+    if (matches.length > 1) throw Error("\u6709\u591A\u4E2A\u540C\u540D\u77E5\u8BC6\u9875\uFF0C\u8BF7\u6309\u539F\u9875\u9762 ID \u6307\u5B9A\u3002");
+    if (matches.length) id3 = matches[0].id;
+    else if (project.pages.some((p) => [...names].some((t) => stem(t) === stem(p.title))))
+      throw Error("\u5DF2\u6709\u76F8\u4F3C\u77E5\u8BC6\u9875\uFF0C\u8BF7\u6838\u5BF9\u539F\u9875\u9762\uFF0C\u4E0D\u80FD\u53E6\u5EFA\u526F\u672C\u3002");
+    else if (linked.length) throw Error("\u5F53\u524D\u4EFB\u52A1\u5DF2\u6709\u77E5\u8BC6\u9875\uFF0C\u8BF7\u6309\u539F\u9875\u9762 ID \u6838\u5BF9\u5F52\u5C5E\u3002");
+  }
+  const page = id3 && documentPage(project, id3);
+  if (page) {
+    if (title && !names.has(normalized(page.title))) throw Error("\u77E5\u8BC6\u9875\u6807\u9898\u4E0E\u539F\u4EF6\u4E0D\u4E00\u81F4\u3002");
+    if (data2.referenceIds.includes(page.id)) throw Error("\u4EFB\u52A1\u8868\u9875\u9762\u4E0D\u80FD\u4F5C\u4E3A\u77E5\u8BC6\u9875\u9762\u3002");
+    const path = pagePath(project, page.id).slice(0, -1);
+    if (directory3 && !same(directory3, path)) throw Error("\u77E5\u8BC6\u9875\u4E0E\u6307\u5B9A\u76EE\u5F55\u4E0D\u7B26\u3002");
+    directory3 = path;
+  }
+  let base2 = page?.title ?? title ?? event.task;
+  if (routes.length) {
+    const choices = routeOptions.filter((r) => (!directory3 || same(directory3, r.directory)) && (!page || !r.prefix || base2.startsWith(r.prefix)));
+    if (choices.length !== 1) throw Error("\u8BF7\u6309\u9879\u76EE\u58F0\u660E\u6307\u5B9A\u552F\u4E00\u77E5\u8BC6\u5F52\u5C5E\u7CFB\u7EDF\u548C\u76EE\u5F55\u3002");
+    const rule = choices[0];
+    directory3 = rule.directory;
+    if (rule.prefix && !base2.startsWith(rule.prefix)) base2 = rule.prefix + base2;
+  } else if (system) {
+    if (!directory3) {
+      const paths = new Set((project.aiRules?.placements ?? []).filter((r) => r.kind === "document" && r.path?.split("/")[0] === system).map((r) => r.path));
+      if (paths.size !== 1) throw Error("\u6B64\u7CFB\u7EDF\u672A\u552F\u4E00\u6307\u5B9A\u77E5\u8BC6\u76EE\u5F55\uFF0C\u8BF7\u63D0\u4F9B\u5B8C\u6574\u76EE\u5F55\u6216\u5DF2\u6709\u9875\u9762 ID\u3002");
+      directory3 = [...paths][0].split("/");
+    }
+    if (directory3[0] !== system) throw Error("\u6307\u5B9A\u7684\u7CFB\u7EDF\u4E0E\u77E5\u8BC6\u76EE\u5F55\u4E0D\u4E00\u81F4\u3002");
+  }
+  if (!page && !directory3 && !project.aiRules?.placements?.some((r) => r.kind === "document" && r.path))
+    throw Error("\u65B0\u77E5\u8BC6\u9875\u9700\u8981\u660E\u786E\u7684\u6240\u5C5E\u76EE\u5F55\u3002");
+  const route = placement(project, {
+    title: base2,
+    page: page || void 0,
+    directory: directory3,
+    kinds: page?.blocks.some((b) => b.type === "diagram") ? ["document", "graph"] : ["document"]
+  });
+  if (periodic(route.path) || !route.path.length || declaredDirectory(project, [...route.path, route.title]))
+    throw Error("\u7814\u53D1\u77E5\u8BC6\u4E0D\u80FD\u8986\u76D6\u76EE\u5F55\u6216\u5468\u671F\u62A5\u544A\uFF0C\u8BF7\u6307\u5B9A\u4E3B\u8D23\u7CFB\u7EDF\u7684\u77E5\u8BC6\u9875\u3002");
+  const pageId = id3 || stableId2("page", project.id, route.parentId, normalized(route.title));
+  if (!page && project.pages.some((p) => p.id === pageId || stem(p.title) === stem(route.title)))
+    throw Error("\u5DF2\u6709\u540C\u540D\u3001\u79FB\u4F4D\u6216\u5F52\u6863\u77E5\u8BC6\u9875\uFF0C\u8BF7\u6838\u5BF9\u539F\u4EF6\u3002");
+  return { ...route, pageId };
+}
+function hasBacklink(page, target, row) {
+  const ref = target.tracker.tableId + " / " + row.id + "\uFF09";
+  return page?.blocks.some((b) => b.type === "pageLink" && b.pageId === target.pageId) && page.blocks.some((b) => b.type === "markdown" && b.content.includes(ref) && b.content.includes(md(row.key)));
+}
+var stamp = /\n\n\[keeper-([a-f0-9]{20})-(\d+)-([a-f0-9]{20})\]: #$/u;
+var suffix = /(?:^|\n)【研发动态】[^\n]*$/u;
+var summaryId = "pdk_rollup";
+var knowledgeId = (target, row) => stableId2("note", target.resourceId, target.tracker.tableId, row.owner, row.taskId);
+function pageSteps(snapshot2, target, data2, row, event, route, reasons) {
+  const { project } = snapshot2;
+  const steps = [...route?.steps ?? []];
+  const view = { ...project, pages: project.pages.concat(steps.map((s) => s.args)) };
+  const created = new Map(steps.map((s) => [s.args.id, s.args]));
+  const at = Date.parse(event.at);
+  const author = actorId(snapshot2);
+  const affected = /* @__PURE__ */ new Map();
+  function ancestorsOf(childId) {
+    const path = pagePath(view, childId);
+    let child = view.pages.find((p) => p.id === childId);
+    for (let i = 1; i < path.length; i++) {
+      const parent = documentPage(view, child.parentId);
+      if (!affected.has(parent.id)) affected.set(parent.id, /* @__PURE__ */ new Set());
+      affected.get(parent.id).add(child.id);
+      child = parent;
+    }
+  }
+  function link3(page, dest) {
+    if (page.blocks.some((b) => b.type === "pageLink" && b.pageId === dest)) return;
+    const id3 = stableId2("link", page.id, dest);
+    if (page.blocks.some((b) => b.id === id3)) throw Error("\u65E2\u6709\u77E5\u8BC6\u53CD\u94FE\u5DF2\u6539\u53D8\uFF0C\u8BF7\u68C0\u67E5\u3002");
+    if (created.has(page.id)) page.blocks.push({ type: "pageLink", id: id3, pageId: dest });
+    else steps.push({ action: "block.add", args: { id: id3, pageId: page.id, type: "pageLink", targetPageId: dest } });
+  }
+  function update(page, id3, body2, summaryText) {
+    const matches = page.blocks.filter((b) => b.id === id3);
+    const old = matches[0];
+    if (matches.length > 1 || old && old.type !== "markdown") throw Error("\u77E5\u8BC6\u9875\u6216\u76EE\u5F55\u7684\u53D7\u7BA1\u5757\u6709\u51B2\u7A81\u3002");
+    const previous = page.summary ?? "";
+    const marker2 = stamp.exec(old?.content ?? "");
+    const tail = previous.match(suffix)?.[0]?.trim() ?? "";
+    if (old) {
+      if (!marker2 || signature([old.content.slice(0, marker2.index), tail]) !== marker2[3])
+        reasons.push("\u77E5\u8BC6\u6458\u8981\u6216\u76EE\u5F55\u603B\u7ED3\u5DF2\u6709\u4EBA\u5DE5\u4FEE\u6539");
+      if (marker2 && Number(marker2[2]) > at) {
+        if (id3 !== summaryId && !old.content.includes(data2.table.id + " / " + row.id))
+          throw Error("\u77E5\u8BC6\u9875\u5DF2\u6709\u8F83\u65B0\u7684\u52A8\u6001\uFF0C\u4E0D\u80FD\u56DE\u9000\u6458\u8981\uFF0C\u8BF7\u6838\u5BF9\u539F\u4EFB\u52A1\u884C\u3002");
+        return;
+      }
+      if (marker2 && marker2[1] !== author) reasons.push("\u66F4\u65B0\u5176\u4ED6\u6210\u5458\u7EF4\u62A4\u7684\u6458\u8981");
+    } else if (tail) reasons.push("\u73B0\u6709\u9875\u9762\u5DF2\u6709\u5176\u4ED6\u7814\u53D1\u6458\u8981");
+    if (page.updatedBy && page.updatedBy !== snapshot2.actor.nickname)
+      reasons.push("\u66F4\u65B0\u5176\u4ED6\u6210\u5458\u6700\u8FD1\u7EF4\u62A4\u7684\u9875\u9762");
+    const dynamic = "\u3010\u7814\u53D1\u52A8\u6001\u3011" + clip(line(summaryText), 240);
+    const summary2 = [previous.replace(suffix, ""), dynamic].filter(Boolean).join("\n");
+    if (summary2.length > 1e3) throw Error("\u4EBA\u5DE5\u6458\u8981\u4E0E\u7814\u53D1\u52A8\u6001\u5408\u8BA1\u8FC7\u957F\uFF0C\u5DF2\u4FDD\u7559\u539F\u6587\u3002");
+    const content = body2 + `
+
+[keeper-${author}-${at}-${signature([body2, dynamic])}]: #`;
+    if (created.has(page.id)) {
+      page.summary = summary2;
+      page.blocks.push({ type: "markdown", id: id3, content });
+      return;
+    }
+    if (previous !== summary2) steps.push({ action: "page.update", args: { pageId: page.id, patch: { summary: summary2 } } });
+    if (!old) steps.push({ action: "block.add", args: { pageId: page.id, type: "markdown", id: id3, content } });
+    else if (old.content !== content)
+      steps.push({ action: "block.update", args: { pageId: page.id, blockId: id3, patch: { content } } });
+  }
+  if (route) {
+    if (!view.pages.some((p) => p.id === route.pageId)) {
+      const args = { id: route.pageId, parentId: route.parentId, title: route.title, blocks: [] };
+      view.pages.push(args);
+      created.set(args.id, args);
+      steps.push({ action: "page.create", args });
+    }
+    const page = documentPage(view, route.pageId);
+    const k = event.knowledge;
+    const records = data2.rows.filter((r) => r.id !== row.id && r.owner === row.owner && r.taskId === row.taskId && r.knowledge.includes(page.id)).concat(row);
+    const references = records.map((r) => `- ${md(r.key)} \uFF08${data2.table.id} / ${r.id}\uFF09`);
+    const prior = records.flatMap((r) => history(r).entries).filter((e) => !e.corrects && e.at < event.at).sort((a, b) => b.at.localeCompare(a.at));
+    const current = event.current || prior.find((e) => e.current)?.current;
+    const scope3 = k?.scope || prior.find((e) => e.scope)?.scope;
+    const rationale = k?.rationale || prior.find((e) => e.rationale)?.rationale;
+    const impact = k?.impact || prior.find((e) => e.impact)?.impact;
+    const sections = [
+      `## ${md(row.task)}`,
+      current && md(current, 1600),
+      scope3 && "\u9002\u7528\u8303\u56F4\u3000" + md(scope3, 800),
+      rationale && "\u4F9D\u636E\u4E0E\u53D6\u820D\u3000" + md(rationale, 1100),
+      impact && "\u5F71\u54CD\u3000" + md(impact, 800),
+      "\u6700\u8FD1\u53D8\u66F4\u3000" + md(event.summary),
+      "\u9A8C\u8BC1\u3000" + md(event.verification, 600),
+      "\u8BC1\u636E\u3000" + md(event.evidence.join(" \xB7 "), 900),
+      event.blocker && "\u963B\u585E\u3000" + md(event.blocker),
+      event.next && "\u4E0B\u4E00\u6B65\u3000" + md(event.next),
+      "\u5173\u8054\u4EFB\u52A1\u884C\n" + references.join("\n")
+    ];
+    const body2 = sections.filter(Boolean).join("\n\n");
+    update(page, knowledgeId(target, row), body2, row.task + " \xB7 " + (current || event.summary));
+    link3(page, target.pageId);
+    ancestorsOf(page.id);
+  }
+  for (const pageId of row.knowledge) {
+    if (route?.pageId === pageId) continue;
+    const page = documentPage(view, pageId);
+    if (hasBacklink(page, target, row)) continue;
+    placement(view, { page, title: page.title, kinds: ["document"] });
+    if (data2.referenceIds.includes(pageId) || periodic(pagePath(view, pageId)) || declaredDirectory(view, pagePath(view, pageId)))
+      throw Error("\u5DF2\u6709\u4EFB\u52A1\u5173\u8054\u5305\u542B\u975E\u77E5\u8BC6\u9875\u9762\uFF0C\u8BF7\u6838\u5BF9\u5173\u8054\u3002");
+    reasons.push("\u4E3A\u5176\u4ED6\u5173\u8054\u77E5\u8BC6\u9875\u8865\u5145\u4EFB\u52A1\u53CD\u94FE");
+    link3(page, target.pageId);
+    const ref = data2.table.id + " / " + row.id;
+    if (!page.blocks.some((b) => b.type === "markdown" && b.content.includes(ref))) {
+      const blockId = stableId2("ref", pageId, target.resourceId, data2.table.id, row.id);
+      if (page.blocks.some((b) => b.id === blockId)) throw Error("\u5DF2\u6709\u4EFB\u52A1\u53CD\u94FE\u88AB\u66F4\u6539\uFF0C\u8BF7\u6838\u5BF9\u3002");
+      steps.push({ action: "block.add", args: {
+        pageId,
+        type: "markdown",
+        id: blockId,
+        content: `\u5173\u8054\u4EFB\u52A1\u3000${md(row.key)} \uFF08${ref}\uFF09`
+      } });
+    }
+    ancestorsOf(page.id);
+  }
+  for (const pageId of data2.referenceIds) ancestorsOf(pageId);
+  for (const [id3, children] of affected) {
+    const page = documentPage(view, id3);
+    placement(view, { page, title: page.title, kinds: ["document"] });
+    const links = view.pages.filter((p) => !p.archived && p.parentId === id3).sort((a, b) => Number(children.has(b.id)) - Number(children.has(a.id))).slice(0, 24).map((p) => `[[${p.id}|${line(p.title).replace(/[[\]|]/gu, " ")}]]`);
+    const changed = view.pages.filter((p) => children.has(p.id)).map((p) => p.title).join("\u3001");
+    const text = `${changed} \xB7 ${row.taskId} \xB7 ${row.status} \xB7 ${event.summary}`;
+    const body2 = [
+      `## \u5F53\u524D\u7ED3\u8BBA
+
+${md(page.title)} \u4E0B\u7684 ${md(changed)} \u66F4\u65B0\u4E86 ${md(row.task)}\uFF08${md(row.status)}\uFF09\u3002`,
+      `## \u6700\u8FD1\u53D8\u66F4
+
+${event.corrects ? "\u66F4\u6B63\u5386\u53F2\u8BB0\u5F55 \xB7 " : ""}${md(event.summary, 180)} \xB7 ${md(event.verification, 120)}`,
+      `## \u98CE\u9669\u4E0E\u963B\u585E
+
+${md(event.blocker || (event.kind === "blocker" ? event.summary : "\u672C\u6B21\u672A\u62A5\u544A\u65B0\u589E\u963B\u585E"), 160)}`,
+      `## \u4E0B\u4E00\u6B65
+
+${md(event.next || row.next || "\u5C1A\u672A\u8BB0\u5F55", 160)}`,
+      `## \u5B50\u9875\u9762
+
+${links.join(" \xB7 ")}`
+    ].join("\n\n");
+    update(page, summaryId, body2, text);
+  }
+  return steps;
+}
+
+// src/development/tracker-plan.ts
+function identify(data2, parts2) {
+  const key = rowKey(data2.tracker, parts2);
+  const matches = data2.rows.filter((r) => normalized(r.key) === normalized(key) || data2.tracker.key.every((k) => normalized(parts2[k]) === normalized(r[k])));
+  if (matches.length > 1) throw Error("\u9879\u76EE\u5185\u5B58\u5728\u91CD\u590D\u4EFB\u52A1\u552F\u4E00\u952E\uFF0C\u8BF7\u5148\u6838\u5BF9\u539F\u884C\u3002");
+  const row = matches[0];
+  if (row && (row.key !== key || data2.tracker.key.some((k) => row[k] !== parts2[k])))
+    throw Error("\u4EFB\u52A1\u552F\u4E00\u952E\u4E0E\u5B57\u6BB5\u4E0D\u4E00\u81F4\uFF0C\u8BF7\u5148\u6838\u5BF9\u539F\u884C\u3002");
+  return { row, key };
+}
+function taskStatus(data2, event, prior) {
+  const map = data2.policy.statuses ?? { active: "\u8FDB\u884C\u4E2D", blocked: "\u963B\u585E\u4E2D", delivered: "\u5F85\u9A8C\u6536", accepted: "\u5DF2\u9A8C\u6536" };
+  const status = event.kind === "acceptance" ? map.accepted : event.blocker || event.kind === "blocker" ? map.blocked : event.kind === "delivery" ? map.delivered : event.status || prior?.status || map.active;
+  if (event.kind !== "acceptance" && event.status && (event.status === map.accepted || /已验收|验收通过|通过验收|验收完成|accepted/iu.test(event.status)))
+    throw Error("\u53EA\u6709\u771F\u5B9E\u9A8C\u6536\u8BB0\u5F55\u53EF\u4EE5\u5199\u5165\u9A8C\u6536\u72B6\u6001\u3002");
+  const field2 = data2.table.fields.find((f) => f.id === data2.tracker.fields.status);
+  if (field2.type === "select" && !field2.options?.includes(status)) throw Error("\u8BF7\u5728\u9879\u76EE\u58F0\u660E\u4E2D\u6620\u5C04\u5DF2\u6709\u7684\u4EFB\u52A1\u72B6\u6001\u9009\u9879\u3002");
+  return prior?.status === map.accepted ? prior.status : status;
+}
+function previousWeek(data2, owner2, week, taskId) {
+  const rows = data2.rows.filter((r) => r.owner === owner2 && r.taskId === taskId && r.week < week).sort((a, b) => b.week.localeCompare(a.week));
+  if (rows.length && rows[0].week === rows[1]?.week) throw Error("\u4E0A\u4E00\u5468\u671F\u6709\u91CD\u590D\u4EFB\u52A1\uFF0C\u8BF7\u5148\u6838\u5BF9\u3002");
+  return rows[0];
+}
+function projectProgress(snapshot2, target, event, confirmed) {
+  const { project, actor } = snapshot2;
+  const data2 = trackerData(project, target);
+  const { tracker, rows, blockers } = data2;
+  const reasons = [];
+  const { week } = calendar(event.at);
+  const { taskId, corrects } = event;
+  const parts2 = { owner: actor.nickname, taskId, week };
+  if (event.kind === "correction" && !corrects) throw Error("\u66F4\u6B63\u8BB0\u5F55\u5FC5\u987B\u6307\u5411\u539F\u4E8B\u4EF6\u3002");
+  const sources = corrects ? rows.filter((r) => r.taskId === taskId && history(r).entries.some((e) => e.id === corrects)) : [];
+  if (corrects && sources.length !== 1) throw Error("\u65E0\u6CD5\u552F\u4E00\u5B9A\u4F4D\u540C\u4E00\u4EFB\u52A1\u7684\u539F\u8BB0\u5F55\u3002");
+  const { row: prior, key } = identify(data2, sources[0] ?? parts2);
+  const id3 = prior?.id ?? stableId2("task", project.id, target.resourceId, tracker.tableId, key);
+  if (rows.filter((r) => r.id === id3).length !== Number(!!prior)) throw Error("\u539F\u4EFB\u52A1\u884C ID \u51B2\u7A81\uFF0C\u8BF7\u6838\u5BF9\u624B\u52A8\u4FEE\u6539\u3002");
+  const parsed = prior && history(prior);
+  const entries = parsed?.entries ?? [];
+  if (parsed?.damaged) throw Error("\u539F\u4EFB\u52A1\u7684\u8BB0\u5F55\u5DF2\u6539\u53D8\uFF0C\u8BF7\u6838\u5BF9\u4E8B\u4EF6\u5185\u5BB9\u53CA\u552F\u4E00\u952E\u3002");
+  const last = entries.at(-1);
+  const existing = entries.find((e) => e.id === event.id);
+  const digest2 = fingerprint(snapshot2, key, event);
+  if (rows.some((r) => r.id !== id3 && r.result.includes("\u3014Keeper " + event.id + " ")) || existing && existing.digest !== digest2) throw Error("\u76F8\u540C\u4E8B\u4EF6 ID \u5DF2\u7528\u4E8E\u5176\u4ED6\u4EFB\u52A1\u6216\u5185\u5BB9\u3002");
+  if (prior && (existing || !corrects && last?.digest === digest2 && !["decision", "acceptance"].includes(event.kind))) {
+    if (last?.state !== taskState(prior)) throw Error("\u8BB0\u5F55\u5DF2\u5B58\u5728\u4F46\u4EFB\u52A1\u884C\u5DF2\u6539\u53D8\uFF0C\u8BF7\u6838\u5BF9\u3002");
+    for (const pageId of prior.knowledge) {
+      const page = project.pages.find((p) => !p.archived && p.id === pageId);
+      if (!hasBacklink(page, target, prior))
+        throw Error("\u4EFB\u52A1\u5DF2\u5B58\u5728\u4F46\u77E5\u8BC6\u53CD\u94FE\u4E0D\u5B8C\u6574\uFF0C\u8BF7\u5148\u6838\u5BF9\u3002");
+    }
+    return { steps: [], reasons, duplicate: true, duplicateOf: existing ? void 0 : last.id };
+  }
+  if (blockers.length) throw Error("\u4EFB\u52A1\u8868\u5F15\u7528\u9875\u4E0D\u7B26\u5408\u9879\u76EE\u89C4\u5219\uFF0C\u5DF2\u6682\u5B58\u3002\u8BF7\u7528 development_context \u67E5\u770B blockers \u5E76\u4FEE\u590D\u540E\u91CD\u8BD5\u3002");
+  if (corrects && entries.some((e) => e.corrects === corrects)) throw Error("\u6B64\u4E8B\u4EF6\u5DF2\u6709\u66F4\u6B63\uFF0C\u8BF7\u5F15\u7528\u6700\u540E\u4E00\u6761\u66F4\u6B63\u3002");
+  if (prior && (prior.owner !== actor.nickname || last && last.author !== actorId(snapshot2)))
+    reasons.push("\u66F4\u65B0\u5176\u4ED6\u6210\u5458\u8D1F\u8D23\u6216\u7EF4\u62A4\u7684\u4EFB\u52A1");
+  if (prior && last && last.state !== taskState(prior)) reasons.push("\u4EFB\u52A1\u5B57\u6BB5\u5DF2\u7531\u4EBA\u5DE5\u4FEE\u6539");
+  const stale = !!corrects || entries.some((e) => !e.corrects && Date.parse(e.at) > Date.parse(event.at));
+  const source = prior ?? previousWeek(data2, actor.nickname, week, taskId);
+  if (!source && rows.some((r) => r.owner === actor.nickname && normalized(r.task) === normalized(event.task) && (r.week === week || /^TASK-[A-F0-9]{10}$/.test(event.taskId))))
+    throw Error("\u9879\u76EE\u5DF2\u6709\u540C\u540D\u4EFB\u52A1\uFF0C\u8BF7\u6838\u5BF9\u5E76\u590D\u7528\u5176\u4EFB\u52A1 ID\u3002");
+  const links = source?.knowledge ?? [];
+  const route = stale ? void 0 : resolveKnowledge(project, data2, target, event, links);
+  const knowledge = [.../* @__PURE__ */ new Set([...prior?.knowledge ?? [], ...route ? [route.pageId] : []])];
+  if (knowledge.length > 50) throw Error("\u5173\u8054\u9875\u9762\u6570\u91CF\u8D85\u8FC7\u8868\u683C\u9650\u5236\u3002");
+  const row = prior ? { ...prior } : {
+    ...parts2,
+    id: id3,
+    key,
+    task: source?.task || event.task,
+    result: "",
+    next: "",
+    status: "",
+    knowledge
+  };
+  if (!stale) {
+    row.knowledge = knowledge;
+    row.status = taskStatus(data2, event, prior);
+    if (event.next) row.next = event.next;
+    if (source && source.task && normalized(source.task) !== normalized(event.task))
+      reasons.push("\u4EFB\u52A1\u6807\u9898\u4E0E\u5DF2\u6709\u8BB0\u5F55\u4E0D\u4E00\u81F4");
+    if (prior && !last && (prior.next && prior.next !== row.next || prior.status && prior.status !== row.status))
+      reasons.push("\u66F4\u65B0\u4EBA\u5DE5\u7EF4\u62A4\u7684\u72B6\u6001\u6216\u4E0B\u4E00\u6B65");
+  }
+  row.result = appendResult(snapshot2, row, event, confirmed);
+  const values = {};
+  for (const col of Object.keys(tracker.fields)) {
+    if (!prior || hash(row[col]) !== hash(prior[col])) values[tracker.fields[col]] = row[col];
+  }
+  const tableId = tracker.tableId;
+  const operation = prior ? { type: "record:update", tableId, recordId: id3, values } : { type: "record:add", tableId, record: { id: id3, values } };
+  const steps = pageSteps(snapshot2, target, data2, row, event, route, reasons);
+  const proof = captureProof(project, row, steps);
+  steps.push({ action: "smartTable.edit", args: { resourceId: target.resourceId, operations: [operation] } });
+  if (steps.length > 64) throw Error("\u672C\u6B21\u6D89\u53CA\u7684\u76EE\u5F55\u8D85\u8FC7\u539F\u5B50\u6279\u6B21\u4E0A\u9650\uFF0C\u672A\u62C6\u5206\u5199\u5165\u3002");
+  return { steps, reasons: [...new Set(reasons)], proof };
+}
+var identity = (page) => hash([page.title, page.parentId ?? null, page.summary ?? ""]);
+var blockHash = (block) => hash([block.type, block.type === "pageLink" ? block.pageId : block.content]);
+var rowHash = (row) => hash([taskState(row), row.result]);
+function captureProof(project, row, steps) {
+  const pages = /* @__PURE__ */ new Map();
+  for (const { action, args } of steps) {
+    const a = args;
+    const id3 = action === "page.create" ? a.id : a.pageId;
+    if (!pages.has(id3)) {
+      const page2 = action === "page.create" ? a : project.pages.find((p) => p.id === id3);
+      pages.set(id3, { ...page2, blocks: action === "page.create" ? page2.blocks : [] });
+    }
+    const page = pages.get(id3);
+    if (action === "page.update") page.summary = a.patch.summary;
+    if (action === "block.add") page.blocks.push({ ...a, pageId: a.targetPageId });
+    if (action === "block.update") page.blocks.push({ type: "markdown", id: a.blockId, content: a.patch.content });
+  }
+  return { rowId: row.id, rowHash: rowHash(row), pages: [...pages.values()].map((p) => ({
+    id: p.id,
+    identity: identity(p),
+    blocks: p.blocks.map((b) => [b.id, blockHash(b)])
+  })) };
+}
+function verifyProgress(snapshot2, target, proof, revision) {
+  const { project } = snapshot2;
+  const data2 = trackerData(project, target);
+  const row = data2.rows.find((r) => r.id === proof.rowId);
+  if (project.revision < revision || !row || identify(data2, row).row !== row || rowHash(row) !== proof.rowHash)
+    throw Error("\u4EFB\u52A1\u5199\u5165\u540E\u56DE\u8BFB\u4E0D\u4E00\u81F4\uFF0C\u8BF7\u6838\u5BF9\u4EFB\u52A1\u884C\uFF0C\u672A\u786E\u8BA4\u540C\u6B65\u3002");
+  for (const expected of proof.pages) {
+    const page = project.pages.find((p) => p.id === expected.id && !p.archived);
+    if (!page || identity(page) !== expected.identity || expected.blocks.some(([id3, digest2]) => !page.blocks.some((b) => b.id === id3 && blockHash(b) === digest2)))
+      throw Error("\u77E5\u8BC6\u6216\u7236\u9875\u6458\u8981\u56DE\u8BFB\u4E0D\u4E00\u81F4\uFF0C\u672A\u786E\u8BA4\u540C\u6B65\u3002");
+  }
+  for (const id3 of row.knowledge) {
+    const page = project.pages.find((p) => p.id === id3 && !p.archived);
+    if (!hasBacklink(page, target, row))
+      throw Error("\u77E5\u8BC6\u9875\u4E0E\u4EFB\u52A1\u884C\u53CC\u5411\u5173\u8054\u56DE\u8BFB\u4E0D\u4E00\u81F4\uFF0C\u672A\u786E\u8BA4\u540C\u6B65\u3002");
+  }
+}
+function projectContext(snapshot2, target, taskId) {
+  const { project } = snapshot2;
+  const { tracker, rows, policy, blockers } = trackerData(project, target);
+  const selected2 = rows.filter((r) => (!taskId || r.taskId === taskId) && (!target.knowledgePageId || r.knowledge.includes(target.knowledgePageId))).sort((a, b) => b.week.localeCompare(a.week) || Number(b.owner === snapshot2.actor.nickname) - Number(a.owner === snapshot2.actor.nickname));
+  const slice = selected2.slice(0, 12);
+  const events = slice.flatMap((row) => history(row).entries.map((e) => ({
+    eventId: e.id,
+    at: e.at,
+    taskId: row.taskId,
+    actor: row.owner,
+    kind: e.kind,
+    summary: e.summary,
+    verification: clip(e.verification),
+    evidence: clip(e.evidence, 600),
+    corrects: e.corrects,
+    artifacts: clip(e.artifacts)
+  }))).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 8);
+  return {
+    mode: "project",
+    module: target.module,
+    pageId: target.pageId,
+    resourceId: target.resourceId,
+    revision: project.revision,
+    tableId: tracker.tableId,
+    fields: tracker.fields,
+    key: tracker.key,
+    separator: tracker.separator,
+    blockers,
+    routes: policy.routes.length ? policy.routes : project.aiRules?.placements?.filter(
+      (p) => p.kind === "document" && !periodic((p.path ?? "").split("/"))
+    ),
+    statuses: policy.statuses,
+    knowledgePageId: target.knowledgePageId,
+    taskCount: selected2.length,
+    tasks: slice.map((r) => ({
+      ...r,
+      result: r.result.replace(/\n〔Keeper [^\n]*〕/gu, "").slice(-1200),
+      next: clip(r.next),
+      pages: r.knowledge.map((id3) => knowledgeContext(project, id3))
+    })),
+    events
+  };
+}
+
 // src/development/plan.ts
-var field = (id2, title, type = "text") => ({ id: id2, title, type });
-var link2 = (id2, title, tableId) => ({
-  id: id2,
+import { createHash as createHash10 } from "node:crypto";
+var field = (id3, title, type = "text") => ({ id: id3, title, type });
+var link2 = (id3, title, tableId) => ({
+  id: id3,
   title,
   type: "recordLink",
   recordLinkSettings: { tableId, multiple: false }
@@ -32645,8 +33436,8 @@ var kindLabels = {
   acceptance: "\u9A8C\u6536",
   correction: "\u66F4\u6B63"
 };
-function table(id2, title, fields3, hiddenFieldIds) {
-  return { id: id2, title, fields: fields3, views: [{ id: "grid", title: "\u8868\u683C", type: "grid", options: { hiddenFieldIds } }] };
+function table(id3, title, fields3, hiddenFieldIds) {
+  return { id: id3, title, fields: fields3, views: [{ id: "grid", title: "\u8868\u683C", type: "grid", options: { hiddenFieldIds } }] };
 }
 var definitions = [
   table(
@@ -32774,6 +33565,23 @@ function routeFor(snapshot2, target) {
 function resolveTarget(snapshot2, requested, options2) {
   const { project } = snapshot2;
   const target = { ...requested };
+  if (options2.bound && target.tracker) {
+    trackerData(project, target);
+    return target;
+  }
+  const projectTable = discoverTracker(project, options2.resourceId);
+  if (projectTable) {
+    if (options2.bound) throw Error("\u5DE5\u7A0B\u5DF2\u6709\u72EC\u7ACB\u7684\u4EFB\u52A1\u8868\uFF0C\u8BF7\u6838\u5BF9\u539F\u7ED1\u5B9A\uFF0C\u4E0D\u80FD\u81EA\u52A8\u5207\u6362\u3002");
+    const { pageId, resourceId, tracker } = projectTable;
+    if (target.parentPageId) throw Error("\u9879\u76EE\u6309\u77E5\u8BC6\u9875\u5F52\u5C5E\u89C4\u5219\u5B58\u653E\u8BB0\u5F55\uFF0C\u8BF7\u5728\u8BB0\u5F55\u65F6\u6307\u5B9A\u77E5\u8BC6\u76EE\u5F55\u3002");
+    if (options2.pageId && options2.pageId !== pageId) {
+      const page2 = project.pages.find((p) => p.id === options2.pageId);
+      if (!page2 || page2.archived || page2.kind && page2.kind !== "document") throw Error("\u627E\u4E0D\u5230\u6307\u5B9A\u7684\u77E5\u8BC6\u9875\u9762\u3002");
+      placement(project, { title: page2.title, kinds: ["document"], page: page2 });
+      target.knowledgePageId = page2.id;
+    }
+    return { ...target, pageId, resourceId, tracker };
+  }
   const pageNames = titleVariants(project, target.module, ["page", "document"]);
   const matches = project.pages.filter((p) => p.id === target.pageId || pageNames.has(normalized(p.title)));
   if (!matches.length && options2.joined) {
@@ -32814,6 +33622,8 @@ function resolveTarget(snapshot2, requested, options2) {
   if (resource) {
     if (!options2.resourceId && !options2.bound && !embedded.has(resource.id))
       throw Error("\u5DF2\u6709\u540C\u540D\u8D44\u6599\uFF0C\u65E0\u6CD5\u786E\u8BA4\u5C5E\u4E8E Keeper\uFF0C\u8BF7\u6838\u5BF9\u539F\u8D44\u6599 ID\u3002");
+    if (!embedded.has(resource.id) && !resource.smartTable?.tables?.some((t) => t.id === "events" && t.fields.some((f) => f.id === "historyHash")))
+      throw Error("\u4E0D\u80FD\u5728\u73B0\u6709\u975E Keeper \u667A\u80FD\u8868\u683C\u4E2D\u8FFD\u52A0\u5F00\u53D1\u8DDF\u8E2A\u8868\uFF0C\u8BF7\u6838\u5BF9\u9879\u76EE\u4EFB\u52A1\u5B57\u6BB5\u3002");
     target.resourceId = resource.id;
   }
   if (target.pageId !== requested.pageId || !options2.resourceId && resource && !options2.bound && !options2.pageId)
@@ -32821,6 +33631,10 @@ function resolveTarget(snapshot2, requested, options2) {
   return target;
 }
 function assertAutomaticTarget(snapshot2, target) {
+  if (target.tracker) {
+    trackerData(snapshot2.project, target);
+    return;
+  }
   const { page, resource, tables } = locate(snapshot2, target);
   const { pages, resources } = snapshot2.project;
   const name = normalized;
@@ -32863,8 +33677,8 @@ function assertAutomaticTarget(snapshot2, target) {
     const matches = tables.filter((t) => t.id === spec.id);
     const table2 = matches[0];
     if (matches.length !== 1 || !Array.isArray(table2.records) || spec.fields.some((field2) => {
-      const columns = table2.fields.filter((f) => f.id === field2.id);
-      return columns.length !== 1 || field2.recordLinkSettings && columns[0].recordLinkSettings?.multiple !== false;
+      const columns2 = table2.fields.filter((f) => f.id === field2.id);
+      return columns2.length !== 1 || field2.recordLinkSettings && columns2[0].recordLinkSettings?.multiple !== false;
     })) {
       throw Error("Keeper \u5F00\u53D1\u8DDF\u8E2A\u8868\u4E0D\u5B8C\u6574\u6216\u5173\u8054\u914D\u7F6E\u4E0D\u7B26\uFF0C\u65E0\u6CD5\u81EA\u52A8\u7ED1\u5B9A\u3002");
     }
@@ -32876,6 +33690,10 @@ function assertAutomaticTarget(snapshot2, target) {
   }
 }
 function setupPlan(snapshot2, target) {
+  if (target.tracker) {
+    trackerData(snapshot2.project, target);
+    return { steps: [], reasons: [] };
+  }
   const { page, blocks, resource, tables } = locate(snapshot2, target);
   const route = routeFor(snapshot2, target);
   const steps = [...route.steps];
@@ -32894,6 +33712,8 @@ function setupPlan(snapshot2, target) {
       }
     });
   }
+  if (resource && missing3.length && tables.some((t) => !definitions.some((d) => d.id === t.id)))
+    throw Error("\u4E0D\u80FD\u5728\u5DF2\u6709\u4E1A\u52A1\u8868\u4E2D\u8865\u5EFA Keeper \u6A21\u677F\u3002");
   if (missing3.length) {
     const operations = missing3.map((table2) => ({ type: "table:add", table: table2 }));
     operations.push({ type: "table:activate", tableId: resource?.smartTable.activeTableId ?? "tasks" });
@@ -32932,7 +33752,7 @@ function trackingData(snapshot2, target) {
   ) || !blocks.some((block) => block.id === historyHeading && block.type === "heading") || !definitions.every((spec) => tables.some((item) => item.id === spec.id))) {
     throw new Error("\u7ED1\u5B9A\u7684\u529F\u80FD\u9875\u6216\u5F00\u53D1\u8DDF\u8E2A\u8868\u4E0D\u5B8C\u6574\uFF0C\u8BF7\u91CD\u65B0\u68C0\u67E5\u7ED1\u5B9A\u3002");
   }
-  const rows = (id2) => tables.find((table2) => table2.id === id2).records;
+  const rows = (id3) => tables.find((table2) => table2.id === id3).records;
   return {
     page,
     blocks,
@@ -32942,8 +33762,8 @@ function trackingData(snapshot2, target) {
     artifacts: rows("artifacts")
   };
 }
-function sameActor(actor, name, id2) {
-  return actor.nickname === name && (actor.userId || "") === (id2 || "");
+function sameActor(actor, name, id3) {
+  return actor.nickname === name && (actor.userId || "") === (id3 || "");
 }
 var newest = (a, b) => (Date.parse(b.values.at) || 0) - (Date.parse(a.values.at) || 0);
 function sameTask(a, b) {
@@ -32968,25 +33788,25 @@ function eventLinks(events, artifacts) {
   }
   return { outputs, corrections };
 }
-var clip = (text, limit) => text.length <= limit ? text : text.slice(0, limit - 1) + "\u2026";
+var clip2 = (text, limit) => text.length <= limit ? text : text.slice(0, limit - 1) + "\u2026";
 var dayOf = (at) => new Date(Date.parse(at) + 8 * 36e5).toISOString().slice(0, 10);
 function appendHistory(steps, blocks, events, target, event, actor) {
   const lines = [dayOf(event.at), actor.nickname, kindLabels[event.kind], event.taskId, event.summary];
-  const line = "- " + clip(lines.map((text) => text.replace(/\s+/g, " ").trim()).join(" \xB7 "), 500).replace(/[\\[\]*_~`<>]/g, "\\$&");
+  const line2 = "- " + clip2(lines.map((text) => text.replace(/\s+/g, " ").trim()).join(" \xB7 "), 500).replace(/[\\[\]*_~`<>]/g, "\\$&");
   const last = events.find((row) => row.values.historyId)?.values;
   const tail = blocks.find((block) => block.id === last?.historyId && block.id.startsWith("pdk_log_"));
-  if (tail?.type === "markdown" && typeof tail.content === "string" && tail.content.length + line.length < 8e3 && hash2(tail.content) === last?.historyHash) {
-    const content = tail.content + "\n" + line;
+  if (tail?.type === "markdown" && typeof tail.content === "string" && tail.content.length + line2.length < 8e3 && hash2(tail.content) === last?.historyHash) {
+    const content = tail.content + "\n" + line2;
     steps.push({ action: "block.update", args: { pageId: target.pageId, blockId: tail.id, patch: { content } } });
     return { historyId: tail.id, historyHash: hash2(content) };
   }
   if (blocks.length >= 249) return {};
-  const id2 = stable("log", target.pageId, event.id);
-  if (blocks.some((block) => block.id === id2)) throw new Error("\u5F00\u53D1\u5386\u7A0B\u5DF2\u6709\u540C\u7F16\u53F7\u5185\u5BB9\uFF0C\u8BF7\u6838\u5BF9\u8BB0\u5F55\u3002");
-  steps.push({ action: "block.add", args: { pageId: target.pageId, id: id2, type: "markdown", content: line } });
-  return { historyId: id2, historyHash: hash2(line) };
+  const id3 = stable("log", target.pageId, event.id);
+  if (blocks.some((block) => block.id === id3)) throw new Error("\u5F00\u53D1\u5386\u7A0B\u5DF2\u6709\u540C\u7F16\u53F7\u5185\u5BB9\uFF0C\u8BF7\u6838\u5BF9\u8BB0\u5F55\u3002");
+  steps.push({ action: "block.add", args: { pageId: target.pageId, id: id3, type: "markdown", content: line2 } });
+  return { historyId: id3, historyHash: hash2(line2) };
 }
-function taskStatus(event, prior) {
+function taskStatus2(event, prior) {
   if (prior === "\u5DF2\u9A8C\u6536") return prior;
   if (event.blocker || event.kind === "blocker") return "\u963B\u585E\u4E2D";
   if (event.kind === "acceptance") return "\u5DF2\u9A8C\u6536";
@@ -32994,14 +33814,16 @@ function taskStatus(event, prior) {
   return "\u8FDB\u884C\u4E2D";
 }
 function progressPlan(snapshot2, target, event, confirmed) {
+  if (target.tracker) return projectProgress(snapshot2, target, event, confirmed);
+  if (discoverTracker(snapshot2.project)) throw Error("\u5DE5\u7A0B\u5DF2\u542F\u7528\u9879\u76EE\u4EFB\u52A1\u8868\uFF0C\u8BF7\u6838\u5BF9\u7ED1\u5B9A\u3002");
   routeFor(snapshot2, target);
   const { page, blocks, current, tasks, events, artifacts } = trackingData(snapshot2, target);
   const { actor } = snapshot2;
   const { module, pageId, resourceId } = target;
   const steps = [], reasons = [];
-  const { id: id2, at, kind, task, taskId, summary: summary2, details, verification, evidence, next: next2, blocker: blocker2, corrects } = event;
-  const eventRowId = stable("event", id2);
-  const fingerprint2 = (eventId2) => hash2(
+  const { id: id3, at, kind, task, taskId, summary: summary2, details, verification, evidence, next: next2, blocker: blocker2, corrects } = event;
+  const eventRowId = stable("event", id3);
+  const fingerprint3 = (eventId2) => hash2(
     pageId,
     actor.authProvider,
     actor.userId || actor.nickname,
@@ -33019,8 +33841,8 @@ function progressPlan(snapshot2, target, event, confirmed) {
     corrects ?? "",
     event.artifacts.map((item) => [item.name, item.version, item.reference])
   );
-  const digest2 = fingerprint2(id2);
-  const existing = events.filter((row) => row.id === eventRowId || row.values.eventId === id2);
+  const digest2 = fingerprint3(id3);
+  const existing = events.filter((row) => row.id === eventRowId || row.values.eventId === id3);
   if (existing.length) {
     if (existing.length !== 1 || existing[0].id !== eventRowId || existing[0].values.digest !== digest2) {
       throw new Error("\u8BB0\u5F55\u7F16\u53F7\u5DF2\u7528\u4E8E\u5176\u4ED6\u5185\u5BB9\uFF0C\u8BF7\u6838\u5BF9\u540E\u4F7F\u7528\u65B0\u7684\u7F16\u53F7\u3002");
@@ -33038,7 +33860,7 @@ function progressPlan(snapshot2, target, event, confirmed) {
   const prior = matches[0];
   const last = local.find((row) => row.values.taskId === taskId);
   const previous = last?.values;
-  if (prior && last && previous && !corrects && !["decision", "acceptance"].includes(kind) && typeof previous.eventId === "string" && last.id === stable("event", previous.eventId) && previous.taskLink?.length === 1 && previous.taskLink[0] === prior.id && sameActor(actor, previous.actor, previous.actorId) && previous.provider === actor.authProvider && (!event.current || current === event.current) && previous.digest === fingerprint2(previous.eventId)) {
+  if (prior && last && previous && !corrects && !["decision", "acceptance"].includes(kind) && typeof previous.eventId === "string" && last.id === stable("event", previous.eventId) && previous.taskLink?.length === 1 && previous.taskLink[0] === prior.id && sameActor(actor, previous.actor, previous.actorId) && previous.provider === actor.authProvider && (!event.current || current === event.current) && previous.digest === fingerprint3(previous.eventId)) {
     return { steps, reasons, duplicate: true, duplicateOf: previous.eventId };
   }
   const taskRowId = prior?.id ?? stable("task", pageId, taskId);
@@ -33057,7 +33879,7 @@ function progressPlan(snapshot2, target, event, confirmed) {
   const common = { at, day: dayOf(at), taskId, module, pageId };
   const author = { actor: actor.nickname, actorId: actor.userId ?? "", provider: actor.authProvider };
   const stale = Boolean(corrects) || prior && Date.parse(prior.values.at) > Date.parse(at);
-  const status = stale ? prior.values.status : taskStatus(event, prior?.values.status);
+  const status = stale ? prior.values.status : taskStatus2(event, prior?.values.status);
   const changes = { ...common, status, summary: summary2, next: next2, blocker: status === "\u963B\u585E\u4E2D" ? blocker2 || summary2 : "" };
   if (!prior) {
     operations.push({
@@ -33086,14 +33908,14 @@ function progressPlan(snapshot2, target, event, confirmed) {
     if (page.updatedBy && page.updatedBy !== actor.nickname) reasons.push("\u66F4\u65B0\u5176\u4ED6\u6210\u5458\u6700\u8FD1\u7EF4\u62A4\u7684\u529F\u80FD\u9875");
     steps.push({ action: "block.update", args: { pageId, blockId: currentId, patch: { content: event.current } } });
   }
-  const history = appendHistory(steps, blocks, local, target, event, actor);
+  const history2 = appendHistory(steps, blocks, local, target, event, actor);
   const eventValues = {
     ...common,
     ...author,
-    ...history,
+    ...history2,
     task,
     taskLink: [taskRowId],
-    eventId: id2,
+    eventId: id3,
     digest: digest2,
     kind,
     category: kindLabels[kind],
@@ -33111,7 +33933,7 @@ function progressPlan(snapshot2, target, event, confirmed) {
   operations.push({ type: "record:add", tableId: "events", record: { id: eventRowId, values: eventValues } });
   const outputs = /* @__PURE__ */ new Map();
   for (const { name, version: version2, reference } of event.artifacts) {
-    const artifactId = stable("artifact", id2, name, version2, reference);
+    const artifactId = stable("artifact", id3, name, version2, reference);
     if (artifacts.some((row) => row.id === artifactId)) throw new Error("\u4EA4\u4ED8\u6210\u679C\u7F16\u53F7\u5DF2\u4F7F\u7528\uFF0C\u8BF7\u6838\u5BF9\u539F\u8BB0\u5F55\u3002");
     outputs.set(artifactId, {
       id: artifactId,
@@ -33121,7 +33943,7 @@ function progressPlan(snapshot2, target, event, confirmed) {
         name,
         version: version2,
         reference,
-        eventId: id2,
+        eventId: id3,
         taskLink: [taskRowId],
         eventLink: [eventRowId]
       }
@@ -33132,10 +33954,11 @@ function progressPlan(snapshot2, target, event, confirmed) {
   return { steps, reasons };
 }
 function readContext(snapshot2, target, taskId) {
+  if (target.tracker) return projectContext(snapshot2, target, taskId);
   const { blocks, current, tasks, events, artifacts } = trackingData(snapshot2, target);
   const local = (row) => row.values.pageId === target.pageId && (!taskId || row.values.taskId === taskId);
   const { outputs, corrections } = eventLinks(events, artifacts);
-  const values = (row, keys) => Object.fromEntries(keys.map((key) => [key, clip(String(row.values[key] ?? ""), 400)]));
+  const values = (row, keys) => Object.fromEntries(keys.map((key) => [key, clip2(String(row.values[key] ?? ""), 400)]));
   const recent = (rows) => rows.filter(local).reverse().sort(newest);
   const records = recent(events);
   const manual = blocks.find((block) => block.id === "pdk_manual" && block.type === "markdown");
@@ -33144,8 +33967,8 @@ function readContext(snapshot2, target, taskId) {
     pageId: target.pageId,
     resourceId: target.resourceId,
     revision: snapshot2.project.revision,
-    current: clip(current, 3e3),
-    manual: clip(manual?.content ?? "", 2e3),
+    current: clip2(current, 3e3),
+    manual: clip2(manual?.content ?? "", 2e3),
     tasks: recent(tasks).slice(0, 12).map((row) => values(row, ["taskId", "task", "owner", "ownerId", "status", "summary", "blocker", "next", "at"])),
     events: records.slice(0, 8).map((row) => ({
       ...values(row, [
@@ -33171,6 +33994,7 @@ function readContext(snapshot2, target, taskId) {
 var trim = (value, limit = 500) => String(value ?? "").slice(0, limit);
 var groupKey = (row) => JSON.stringify([row.values.pageId, row.values.taskId, row.values.taskLink?.[0]]);
 function report(snapshot2, target, filter) {
+  if (target.tracker) return projectReport(snapshot2, target, filter);
   const { tasks, events, artifacts } = trackingData(snapshot2, target);
   const { outputs, corrections } = eventLinks(events, artifacts);
   const taskById = new Map(tasks.map((row) => [row.id, row]));
@@ -33702,16 +34526,16 @@ function createReview(launch = launchBrowser) {
 
 // src/development/service.ts
 var scope2 = { root: rootInput, module: short.optional() };
-var id = external_exports.string().regex(/^[A-Za-z_][A-Za-z0-9_-]{0,63}$/);
+var id2 = external_exports.string().regex(/^[A-Za-z_][A-Za-z0-9_-]{0,63}$/);
 var day = external_exports.string().date();
 var inputs = {
   development_bind: external_exports.object({
     root: rootInput,
-    projectId: id,
+    projectId: id2,
     module: short,
-    pageId: id.optional(),
-    resourceId: id.optional(),
-    parentPageId: id.optional(),
+    pageId: id2.optional(),
+    resourceId: id2.optional(),
+    parentPageId: id2.optional(),
     detach: external_exports.boolean().optional(),
     // Constraints from the current interactive MCP session. These fields can
     // never set the server URL, grant access or change the local profile.
@@ -33756,15 +34580,15 @@ var fields2 = (root, b) => ({
   \u670D\u52A1\u5668: b.origin,
   \u9879\u76EE\u7F16\u53F7: b.projectId,
   \u529F\u80FD\u6A21\u5757: b.module,
-  \u529F\u80FD\u9875\u9762: b.pageId,
+  ...b.tracker ? { \u4EFB\u52A1\u8868\u9875\u9762: b.pageId, \u9879\u76EE\u6570\u636E\u8868: b.tracker.tableId, \u552F\u4E00\u952E: b.tracker.key.join(b.tracker.separator) } : { \u529F\u80FD\u9875\u9762: b.pageId },
   \u667A\u80FD\u8868\u683C: b.resourceId,
   \u5199\u5165\u8EAB\u4EFD: b.actor.nickname + " \xB7 " + b.actor.authProvider + (b.actor.userId ? " \xB7 " + b.actor.userId : "\uFF08\u4EC5\u7F72\u540D\uFF09")
 });
 var receipt = (state, p, revision, result, duplicateOf) => {
-  const { at, id: id2, ...content } = p.event;
-  state.pending = state.pending.filter((i) => i.event.id !== id2);
-  state.receipts.push({ id: id2, contentHash: hash(content), turn: p.turn, key: p.key, revision, result, duplicateOf });
-  return { eventId: duplicateOf ?? id2, status: result, revision };
+  const { at, id: id3, ...content } = p.event;
+  state.pending = state.pending.filter((i) => i.event.id !== id3);
+  state.receipts.push({ id: id3, contentHash: hash(content), turn: p.turn, key: p.key, revision, result, duplicateOf });
+  return { eventId: duplicateOf ?? id3, status: result, revision };
 };
 var revisionOf = (s) => s.project.revision;
 function checkPreview(snapshot2, steps, expected) {
@@ -33829,6 +34653,7 @@ function createDevelopment(store = developmentStore(), online = withLuojian, rev
       projectId,
       module,
       parentPageId,
+      ...old?.tracker && { tracker: old.tracker, knowledgePageId: old.knowledgePageId },
       pageId: input.pageId ?? old?.pageId ?? "pdk_feature_" + hash([projectId, module]).slice(0, 20),
       resourceId: input.resourceId ?? old?.resourceId ?? "pdk_development"
     };
@@ -33898,6 +34723,11 @@ function createDevelopment(store = developmentStore(), online = withLuojian, rev
           module: target.module,
           pageId: target.pageId,
           resourceId: target.resourceId,
+          ...target.tracker && {
+            mode: "project",
+            tableId: target.tracker.tableId,
+            blockers: trackerData(snapshot2.project, target).blockers
+          },
           revision
         };
       }
@@ -33933,6 +34763,7 @@ function createDevelopment(store = developmentStore(), online = withLuojian, rev
         module: b2.module,
         pageId: b2.pageId,
         resourceId: b2.resourceId,
+        ...b2.tracker && { mode: "project", tableId: b2.tracker.tableId, knowledgePageId: b2.knowledgePageId },
         ...b2.automatic ? { automatic: true } : {}
       })),
       ...state.autoBindDisabled ? { autoBindDisabled: true } : {},
@@ -33940,15 +34771,36 @@ function createDevelopment(store = developmentStore(), online = withLuojian, rev
         eventId: p.event.id,
         taskId: p.event.taskId,
         module: byKey(state, p.key).module,
+        ...p.check && { awaitingReadback: true },
         reasons: p.reasons
       })),
-      recent: state.receipts.slice(-8).map(({ id: id2, duplicateOf, revision, result }) => ({ id: duplicateOf ?? id2, revision, result }))
+      recent: state.receipts.slice(-8).map(({ id: id3, duplicateOf, revision, result }) => ({ id: duplicateOf ?? id3, revision, result }))
     };
     if ((await readMode()).hookEnabled === false)
       return { ...local, paused: true };
     if (input.localOnly || !state.bindings.length || !input.module && state.bindings.length > 1) return local;
     const b = choose(state, input.module);
     return online(b.projectId, b, async ({ snapshot: snapshot2 }) => ({ ...local, ...readContext(snapshot2, b, input.taskId) }));
+  }
+  function checked(snapshot2, b, p) {
+    if (!p.check) return false;
+    if (!p.check.applied && !trackerData(snapshot2.project, b).rows.some((r) => r.result.includes("\u3014Keeper " + p.event.id + " ")))
+      return false;
+    verifyProgress(snapshot2, b, p.check.proof, p.check.revision);
+    return true;
+  }
+  async function commitProgress(client, b, p, plan, guard) {
+    if (plan.duplicate) return revisionOf(client.snapshot);
+    const rev = await client.commit(plan.steps, p.event.id, async () => {
+      await guard?.();
+      if (plan.proof) p.check = { proof: plan.proof, revision: revisionOf(client.snapshot) + 1, applied: false };
+    });
+    if (plan.proof) {
+      p.check = { proof: plan.proof, revision: rev, applied: true };
+      p.reasons = [];
+      await online(b.projectId, b, async (current) => verifyProgress(current.snapshot, b, plan.proof, rev));
+    }
+    return rev;
   }
   async function submit(root, eventId2) {
     return store.access(
@@ -33964,6 +34816,11 @@ function createDevelopment(store = developmentStore(), online = withLuojian, rev
           try {
             const policy = await readMode();
             if (policy.hookEnabled === false) throw Error("\u540E\u53F0\u540C\u6B65\u5DF2\u5173\u95ED\u3002");
+            if (p.check) {
+              const revision = await online(b.projectId, b, async (client) => checked(client.snapshot, b, p) ? revisionOf(client.snapshot) : void 0);
+              if (revision !== void 0) return receipt(state, p, revision, "saved");
+              delete p.check;
+            }
             p.reasons = reviewReasons(p.event, p.review, policy.easyMode);
             if (p.reasons.length) return { eventId: eventId2, status: "review_required", reasons: p.reasons };
             const guard = () => requireMode(policy);
@@ -33974,7 +34831,7 @@ function createDevelopment(store = developmentStore(), online = withLuojian, rev
                 return { eventId: eventId2, status: "review_required", reasons: p.reasons };
               }
               await guard();
-              const rev = plan.duplicate ? revisionOf(client.snapshot) : await client.commit(plan.steps, eventId2, guard);
+              const rev = await commitProgress(client, b, p, plan, guard);
               return receipt(state, p, rev, "saved", plan.duplicateOf);
             });
           } catch (error2) {
@@ -33988,29 +34845,51 @@ function createDevelopment(store = developmentStore(), online = withLuojian, rev
   }
   async function record2(input) {
     const root = await boundRoot(input.root);
-    const { progress, turn = "", milestone, needsReview = false } = input;
+    const { progress: supplied, turn = "", milestone, needsReview = false } = input;
+    const binding = choose(await store.read(root), input.module);
+    if (!binding.tracker && (!supplied.taskId || supplied.knowledge || supplied.status || supplied.criteria))
+      throw Error("\u9ED8\u8BA4\u6A21\u677F\u9700\u63D0\u4F9B taskId\uFF0C\u77E5\u8BC6\u5F52\u5C5E\u548C\u9879\u76EE\u5B57\u6BB5\u4EC5\u7528\u4E8E\u9879\u76EE\u4EFB\u52A1\u8868\u3002");
+    const progress = { ...supplied, taskId: supplied.taskId ?? "TASK-" + hash([binding.projectId, normalized(supplied.task)]).slice(0, 10).toUpperCase() };
+    if (binding.tracker && (/^(无|暂无|无变化|待补充|无证据|none|n\/a|todo)$/iu.test(progress.summary) || progress.evidence.every((v) => /^(无|暂无|无证据|无变化|待补充|none|n\/a|todo|未知|同上)$/iu.test(v))))
+      throw Error("\u8BF7\u63D0\u4F9B\u5DF2\u8131\u654F\u7684\u5B9E\u8D28\u7ED3\u8BBA\u4E0E\u53EF\u6838\u5BF9\u8BC1\u636E\uFF0C\u4E0D\u8981\u63D0\u4EA4\u804A\u5929\u539F\u6587\u6216\u5360\u4F4D\u7B26\u3002");
     checkText(progress);
     if (progress.kind === "correction" && !progress.corrects) throw Error("\u66F4\u6B63\u8BB0\u5F55\u5FC5\u987B\u5F15\u7528\u539F\u8BB0\u5F55\u3002");
     if (progress.corrects && progress.kind !== "correction") throw Error("\u5F15\u7528\u539F\u8BB0\u5F55\u66F4\u6B63\u65F6\u8BF7\u4F7F\u7528 correction \u7C7B\u578B\u3002");
     if (progress.kind === "delivery" && !progress.artifacts.length) throw Error("\u4EA4\u4ED8\u9700\u8981\u6210\u679C\u5F15\u7528\u3002");
+    if (!supplied.taskId) {
+      const mode = await readMode();
+      if (mode.hookEnabled === false) throw Error("\u540E\u53F0\u540C\u6B65\u5DF2\u5173\u95ED\u3002");
+      const candidates = await online(
+        binding.projectId,
+        binding,
+        async ({ snapshot: snapshot2 }) => trackerData(snapshot2.project, binding).rows.filter((r) => r.owner === binding.actor.nickname && normalized(r.task) === normalized(progress.task)).map((r) => r.taskId)
+      ).catch(() => []);
+      const ids = [...new Set(candidates)];
+      if (ids.length > 1 || ids.length && !short.safeParse(ids[0]).success)
+        throw Error("\u5B58\u5728\u540C\u540D\u4EFB\u52A1\u6216\u4EFB\u52A1\u53F7\u4E0D\u5B8C\u6574\uFF0C\u8BF7\u660E\u786E\u539F\u4EFB\u52A1\u53F7\u3002");
+      if (ids.length) {
+        progress.taskId = ids[0];
+        checkText(progress);
+      }
+    }
     const pending = await store.access(
       root,
       async (state) => {
         const b = choose(state, input.module);
+        if (b.generation !== binding.generation) throw Error("\u672C\u5730\u7ED1\u5B9A\u5DF2\u53D8\u5316\u3002");
+        const at = (/* @__PURE__ */ new Date()).toISOString();
         const policy = await readMode();
         if (policy.hookEnabled === false) throw Error("\u540E\u53F0\u540C\u6B65\u5DF2\u5173\u95ED\u3002");
-        const id2 = "dev_" + hash([b.key, b.actor.userId || b.actor.nickname, progress.taskId, milestone || turn || hash(progress)]).slice(
-          0,
-          36
-        );
-        const prior = state.receipts.find((r) => r.id === id2);
+        const stage = milestone || turn || (b.tracker ? hash([calendar(at).week, progress]) : hash(progress));
+        const id3 = "dev_" + hash([b.key, b.actor.userId || b.actor.nickname, progress.taskId, stage]).slice(0, 36);
+        const prior = state.receipts.find((r) => r.id === id3);
         if (prior) {
           if (prior.contentHash !== hash(progress)) throw Error("\u540C\u4E00\u9636\u6BB5\u5DF2\u63D0\u4EA4\u5176\u4ED6\u5185\u5BB9\uFF0C\u8BF7\u660E\u786E\u65B0\u9636\u6BB5\u6216\u8FFD\u52A0\u66F4\u6B63\u3002");
-          return { id: prior.duplicateOf ?? id2, status: prior.result, revision: prior.revision };
+          return { id: prior.duplicateOf ?? id3, status: prior.result, revision: prior.revision };
         }
-        const existing = state.pending.find((p) => p.event.id === id2);
+        const existing = state.pending.find((p) => p.event.id === id3);
         if (existing) {
-          const { id: _id, at, ...rest } = existing.event;
+          const { id: _id, at: at2, ...rest } = existing.event;
           if (hash(rest) !== hash(progress)) throw Error("\u540C\u4E00\u9636\u6BB5\u5DF2\u6709\u5F85\u53D1\u5185\u5BB9\uFF0C\u8BF7\u5148\u5904\u7406\u3002");
           if (needsReview && !existing.review) {
             existing.review = true;
@@ -34018,7 +34897,7 @@ function createDevelopment(store = developmentStore(), online = withLuojian, rev
           }
         } else {
           if (state.pending.length >= 100) throw Error("\u5F85\u5904\u7406\u8BB0\u5F55\u5DF2\u8FBE 100 \u6761\uFF0C\u8BF7\u5904\u7406\u540E\u91CD\u8BD5\u3002");
-          const event = { ...progress, id: id2, at: (/* @__PURE__ */ new Date()).toISOString() };
+          const event = { ...progress, id: id3, at };
           state.pending.push({
             event,
             key: b.key,
@@ -34027,7 +34906,7 @@ function createDevelopment(store = developmentStore(), online = withLuojian, rev
             reasons: reviewReasons(event, needsReview, policy.easyMode)
           });
         }
-        return { id: id2 };
+        return { id: id3 };
       },
       true
     );
@@ -34042,9 +34921,33 @@ function createDevelopment(store = developmentStore(), online = withLuojian, rev
     const b = byKey(state, pending.key);
     const event = pending.event;
     const preview = await online(b.projectId, b, async ({ snapshot: snapshot2 }) => {
-      const plan = progressPlan(snapshot2, b, event, true);
-      return { plan, revision: revisionOf(snapshot2), digest: hash([revisionOf(snapshot2), plan.steps]) };
+      try {
+        const plan = checked(snapshot2, b, pending) ? { steps: [], reasons: [], duplicate: true } : progressPlan(snapshot2, b, event, true);
+        return { plan, revision: revisionOf(snapshot2), digest: hash([revisionOf(snapshot2), plan.steps]) };
+      } catch (error2) {
+        if (!b.tracker) throw error2;
+        return { unavailable: true };
+      }
     });
+    if (preview.unavailable || !preview.plan) {
+      return review.open({
+        title: "\u6838\u5BF9\u672C\u5730\u5F85\u53D1\u8BB0\u5F55",
+        description: "\u65E0\u6CD5\u751F\u6210\u5B89\u5168\u5199\u5165\u8BA1\u5212\u6216\u6838\u5B9E\u56DE\u6267\u3002\u53EF\u4FDD\u7559\u8BB0\u5F55\u7A0D\u540E\u91CD\u8BD5\uFF0C\u6216\u4EC5\u79FB\u9664\u672C\u5730\u5F85\u53D1\u9879\u3002\u8BF7\u5148\u6838\u5BF9\u8FDC\u7AEF\u662F\u5426\u5DF2\u4FDD\u5B58\u3002",
+        fields: { ...fields2(root, b), \u4EFB\u52A1: event.taskId + " \xB7 " + event.task, \u5DE5\u4F5C\u6458\u8981: event.summary },
+        accept: "\u4FDD\u7559\u5F85\u53D1",
+        cancel: "\u4EC5\u4E22\u5F03\u672C\u5730\u5F85\u53D1\u9879",
+        decide: async (keep) => {
+          if (keep) return "\u5DF2\u4FDD\u7559\u3002";
+          return store.access(root, async (current) => {
+            const p = current.pending.find((item) => item.event.id === event.id);
+            if (!p || hash(p) !== hash(pending) || byKey(current, p.key).generation !== b.generation)
+              throw Error("\u8BB0\u5F55\u5DF2\u53D8\u5316\u3002");
+            receipt(current, p, 0, "discarded");
+            return "\u5DF2\u79FB\u9664\u672C\u5730\u5F85\u53D1\u9879\uFF0C\u672A\u6539\u52A8\u8FDC\u7AEF\u3002";
+          }, true);
+        }
+      });
+    }
     if (preview.plan.duplicate)
       return store.access(
         root,
@@ -34086,7 +34989,13 @@ function createDevelopment(store = developmentStore(), online = withLuojian, rev
           return online(b.projectId, b, async (client) => {
             const plan = progressPlan(client.snapshot, b, event, true);
             checkPreview(client.snapshot, plan.steps, preview.digest);
-            const rev = await client.commit(plan.steps, event.id);
+            let rev;
+            try {
+              rev = await commitProgress(client, b, p, plan);
+            } catch (error2) {
+              if (p.check) return "\u672A\u80FD\u6838\u5B9E\u5199\u5165\uFF0C\u5DF2\u4FDD\u7559\u8BB0\u5F55\uFF0C\u8BF7\u6838\u5BF9\u56DE\u6267\u540E\u91CD\u8BD5\u3002";
+              throw error2;
+            }
             receipt(current, p, rev, "saved");
             return "\u5DF2\u4FDD\u5B58\u81F3\u7EDC\u7B80\u3002\u5DE5\u7A0B\u4FEE\u8BA2\u53F7 " + rev + "\u3002";
           });
@@ -34176,6 +35085,7 @@ async function developmentHook(input, store, readMode = createSettingsStore().re
   if (policy.hookEnabled === false) return {};
   const turn = typeof input.turn_id === "string" && input.turn_id ? hash([input.session_id, input.turn_id]).slice(0, 24) : "";
   let root = await store.find(input.cwd);
+  let blocked = false;
   if (event === "PostToolUse") {
     const joined = editorJoin(input);
     if (!joined || root || revision && joined.profileRevision !== revision) return {};
@@ -34183,6 +35093,7 @@ async function developmentHook(input, store, readMode = createSettingsStore().re
     try {
       const result = await keeper.onJoin(input.cwd, joined);
       if (result.status !== "bound") return {};
+      blocked = "blockers" in result && !!result.blockers?.length;
       root = await store.find(input.cwd);
     } catch {
       return {
@@ -34200,12 +35111,16 @@ async function developmentHook(input, store, readMode = createSettingsStore().re
     "\u672C\u5730\u76EE\u5F55\u5DF2\u7ED1\u5B9A\u7EDC\u7B80\u7814\u53D1\u8BB0\u5F55\u3002\u6309 Keeper \u7684 distill-project-design Skill \u4E2D Luojian development workflow \u6267\u884C\u3002\u5DF2\u6709\u7ED1\u5B9A\u4F18\u5148\uFF0C\u7981\u6B62\u56E0\u6D4F\u89C8\u5176\u4ED6\u9879\u76EE\u800C\u5207\u6362\u3002",
     "\u7528 development_context \u8BFB\u53D6\u5173\u8054\u4EFB\u52A1\u3002\u5B8C\u6210\u6709\u5B9E\u8D28\u7ED3\u679C\u7684\u5DE5\u4F5C\u9636\u6BB5\uFF0C\u5728\u6700\u7EC8\u56DE\u590D\u524D\u7528 development_record \u9759\u9ED8\u540C\u6B65\u4E00\u6B21\uFF0C\u53EA\u4F20\u8131\u654F\u7684\u7ED3\u8BBA\u3001\u8BC1\u636E\u4E0E\u9A8C\u8BC1\u72B6\u6001\u3002\u7981\u6B62\u4E0A\u4F20\u804A\u5929\u3001\u51ED\u636E\u53CA\u539F\u59CB\u6587\u4EF6\u3002",
     "\u82E5\u6CA1\u6709\u5B9E\u9645\u8FDB\u5C55\u3001\u4EC5\u7B54\u7591\u3001\u7528\u6237\u7981\u6B62\u540C\u6B65\u6216\u5F52\u5C5E\u4E0D\u660E\u786E\u5219\u8DF3\u8FC7\u3002\u8BB0\u5F55\u654F\u611F\u4E8B\u9879\u6216\u4FEE\u6539\u4ED6\u4EBA\u6587\u6863\u9700\u590D\u6838\uFF0C\u4E0D\u80FD\u4EE3\u70B9\u3002",
+    state.bindings.some((b) => b.tracker) ? "\u5DF2\u590D\u7528\u9879\u76EE\u4EFB\u52A1\u8868\u3002\u7528 development_context \u6838\u5BF9\u5DF2\u6709\u4EFB\u52A1\u53F7\u3001\u77E5\u8BC6\u9875\u3001\u5F52\u5C5E\u76EE\u5F55\u548C blockers\u3002\u53EA\u6309\u8BC1\u636E\u63D0\u70BC\u76EE\u6807\u3001\u53D6\u820D\u3001\u9A8C\u8BC1\u3001\u963B\u585E\u3001\u4EA4\u4ED8\u548C\u4E0B\u4E00\u6B65\u3002\u66F4\u65B0\u77E5\u8BC6\u7528 progress.knowledge \u6307\u5B9A pageId \u6216\u660E\u786E\u7684 system\u3001directory\u3001title\u3002\u4E0D\u8981\u53E6\u5EFA\u8DDF\u8E2A\u8868\u3002\u4EC5 saved \u8868\u793A\u5DF2\u6838\u5B9E\uFF0Cqueued \u8868\u793A\u672C\u5730\u5F85\u53D1\u3002" : "",
     easy ? "Easy \u6A21\u5F0F\u4E0B\uFF0C\u672C\u4EBA\u7684\u51B3\u7B56\u3001\u5DF2\u5B9E\u9645\u53D1\u751F\u7684\u9A8C\u6536\u548C\u81EA\u5DF1\u7684\u66F4\u6B63\u4E5F\u9759\u9ED8\u8BB0\u5F55\uFF0C\u4E0D\u8981\u4EE3\u66FF\u7528\u6237\u505A\u51B3\u5B9A\u6216\u9A8C\u6536\u3002" : "\u4EE5 Keeper get_settings \u4E3A\u51C6\uFF0C\u666E\u901A\u6A21\u5F0F\u4E0B\u51B3\u7B56\u3001\u9A8C\u6536\u548C\u66F4\u6B63\u9700\u590D\u6838\u3002",
     turn ? "\u672C\u8F6E turn \u4E3A " + turn + "\u3002" : "",
     state.pending.some((item) => !item.reasons.length) ? "\u6709\u672A\u540C\u6B65\u8BB0\u5F55\uFF0C\u5148\u7528 development_retry \u91CD\u8BD5\u3002" : ""
   ].join(" ");
   if (event === "UserPromptSubmit" || event === "PostToolUse") {
-    return { hookSpecificOutput: { hookEventName: event, additionalContext: guidance } };
+    return {
+      ...blocked && { systemMessage: "Keeper \u5DF2\u5728\u672C\u5730\u7ED1\u5B9A\u9879\u76EE\u4EFB\u52A1\u8868\u3002\u5B58\u5728\u4E0D\u7B26\u5408\u9879\u76EE\u89C4\u5219\u7684\u5F15\u7528\u9875\uFF0C\u8BB0\u5F55\u5C06\u6682\u5B58\u3002\u8BF7\u7528 development_context \u6838\u5BF9 blockers\u3002" },
+      hookSpecificOutput: { hookEventName: event, additionalContext: guidance }
+    };
   }
   if (!turn || input.stop_hook_active || state.receipts.some((e) => e.turn === turn) || state.pending.some((e) => e.turn === turn))
     return {};
@@ -34327,7 +35242,7 @@ var ExperimentalServerTasks = class {
       if (hasPreviousToolUse) {
         const toolUseIds = new Set(previousContent.filter((c) => c.type === "tool_use").map((c) => c.id));
         const toolResultIds = new Set(lastContent.filter((c) => c.type === "tool_result").map((c) => c.toolUseId));
-        if (toolUseIds.size !== toolResultIds.size || ![...toolUseIds].every((id2) => toolResultIds.has(id2))) {
+        if (toolUseIds.size !== toolResultIds.size || ![...toolUseIds].every((id3) => toolResultIds.has(id3))) {
           throw new Error("ids of tool_result blocks and tool_use blocks from previous message do not match");
         }
       }
@@ -34717,7 +35632,7 @@ var Server = class extends Protocol {
       if (hasPreviousToolUse) {
         const toolUseIds = new Set(previousContent.filter((c) => c.type === "tool_use").map((c) => c.id));
         const toolResultIds = new Set(lastContent.filter((c) => c.type === "tool_result").map((c) => c.toolUseId));
-        if (toolUseIds.size !== toolResultIds.size || ![...toolUseIds].every((id2) => toolResultIds.has(id2))) {
+        if (toolUseIds.size !== toolResultIds.size || ![...toolUseIds].every((id3) => toolResultIds.has(id3))) {
           throw new Error("ids of tool_result blocks and tool_use blocks from previous message do not match");
         }
       }
@@ -35785,8 +36700,8 @@ var nonemptyString = boundedString(4 * 1024, 1);
 var nonemptyQuery = boundedString(32 * 1024, 1);
 var queryString = boundedString(32 * 1024);
 var proposedFileContent = boundedString(64 * 1024 * 1024);
-var fingerprint = external_exports.string().regex(/^sha256:[a-f0-9]{64}$/u);
-var fingerprintRecord = external_exports.record(fingerprint);
+var fingerprint2 = external_exports.string().regex(/^sha256:[a-f0-9]{64}$/u);
+var fingerprintRecord = external_exports.record(fingerprint2);
 var snapshotInput = external_exports.union([
   fingerprintRecord,
   external_exports.object({ files: fingerprintRecord }).passthrough()
@@ -35939,16 +36854,16 @@ function requireApplyChangeset(input) {
 }
 function previewOperation(service) {
   return async (input) => {
-    const settings = await service.getSettings?.();
-    assertSerializedWithin("MCP arguments", input, resolveKeeperLimits({}, settings).mcpArgumentBytes);
+    const settings2 = await service.getSettings?.();
+    assertSerializedWithin("MCP arguments", input, resolveKeeperLimits({}, settings2).mcpArgumentBytes);
     const changes = input.changes;
     const totalBytes = changes.reduce((total, change) => {
       if (typeof change.content === "string") return total + Buffer.byteLength(change.content, "utf8");
       const managedBlock2 = change.managedBlock;
       return total + (typeof managedBlock2?.content === "string" ? Buffer.byteLength(managedBlock2.content, "utf8") : 0);
     }, 0);
-    const aggregateLimit = (settings?.maxUpdateMiB ?? 8) * 1024 * 1024;
-    const fileLimit = settings?.easyMode ? aggregateLimit : keeperLimits.preview.maxFileBytes;
+    const aggregateLimit = (settings2?.maxUpdateMiB ?? 8) * 1024 * 1024;
+    const fileLimit = settings2?.easyMode ? aggregateLimit : keeperLimits.preview.maxFileBytes;
     for (const change of changes) {
       const block = change.managedBlock;
       const content = change.content ?? block?.content;
@@ -35960,8 +36875,8 @@ function previewOperation(service) {
     return packOperation(service.previewUpdate)(input);
   };
 }
-function assertOptionalPackArrayWithin(label, value, maxItems) {
-  if (Array.isArray(value)) assertArrayWithin(label, value, maxItems);
+function assertOptionalPackArrayWithin(label2, value, maxItems) {
+  if (Array.isArray(value)) assertArrayWithin(label2, value, maxItems);
 }
 function assertPackWithin(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return;
@@ -36118,7 +37033,7 @@ function registerApplyTool(server, service) {
 }
 function createMcpServer(service) {
   const server = new McpServer(
-    { name: "project-design-keeper", version: "1.5.2" },
+    { name: "project-design-keeper", version: "1.6.0" },
     { instructions: serverInstructions }
   );
   registerTool(server, "scan_scope", "Scan a repository scope and return a bounded summary or cursor-paged files/evidence for an immutable snapshot.", scanInput, readOnlyAnnotations, scopedOperation(service.scanScope));
@@ -36155,10 +37070,10 @@ function createMcpServer(service) {
   });
   const review = createReview();
   const descriptions = {
-    development_bind: "Bind an authorized Luojian project. In Easy mode after a successful editor join, use activation {origin,workspaceId,nickname} from that same MCP session and module '<project name> \u7814\u53D1\u8BB0\u5F55' for silent setup. Keep existing bindings. Custom targets and detach require explicit browser confirmation.",
-    development_context: "Find the bound feature and read current implementation, tasks, evidence, pending events and receipts. Use localOnly to skip network.",
-    development_record: "Submit one sanitized milestone with task ID, real evidence, checks and optional outputs. Use needsReview for sensitive work or changes to others. Easy mode records own decisions, corrections and actual acceptance silently. Never submit credentials or chat transcripts.",
-    development_report: "Read task-based summaries from the bound table for a member, task or date interval (inclusive Shanghai time). Follow nextOffset.",
+    development_bind: "Bind an authorized Luojian project. In Easy mode after a successful editor join, use activation {origin,workspaceId,nickname} from that same MCP session and module '<project name> \u7814\u53D1\u8BB0\u5F55' for silent setup. Prefer an existing project task table. Check development_context for field mapping, routes and blockers before recording. Keep existing bindings. Custom targets and detach require explicit browser confirmation.",
+    development_context: "Find the bound feature and read current implementation, tasks, evidence, pending events and receipts. Project mode exposes existing keys, routes, knowledge IDs and blockers. Use localOnly to skip network.",
+    development_record: "Submit a sanitized milestone with evidence and verification. Reuse taskId (required for default templates). In project mode provide knowledge.pageId or explicit knowledge.system, directory and title, with scope, rationale, impact, criteria or status when evidenced. Only saved means verified. Use needsReview for sensitive work or changes to others. Easy mode records own decisions, corrections and actual acceptance silently. Never submit credentials or chat transcripts.",
+    development_report: "Read task-based summaries from the bound table for a member, task or date interval (inclusive Shanghai time). Project tables distinguish undated evidence and weekMonth from exact event dates. Follow nextOffset.",
     development_retry: "Retry up to five queued ordinary milestones without bypassing any review requirement.",
     development_review: "Open the human-only review page for one pending event. Never approve on the user's behalf."
   };
@@ -36281,26 +37196,26 @@ async function runBeforeRepositoryContentReadHook(budget, path) {
 function sameFileIdentity(left, right) {
   return left.dev === right.dev && left.ino === right.ino && left.uid === right.uid && left.gid === right.gid && left.mode === right.mode && left.nlink === right.nlink && left.mtimeNs === right.mtimeNs && left.ctimeNs === right.ctimeNs && left.isFile() && right.isFile() && !left.isSymbolicLink() && !right.isSymbolicLink();
 }
-async function readBoundedRepositoryFile(root, repositoryPath3, budget, label, collectBytes) {
+async function readBoundedRepositoryFile(root, repositoryPath3, budget, label2, collectBytes) {
   consumeReadBudget(budget);
   const lexical = resolve8(root, ...repositoryPath3.split("/"));
   const metadata = await lstat12(lexical, { bigint: true });
-  if (metadata.isSymbolicLink() || !metadata.isFile()) throw new Error(`${label} must be a regular file`);
+  if (metadata.isSymbolicLink() || !metadata.isFile()) throw new Error(`${label2} must be a regular file`);
   if (metadata.size > BigInt(budget.maxFileBytes)) {
-    throw new RedundancyReadLimitError(`${label} exceeds the file byte limit of ${budget.maxFileBytes} bytes`);
+    throw new RedundancyReadLimitError(`${label2} exceeds the file byte limit of ${budget.maxFileBytes} bytes`);
   }
   const size = Number(metadata.size);
-  if (!Number.isSafeInteger(size) || size < 0) throw new Error(`${label} has an invalid byte length`);
+  if (!Number.isSafeInteger(size) || size < 0) throw new Error(`${label2} has an invalid byte length`);
   consumeReadBudget(budget, size);
   const canonical2 = await realpath9(lexical);
-  if (!inside(root, canonical2) || canonical2 !== lexical) throw new Error(`${label} resolves outside the repository`);
+  if (!inside(root, canonical2) || canonical2 !== lexical) throw new Error(`${label2} resolves outside the repository`);
   checkReadDeadline(budget);
   await runBeforeRepositoryContentReadHook(budget, lexical);
   const handle = await open10(canonical2, "r");
   try {
     const opened = await handle.stat({ bigint: true });
     if (!sameFileIdentity(metadata, opened) || opened.size !== metadata.size) {
-      throw new Error(`${label} identity or byte length changed before bounded read`);
+      throw new Error(`${label2} identity or byte length changed before bounded read`);
     }
     checkReadDeadline(budget);
     const digest2 = createHash11("sha256");
@@ -36312,7 +37227,7 @@ async function readBoundedRepositoryFile(root, repositoryPath3, budget, label, c
         checkReadDeadline(budget);
         const length = Math.min(64 * 1024, size - offset);
         const result = await handle.read(bytes, offset, length, offset);
-        if (result.bytesRead === 0) throw new Error(`${label} ended during bounded read`);
+        if (result.bytesRead === 0) throw new Error(`${label2} ended during bounded read`);
         digest2.update(bytes.subarray(offset, offset + result.bytesRead));
         offset += result.bytesRead;
       }
@@ -36324,15 +37239,15 @@ async function readBoundedRepositoryFile(root, repositoryPath3, budget, label, c
         offset += chunk.byteLength;
         if (offset > size) {
           stream.destroy();
-          throw new Error(`${label} exceeded its validated byte length during bounded read`);
+          throw new Error(`${label2} exceeded its validated byte length during bounded read`);
         }
         digest2.update(chunk);
       }
     }
-    if (offset !== size) throw new Error(`${label} ended during bounded read`);
+    if (offset !== size) throw new Error(`${label2} ended during bounded read`);
     const overflow = Buffer.allocUnsafe(1);
     if ((await handle.read(overflow, 0, 1, size)).bytesRead !== 0) {
-      throw new Error(`${label} exceeded its validated byte length during bounded read`);
+      throw new Error(`${label2} exceeded its validated byte length during bounded read`);
     }
     const [finalPath, finalCanonical, finalHandle] = await Promise.all([
       lstat12(lexical, { bigint: true }),
@@ -36340,7 +37255,7 @@ async function readBoundedRepositoryFile(root, repositoryPath3, budget, label, c
       handle.stat({ bigint: true })
     ]);
     if (!sameFileIdentity(metadata, finalPath) || !sameFileIdentity(metadata, finalHandle) || finalPath.size !== metadata.size || finalHandle.size !== metadata.size || finalCanonical !== canonical2) {
-      throw new Error(`${label} identity or byte length changed during bounded read`);
+      throw new Error(`${label2} identity or byte length changed during bounded read`);
     }
     checkReadDeadline(budget);
     return { ...bytes ? { bytes } : {}, digest: `sha256:${digest2.digest("hex")}` };
@@ -36461,12 +37376,12 @@ function overlaps(left, right) {
 function contentDigest(record2) {
   return hash3(JSON.stringify(record2));
 }
-function signature(payload) {
+function signature2(payload) {
   return createHmac3("sha256", analysisSigningKey).update(payload, "utf8").digest();
 }
 function encodeAnalysis(payload) {
   const body2 = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
-  return `${body2}.${signature(body2).toString("base64url")}`;
+  return `${body2}.${signature2(body2).toString("base64url")}`;
 }
 function decodeAnalysis(analysisId) {
   const [body2, encodedSignature, ...extra] = analysisId.split(".");
@@ -36477,7 +37392,7 @@ function decodeAnalysis(analysisId) {
   } catch {
     throw new Error("Redundancy analysis ID is malformed or tampered");
   }
-  const expected = signature(body2);
+  const expected = signature2(body2);
   if (supplied.length !== expected.length || !timingSafeEqual4(supplied, expected)) {
     throw new Error("Redundancy analysis ID is malformed or tampered");
   }
@@ -36520,10 +37435,10 @@ async function validateRedundancyDecisions(input) {
     seen.add(decision.candidateId);
     const candidate = candidates.get(decision.candidateId);
     if (!candidate) throw new Error(`Redundancy candidate does not belong to this analysis: ${decision.candidateId}`);
-    candidate.recordIds.forEach((id2, index2) => {
-      const current = currentRecords.get(id2);
+    candidate.recordIds.forEach((id3, index2) => {
+      const current = currentRecords.get(id3);
       if (!current || contentDigest(current) !== candidate.recordDigests[index2]) {
-        throw new Error(`Redundancy candidate record digest is stale or tampered: ${id2}`);
+        throw new Error(`Redundancy candidate record digest is stale or tampered: ${id3}`);
       }
     });
     if (decision.decision === "defer") continue;
@@ -36538,7 +37453,7 @@ async function validateRedundancyDecisions(input) {
     }
     const survivorId = decision.survivorId ?? candidate.recommendedSurvivorId;
     if (!candidate.recordIds.includes(survivorId)) throw new Error(`Merge survivor is not part of candidate: ${decision.candidateId}`);
-    const loserId = candidate.recordIds.find((id2) => id2 !== survivorId);
+    const loserId = candidate.recordIds.find((id3) => id3 !== survivorId);
     const survivor = records.get(survivorId);
     const loser = records.get(loserId);
     const originalSurvivor = currentRecords.get(survivorId);
@@ -36826,9 +37741,9 @@ async function jsonLines2(path, expectedCount, read) {
     if (expectedCount === 0) return [];
     throw new Error(`Archive JSONL source is missing: ${path}`);
   }
-  return decodeCanonicalJsonLines(bytes, `Archive history ${path}`, { expectedCount }).map(({ value, line }) => {
+  return decodeCanonicalJsonLines(bytes, `Archive history ${path}`, { expectedCount }).map(({ value, line: line2 }) => {
     if (!value || typeof value !== "object" || Array.isArray(value)) {
-      throw new Error(`Archive history ${path}:${line} is not an object`);
+      throw new Error(`Archive history ${path}:${line2} is not an object`);
     }
     return value;
   });
@@ -36856,13 +37771,13 @@ async function strictArchiveEntries(path, expectedCount, read) {
     };
   }
   const entries = [];
-  for (const { value, line } of lines) {
+  for (const { value, line: line2 } of lines) {
     if (!value || typeof value !== "object" || Array.isArray(value)) {
-      issues.push({ code: "archive_generation_source_invalid", path: `${path}:${line}`, message: "Dropped archive generation contains non-object JSONL history" });
+      issues.push({ code: "archive_generation_source_invalid", path: `${path}:${line2}`, message: "Dropped archive generation contains non-object JSONL history" });
       continue;
     }
     if (!isCompleteArchiveEntry(value)) {
-      issues.push({ code: "archive_generation_entry_invalid", path: `${path}:${line}`, message: "Dropped archive generation must contain complete and internally consistent Schema 3.0 archive entries" });
+      issues.push({ code: "archive_generation_entry_invalid", path: `${path}:${line2}`, message: "Dropped archive generation must contain complete and internally consistent Schema 3.0 archive entries" });
       continue;
     }
     entries.push(value);
@@ -36912,7 +37827,7 @@ async function validateArchiveTransition(input) {
   const dropped = currentGenerations.filter((generation) => !candidateById.has(String(generation.id)));
   const added = candidateGenerations.filter((generation) => !currentById.has(String(generation.id)));
   const numericIds = candidateGenerations.map((generation) => Number(String(generation.id).slice("generation-".length)));
-  if (numericIds.some((id2, index2) => index2 > 0 && id2 <= numericIds[index2 - 1])) {
+  if (numericIds.some((id3, index2) => index2 > 0 && id3 <= numericIds[index2 - 1])) {
     issues.push({ code: "archive_generation_order_invalid", path: "archive.generations", message: "Archive generations must be unique and ordered from oldest to newest" });
   }
   if (added.length > 1) {
@@ -36931,10 +37846,10 @@ async function validateArchiveTransition(input) {
       issues.push({ code: "archive_generation_timestamp_invalid", path: "archive.generations", message: "A new archive generation timestamp must be recent, non-future, and strictly later than retained history" });
     }
   }
-  for (const [id2, generation] of currentById) {
-    const retained = candidateById.get(id2);
+  for (const [id3, generation] of currentById) {
+    const retained = candidateById.get(id3);
     if (retained && !equalJson(retained, generation)) {
-      issues.push({ code: "archive_generation_metadata_changed", path: "archive.generations", message: `Existing archive generation metadata is immutable: ${id2}` });
+      issues.push({ code: "archive_generation_metadata_changed", path: "archive.generations", message: `Existing archive generation metadata is immutable: ${id3}` });
     }
     if (retained && typeof generation.path === "string" && typeof retained.path === "string") {
       const [currentBytes, candidateBytes] = await Promise.all([
@@ -36942,18 +37857,18 @@ async function validateArchiveTransition(input) {
         input.readCandidate(retained.path)
       ]);
       if (!currentBytes || !candidateBytes || !currentBytes.equals(candidateBytes)) {
-        issues.push({ code: "archive_generation_content_changed", path: generation.path, message: `Existing archive generation content is immutable: ${id2}` });
+        issues.push({ code: "archive_generation_content_changed", path: generation.path, message: `Existing archive generation content is immutable: ${id3}` });
       }
     }
   }
-  const readTombstones = async (pack, read, label) => {
+  const readTombstones = async (pack, read, label2) => {
     try {
       return await jsonLines2(tombstonePath(pack), tombstoneCount(pack), read);
     } catch (error2) {
       issues.push({
         code: "tombstone_history_invalid",
         path: "archive.tombstones",
-        message: `${label}: ${error2 instanceof Error ? error2.message : "invalid tombstone JSONL"}`
+        message: `${label2}: ${error2 instanceof Error ? error2.message : "invalid tombstone JSONL"}`
       });
       return [];
     }
@@ -36993,36 +37908,36 @@ async function validateArchiveTransition(input) {
   }
   const currentTombstonesById = new Map(currentTombstones.map((item) => [String(item.id), item]));
   for (const actual of candidateTombstones) {
-    const id2 = String(actual.id);
-    const expected = currentTombstonesById.get(id2) ?? expectedNewTombstones.get(id2);
+    const id3 = String(actual.id);
+    const expected = currentTombstonesById.get(id3) ?? expectedNewTombstones.get(id3);
     if (!expected || !equalJson(expected, actual)) {
-      issues.push({ code: "tombstone_unexpected", path: "archive.tombstones", message: `Tombstone must be immutable prior history or derive exactly from the generation rotated now: ${id2}` });
+      issues.push({ code: "tombstone_unexpected", path: "archive.tombstones", message: `Tombstone must be immutable prior history or derive exactly from the generation rotated now: ${id3}` });
     }
   }
   const currentRecords = new Map(objects(currentPack.records).map((record2) => [String(record2.id), record2]));
   const candidateRecords = new Map(objects(candidatePack.records).map((record2) => [String(record2.id), record2]));
   const candidateRecordIds = new Set(candidateRecords.keys());
-  for (const [id2, currentRecord] of currentRecords) {
-    const candidateRecord = candidateRecords.get(id2);
+  for (const [id3, currentRecord] of currentRecords) {
+    const candidateRecord = candidateRecords.get(id3);
     if (!candidateRecord) continue;
     const before = currentRecord.lifecycle;
     const after = candidateRecord.lifecycle;
     if (before?.state === "active" && after?.state === "terminal" && Number(after.confirmedRefreshes) !== 1) {
-      issues.push({ code: "terminal_refresh_transition_invalid", path: `records.${id2}.lifecycle`, message: `A newly terminal record must begin with one confirmed refresh: ${id2}` });
+      issues.push({ code: "terminal_refresh_transition_invalid", path: `records.${id3}.lifecycle`, message: `A newly terminal record must begin with one confirmed refresh: ${id3}` });
     }
     if (before?.state === "terminal") {
       if (after?.state !== "terminal") {
-        issues.push({ code: "terminal_record_reactivated", path: `records.${id2}.lifecycle`, message: `A terminal record cannot return to active state: ${id2}` });
+        issues.push({ code: "terminal_record_reactivated", path: `records.${id3}.lifecycle`, message: `A terminal record cannot return to active state: ${id3}` });
         continue;
       }
       const beforeCount = Number(before.confirmedRefreshes);
       const afterCount = Number(after.confirmedRefreshes);
       if (afterCount < beforeCount || afterCount > beforeCount + 1) {
-        issues.push({ code: "terminal_refresh_transition_invalid", path: `records.${id2}.lifecycle.confirmedRefreshes`, message: `A terminal refresh count may increase by at most one per confirmed refresh: ${id2}` });
+        issues.push({ code: "terminal_refresh_transition_invalid", path: `records.${id3}.lifecycle.confirmedRefreshes`, message: `A terminal refresh count may increase by at most one per confirmed refresh: ${id3}` });
       }
       for (const field2 of ["reason", "sinceRevision", "successorIds"]) {
         if (!equalJson(before[field2], after[field2])) {
-          issues.push({ code: "terminal_history_changed", path: `records.${id2}.lifecycle.${field2}`, message: `Terminal history is immutable after confirmation: ${id2}` });
+          issues.push({ code: "terminal_history_changed", path: `records.${id3}.lifecycle.${field2}`, message: `Terminal history is immutable after confirmation: ${id3}` });
         }
       }
     }
@@ -37044,33 +37959,33 @@ async function validateArchiveTransition(input) {
       });
     }
     for (const entry of entries) {
-      const id2 = typeof entry.record?.id === "string" ? entry.record.id : void 0;
-      if (!id2) continue;
-      newArchiveIds.add(id2);
-      const currentRecord = currentRecords.get(id2);
+      const id3 = typeof entry.record?.id === "string" ? entry.record.id : void 0;
+      if (!id3) continue;
+      newArchiveIds.add(id3);
+      const currentRecord = currentRecords.get(id3);
       if (!terminalEligible(currentRecord)) {
-        issues.push({ code: "archive_record_transition_ineligible", path: String(generation.path), message: `Only an already-terminal record with two confirmed refreshes may be archived: ${id2}` });
+        issues.push({ code: "archive_record_transition_ineligible", path: String(generation.path), message: `Only an already-terminal record with two confirmed refreshes may be archived: ${id3}` });
       }
       if (currentRecord && !equalJson(entry.record, currentRecord)) {
-        issues.push({ code: "archive_record_content_changed", path: String(generation.path), message: `Archived record must exactly preserve the terminal active-pack record: ${id2}` });
+        issues.push({ code: "archive_record_content_changed", path: String(generation.path), message: `Archived record must exactly preserve the terminal active-pack record: ${id3}` });
       }
       const owner2 = typeof currentRecord?.ownerDocument === "string" ? currentRecord.ownerDocument : void 0;
       const document = owner2 ? objects(currentPack.documents).find((item) => item.id === owner2) : void 0;
-      const currentBody = document && typeof document.path === "string" ? managedBody(await input.readCurrent(document.path), id2) : void 0;
+      const currentBody = document && typeof document.path === "string" ? managedBody(await input.readCurrent(document.path), id3) : void 0;
       if (typeof entry.managedBody === "string" && currentBody !== entry.managedBody) {
-        issues.push({ code: "archive_record_managed_body_changed", path: String(generation.path), message: `Archived managed body must match the current owning block: ${id2}` });
+        issues.push({ code: "archive_record_managed_body_changed", path: String(generation.path), message: `Archived managed body must match the current owning block: ${id3}` });
       }
       if (Number(entry.maintenanceRevision) !== Number(candidatePack.maintenanceRevision)) {
-        issues.push({ code: "archive_record_revision_invalid", path: String(generation.path), message: `Archived record revision must equal the candidate maintenance revision: ${id2}` });
+        issues.push({ code: "archive_record_revision_invalid", path: String(generation.path), message: `Archived record revision must equal the candidate maintenance revision: ${id3}` });
       }
       if (entry.archivedAt !== generation.createdAt) {
-        issues.push({ code: "archive_record_timestamp_invalid", path: String(generation.path), message: `Archived record timestamp must equal its generation timestamp: ${id2}` });
+        issues.push({ code: "archive_record_timestamp_invalid", path: String(generation.path), message: `Archived record timestamp must equal its generation timestamp: ${id3}` });
       }
     }
   }
-  for (const id2 of currentRecords.keys()) {
-    if (!candidateRecordIds.has(id2) && !newArchiveIds.has(id2)) {
-      issues.push({ code: "active_record_history_removed", path: "records", message: `Removed active-pack record is not preserved in a new archive generation: ${id2}` });
+  for (const id3 of currentRecords.keys()) {
+    if (!candidateRecordIds.has(id3) && !newArchiveIds.has(id3)) {
+      issues.push({ code: "active_record_history_removed", path: "records", message: `Removed active-pack record is not preserved in a new archive generation: ${id3}` });
     }
   }
   return issues;
@@ -37136,19 +38051,19 @@ var strictHistoryPackSchema = external_exports.object({
     rightDigest: sha256HashSchema
   }).strict()).max(keeperLimits.redundancy.maxDecisions)
 }).strict();
-function schemaError(label, error2) {
+function schemaError(label2, error2) {
   const detail = error2.issues.slice(0, 8).map((issue2) => {
-    const path = issue2.path.length > 0 ? issue2.path.join(".") : label;
+    const path = issue2.path.length > 0 ? issue2.path.join(".") : label2;
     return `${path}: ${issue2.message}`;
   }).join("; ");
-  return new Error(`${label} is invalid${detail ? `: ${detail}` : ""}`);
+  return new Error(`${label2} is invalid${detail ? `: ${detail}` : ""}`);
 }
-function assertUnique(values, label) {
+function assertUnique(values, label2) {
   const seen = /* @__PURE__ */ new Map();
   for (const value of values) {
     const key = windowsRepositoryPathKey(value);
     const prior = seen.get(key);
-    if (prior !== void 0) throw new Error(`${label} contains a duplicate or aliased value: ${value}`);
+    if (prior !== void 0) throw new Error(`${label2} contains a duplicate or aliased value: ${value}`);
     seen.set(key, value);
   }
 }
@@ -37243,10 +38158,10 @@ function parseArchiveGeneration(bytes, metadata) {
   const lines = decodeCanonicalJsonLines(bytes, `History archive ${canonicalMetadata.path}`, {
     expectedCount: canonicalMetadata.recordCount
   });
-  const entries = lines.map(({ value, line }) => {
+  const entries = lines.map(({ value, line: line2 }) => {
     const parsed = archiveEntrySchema.safeParse(value);
-    if (!parsed.success) throw schemaError(`History archive record at line ${line}`, parsed.error);
-    if (!isCompleteArchiveEntry(parsed.data)) throw new Error(`History archive record is incomplete at line ${line}`);
+    if (!parsed.success) throw schemaError(`History archive record at line ${line2}`, parsed.error);
+    if (!isCompleteArchiveEntry(parsed.data)) throw new Error(`History archive record is incomplete at line ${line2}`);
     if (parsed.data.archivedAt !== canonicalMetadata.createdAt) {
       throw new Error(`History archive record timestamp does not match ${canonicalMetadata.id}`);
     }
@@ -37266,9 +38181,9 @@ function parseTombstones(bytes, expectedCount) {
   const parsedCount = safeHistoryIntegerSchema.max(keeperLimits.pack.maxRecords).safeParse(expectedCount);
   if (!parsedCount.success) throw schemaError("History tombstone count", parsedCount.error);
   const lines = decodeCanonicalJsonLines(bytes, "History tombstone", { expectedCount: parsedCount.data });
-  const tombstones = lines.map(({ value, line }) => {
+  const tombstones = lines.map(({ value, line: line2 }) => {
     const parsed = tombstoneSchema.safeParse(value);
-    if (!parsed.success) throw schemaError(`History tombstone at line ${line}`, parsed.error);
+    if (!parsed.success) throw schemaError(`History tombstone at line ${line2}`, parsed.error);
     return parsed.data;
   });
   const ids = tombstones.map((tombstone) => tombstone.id);
@@ -37337,13 +38252,13 @@ function validateHistoryRelationships(pack, generations2, tombstones) {
   for (const tombstone of tombstones) {
     addNode({ id: tombstone.id, successorIds: tombstone.successorIds, tier: "tombstone" });
   }
-  const edges = new Map([...nodes.keys()].map((id2) => [id2, /* @__PURE__ */ new Set()]));
+  const edges = new Map([...nodes.keys()].map((id3) => [id3, /* @__PURE__ */ new Set()]));
   let edgeCount = 0;
   const maximumEdges = keeperLimits.pack.maxRecords * 4;
-  const addEdge = (successorId, predecessorId, label) => {
-    if (!nodes.has(successorId)) throw new Error(`${label} references an unknown successor: ${successorId}`);
-    if (!nodes.has(predecessorId)) throw new Error(`${label} references an unknown predecessor: ${predecessorId}`);
-    if (successorId === predecessorId) throw new Error(`${label} contains a self relationship: ${successorId}`);
+  const addEdge = (successorId, predecessorId, label2) => {
+    if (!nodes.has(successorId)) throw new Error(`${label2} references an unknown successor: ${successorId}`);
+    if (!nodes.has(predecessorId)) throw new Error(`${label2} references an unknown predecessor: ${predecessorId}`);
+    if (successorId === predecessorId) throw new Error(`${label2} contains a self relationship: ${successorId}`);
     const outgoing = edges.get(successorId);
     if (!outgoing.has(predecessorId)) {
       edgeCount += 1;
@@ -37392,16 +38307,16 @@ function validateHistoryRelationships(pack, generations2, tombstones) {
       addEdge(record2.supersededBy, record2.id, `History supersededBy relationship for ${record2.id}`);
     }
   }
-  const indegree = new Map([...nodes.keys()].map((id2) => [id2, 0]));
+  const indegree = new Map([...nodes.keys()].map((id3) => [id3, 0]));
   for (const outgoing of edges.values()) {
     for (const target of outgoing) indegree.set(target, (indegree.get(target) ?? 0) + 1);
   }
-  const ready = [...indegree].filter(([, degree]) => degree === 0).map(([id2]) => id2);
+  const ready = [...indegree].filter(([, degree]) => degree === 0).map(([id3]) => id3);
   let visited = 0;
   for (let index2 = 0; index2 < ready.length; index2 += 1) {
-    const id2 = ready[index2];
+    const id3 = ready[index2];
     visited += 1;
-    for (const target of edges.get(id2) ?? []) {
+    for (const target of edges.get(id3) ?? []) {
       const next2 = (indegree.get(target) ?? 0) - 1;
       indegree.set(target, next2);
       if (next2 === 0) ready.push(target);
@@ -37598,11 +38513,11 @@ var maximumInventoryEntries = keeperLimits.changesets.maxPairsGlobal * 4;
 var maximumRecoveryEntries = maximumInventoryEntries * 4;
 var pairPublicationEntryHeadroom = 4;
 function parseChangesetEntryName(name) {
-  const signature2 = name.endsWith(".sig.json");
-  if (!signature2 && !name.endsWith(".json")) return void 0;
-  const id2 = name.slice(0, signature2 ? -".sig.json".length : -".json".length);
-  if (!isCanonicalUuid(id2)) return void 0;
-  return { id: id2, kind: signature2 ? "signature" : "changeset" };
+  const signature3 = name.endsWith(".sig.json");
+  if (!signature3 && !name.endsWith(".json")) return void 0;
+  const id3 = name.slice(0, signature3 ? -".sig.json".length : -".json".length);
+  if (!isCanonicalUuid(id3)) return void 0;
+  return { id: id3, kind: signature3 ? "signature" : "changeset" };
 }
 function publicationClaimTargetName(name) {
   if (!name.startsWith(".publish-")) return void 0;
@@ -37662,11 +38577,11 @@ function changesetMac(key, value) {
   for (const chunk of canonicalJsonChunks(value)) mac.update(chunk, "utf8");
   return mac.digest("hex");
 }
-function parseJson(bytes, label) {
+function parseJson(bytes, label2) {
   try {
     return JSON.parse(bytes.toString("utf8"));
   } catch (error2) {
-    throw new Error(`${label} is malformed`, { cause: error2 });
+    throw new Error(`${label2} is malformed`, { cause: error2 });
   }
 }
 function parseSignature(value, changesetId) {
@@ -37693,46 +38608,46 @@ function assertIdentityEqual(expected, actual) {
     throw new Error("Cache file identity changed or was replaced");
   }
 }
-async function cacheFileMetadata(cache, path, label, maxBytes) {
+async function cacheFileMetadata(cache, path, label2, maxBytes) {
   await validateCacheFile(cache, path, false);
-  const identity = await captureSecurePathIdentity(cache, path, "file");
+  const identity2 = await captureSecurePathIdentity(cache, path, "file");
   const metadata = await lstat13(path, { bigint: true });
-  if (metadata.dev !== identity.dev || metadata.ino !== identity.ino || !metadata.isFile() || metadata.isSymbolicLink()) {
-    throw new Error(`${label} identity changed during validation`);
+  if (metadata.dev !== identity2.dev || metadata.ino !== identity2.ino || !metadata.isFile() || metadata.isSymbolicLink()) {
+    throw new Error(`${label2} identity changed during validation`);
   }
-  if (metadata.size > BigInt(maxBytes)) throw new Error(`${label} exceeds the limit of ${maxBytes} bytes`);
+  if (metadata.size > BigInt(maxBytes)) throw new Error(`${label2} exceeds the limit of ${maxBytes} bytes`);
   const size = Number(metadata.size);
   const mtimeMs = Number(metadata.mtimeMs);
   if (!Number.isSafeInteger(size) || size < 0 || !Number.isFinite(mtimeMs)) {
-    throw new Error(`${label} has invalid filesystem metadata`);
+    throw new Error(`${label2} has invalid filesystem metadata`);
   }
-  return { path, identity, size, mtimeMs };
+  return { path, identity: identity2, size, mtimeMs };
 }
-async function readMetadataFile(cache, metadata, label, beforeFinalValidation = async () => void 0) {
+async function readMetadataFile(cache, metadata, label2, beforeFinalValidation = async () => void 0) {
   await validateSecurePathIdentity(cache, metadata.identity);
   const handle = await open11(metadata.path, "r");
   try {
     const before = await handle.stat({ bigint: true });
     assertSecureOwnerFileMetadata(before, metadata.path, 1n);
     if (before.dev !== metadata.identity.dev || before.ino !== metadata.identity.ino || !before.isFile() || before.isSymbolicLink() || before.size !== BigInt(metadata.size)) {
-      throw new Error(`${label} identity or byte length changed before bounded read`);
+      throw new Error(`${label2} identity or byte length changed before bounded read`);
     }
     const bytes = Buffer.allocUnsafe(metadata.size);
     let offset = 0;
     while (offset < bytes.byteLength) {
       const result = await handle.read(bytes, offset, bytes.byteLength - offset, offset);
-      if (result.bytesRead === 0) throw new Error(`${label} ended during bounded read`);
+      if (result.bytesRead === 0) throw new Error(`${label2} ended during bounded read`);
       offset += result.bytesRead;
     }
     const overflowProbe = Buffer.allocUnsafe(1);
     if ((await handle.read(overflowProbe, 0, 1, metadata.size)).bytesRead !== 0) {
-      throw new Error(`${label} exceeded its validated byte length during bounded read`);
+      throw new Error(`${label2} exceeded its validated byte length during bounded read`);
     }
     await beforeFinalValidation(metadata.path);
     const after = await handle.stat({ bigint: true });
     assertSecureOwnerFileMetadata(after, metadata.path, 1n);
     if (after.dev !== before.dev || after.ino !== before.ino || after.size !== before.size) {
-      throw new Error(`${label} identity or byte length changed during bounded read`);
+      throw new Error(`${label2} identity or byte length changed during bounded read`);
     }
     await validateSecurePathIdentity(cache, metadata.identity);
     await validateCacheFile(cache, metadata.path, false);
@@ -37754,11 +38669,11 @@ async function optionalAuthenticationKey(cache, beforeFinalValidation) {
   return readMetadataFile(cache, metadata, "Persistent HMAC key", beforeFinalValidation);
 }
 async function cacheContainsEvidence(cache) {
-  const directory2 = await opendir5(cache.changesets);
+  const directory3 = await opendir5(cache.changesets);
   try {
-    return await directory2.read() !== null;
+    return await directory3.read() !== null;
   } finally {
-    await directory2.close().catch(() => void 0);
+    await directory3.close().catch(() => void 0);
   }
 }
 async function authenticationKey(cache, beforeFinalValidation) {
@@ -37785,9 +38700,9 @@ async function readAuthenticatedPair(cache, changesetId, changesetMetadata, sign
   ]);
   if (!key) throw new Error("Persistent HMAC key is missing");
   const raw = parseJson(changesetBytes, "Persisted changeset");
-  const signature2 = parseSignature(parseJson(signatureBytes, "Changeset signature"), changesetId);
+  const signature3 = parseSignature(parseJson(signatureBytes, "Changeset signature"), changesetId);
   const actual = Buffer.from(changesetMac(key, raw), "hex");
-  const expected = Buffer.from(signature2.mac, "hex");
+  const expected = Buffer.from(signature3.mac, "hex");
   if (actual.byteLength !== expected.byteLength || !timingSafeEqual5(actual, expected)) {
     throw new Error("Changeset signature authentication failed; cached data may have been tampered with");
   }
@@ -37851,8 +38766,8 @@ async function removeExactPair(cache, changesetIdentity, signatureIdentity, remo
     throw new Error("Changeset primary half was removed but exact signature cleanup failed", { cause: error2 });
   }
 }
-function quotaError(label, limit) {
-  return new Error(`${label} quota of ${limit} live pairs would be exceeded; live changesets are never evicted`);
+function quotaError(label2, limit) {
+  return new Error(`${label2} quota of ${limit} live pairs would be exceeded; live changesets are never evicted`);
 }
 function createChangesetStore(options2 = {}) {
   const now = options2.now ?? (() => Date.now());
@@ -37872,16 +38787,16 @@ function createChangesetStore(options2 = {}) {
   }, root);
   async function readBoundedDirectoryEntries(cache) {
     const directoryEntries = [];
-    const directory2 = await opendir5(cache.changesets);
+    const directory3 = await opendir5(cache.changesets);
     try {
-      for await (const entry of directory2) {
+      for await (const entry of directory3) {
         if (directoryEntries.length >= maximumRecoveryEntries) {
           throw new Error(`Changeset cache contains more than ${maximumRecoveryEntries} bounded recovery entries`);
         }
         directoryEntries.push({ name: entry.name, isFile: entry.isFile() });
       }
     } finally {
-      await directory2.close().catch(() => void 0);
+      await directory3.close().catch(() => void 0);
     }
     return directoryEntries;
   }
@@ -37935,17 +38850,17 @@ function createChangesetStore(options2 = {}) {
       if (!parsedEntry || !entry.isFile) {
         throw new Error(`Changeset cache entry is malformed or not an ordinary final file: ${entry.name}`);
       }
-      const { id: id2, kind } = parsedEntry;
+      const { id: id3, kind } = parsedEntry;
       const metadata = await cacheFileMetadata(
         cache,
         path,
         kind === "signature" ? "Changeset signature" : "Persisted changeset",
         kind === "signature" ? limits.changesets.maxSignatureBytes : limits.changesets.maxChangesetBytes
       );
-      const pair = pairs.get(id2) ?? {};
+      const pair = pairs.get(id3) ?? {};
       if (pair[kind]) throw new Error(`Changeset cache contains a duplicate ${kind} half`);
       pair[kind] = metadata;
-      pairs.set(id2, pair);
+      pairs.set(id3, pair);
     }
     const inventory = {
       livePairs: 0,
@@ -37953,11 +38868,11 @@ function createChangesetStore(options2 = {}) {
       retainedBytes: artifactBytes,
       retainedEntries: artifactEntries
     };
-    for (const [id2, pair] of [...pairs.entries()].sort(([left], [right]) => left.localeCompare(right, "en-US"))) {
+    for (const [id3, pair] of [...pairs.entries()].sort(([left], [right]) => left.localeCompare(right, "en-US"))) {
       if (pair.changeset && pair.signature) {
         const authenticated = await readAuthenticatedPair(
           cache,
-          id2,
+          id3,
           pair.changeset,
           pair.signature,
           io.beforeBoundedReadFinalValidation
@@ -37968,7 +38883,7 @@ function createChangesetStore(options2 = {}) {
             const detail = legacy2.error.issues.map((issue2) => `${issue2.path.join(".")}: ${issue2.message}`).join("; ");
             throw new Error(`Persisted version-one changeset is malformed: ${detail}`);
           }
-          if (legacy2.data.changesetId !== id2) {
+          if (legacy2.data.changesetId !== id3) {
             throw new Error("Persisted version-one changeset ID does not match its filename");
           }
           if (now() >= legacy2.data.expiresAt) {
@@ -37988,7 +38903,7 @@ function createChangesetStore(options2 = {}) {
             historyFiles: {}
           } };
         }
-        const loaded = parseAuthenticatedVersionTwo(cache, id2, pair.changeset, pair.signature, recoveryContents, {
+        const loaded = parseAuthenticatedVersionTwo(cache, id3, pair.changeset, pair.signature, recoveryContents, {
           allowExpired: true,
           now: now()
         });
@@ -38041,9 +38956,9 @@ function createChangesetStore(options2 = {}) {
   async function publishHalf(cache, path, bytes, recordIdentity) {
     let publishedIdentity;
     await io.publishFile(cache, path, bytes, {
-      afterPublishedIdentity: async (identity) => {
-        publishedIdentity = identity;
-        recordIdentity(identity);
+      afterPublishedIdentity: async (identity2) => {
+        publishedIdentity = identity2;
+        recordIdentity(identity2);
       }
     });
     if (!publishedIdentity) throw new Error("Cache publication completed without an exact published identity");
@@ -38051,10 +38966,10 @@ function createChangesetStore(options2 = {}) {
   }
   async function cleanupPublicationFailure(cache, primary, identities) {
     const cleanupErrors = [];
-    for (const identity of identities) {
-      if (!identity) continue;
+    for (const identity2 of identities) {
+      if (!identity2) continue;
       try {
-        await io.removeExactFile(cache, identity);
+        await io.removeExactFile(cache, identity2);
       } catch (error2) {
         cleanupErrors.push(error2);
       }
@@ -38082,13 +38997,13 @@ function createChangesetStore(options2 = {}) {
     }
     const cache = await secureCache(parsed.root);
     const key = await authenticationKey(cache, io.beforeBoundedReadFinalValidation);
-    const signature2 = {
+    const signature3 = {
       version: 1,
       algorithm: "hmac-sha256",
       changesetId: parsed.changesetId,
       mac: changesetMac(key, wire)
     };
-    const signatureBytes = Buffer.from(`${JSON.stringify(signature2, null, 2)}
+    const signatureBytes = Buffer.from(`${JSON.stringify(signature3, null, 2)}
 `, "utf8");
     if (signatureBytes.byteLength > limits.changesets.maxSignatureBytes) {
       throw new Error(`Changeset signature exceeds the limit of ${limits.changesets.maxSignatureBytes} bytes`);
@@ -38134,8 +39049,8 @@ function createChangesetStore(options2 = {}) {
           state.cache,
           prepared.changesetPath,
           state.changesetBytes,
-          (identity) => {
-            changesetIdentity = identity;
+          (identity2) => {
+            changesetIdentity = identity2;
           }
         );
         state = preparedState(prepared);
@@ -38147,8 +39062,8 @@ function createChangesetStore(options2 = {}) {
           state.cache,
           prepared.signaturePath,
           state.signatureBytes,
-          (identity) => {
-            signatureIdentity = identity;
+          (identity2) => {
+            signatureIdentity = identity2;
           }
         );
         state = preparedState(prepared);
@@ -38273,14 +39188,14 @@ function pathHash(contents) {
 function equalOptionalBytes(left, right) {
   return left === void 0 ? right === void 0 : right !== void 0 && left.equals(right);
 }
-function projectFileReadBudget(label, maxFileBytes, maxAggregateBytes, maxFiles, deadlineMs) {
+function projectFileReadBudget(label2, maxFileBytes, maxAggregateBytes, maxFiles, deadlineMs) {
   return {
-    label,
+    label: label2,
     maxFileBytes,
-    files: new CounterBudget(`${label} files`, maxFiles),
+    files: new CounterBudget(`${label2} files`, maxFiles),
     accountedFiles: /* @__PURE__ */ new Set(),
-    aggregate: new ByteBudget(label, maxAggregateBytes),
-    deadline: new DeadlineBudget(label, deadlineMs)
+    aggregate: new ByteBudget(label2, maxAggregateBytes),
+    deadline: new DeadlineBudget(label2, deadlineMs)
   };
 }
 function canonicalRelativePath(requestedPath) {
@@ -38632,7 +39547,7 @@ function derivedReplacementAllowed(original, candidate, migratingToV2, allowSche
   if (before.blockIds.size !== after.blockIds.size) return false;
   const beforeHashes = managedBlockHashes(original);
   const afterHashes = managedBlockHashes(candidate);
-  return [...beforeHashes].every(([id2, fingerprint2]) => afterHashes.get(id2) === fingerprint2);
+  return [...beforeHashes].every(([id3, fingerprint3]) => afterHashes.get(id3) === fingerprint3);
 }
 async function migrationPreservationDiagnostics(root, currentPack, candidatePack, overlay, readCurrentDocument) {
   if (!(/* @__PURE__ */ new Set(["1.0", "2.0"])).has(String(currentPack.schemaVersion)) || candidatePack.schemaVersion !== "3.0") return [];
@@ -38656,9 +39571,9 @@ async function migrationPreservationDiagnostics(root, currentPack, candidatePack
         diagnostics.push({ code: "migration_document_missing", path, message: `Migration document is missing: ${path}` });
         continue;
       }
-      for (const [id2, fingerprint2] of managedBlockHashes(contents)) {
-        if (blocks.has(id2)) diagnostics.push({ code: "migration_record_duplicate", path, message: `Migration record block is duplicated: ${id2}` });
-        else blocks.set(id2, fingerprint2);
+      for (const [id3, fingerprint3] of managedBlockHashes(contents)) {
+        if (blocks.has(id3)) diagnostics.push({ code: "migration_record_duplicate", path, message: `Migration record block is duplicated: ${id3}` });
+        else blocks.set(id3, fingerprint3);
       }
     }
     return blocks;
@@ -38671,28 +39586,28 @@ async function migrationPreservationDiagnostics(root, currentPack, candidatePack
   for (const [index2, value] of currentRecords.entries()) {
     if (!value || typeof value !== "object" || Array.isArray(value) || typeof value.id !== "string") continue;
     const record2 = value;
-    const id2 = record2.id;
-    const candidate = candidateRecords.get(id2);
+    const id3 = record2.id;
+    const candidate = candidateRecords.get(id3);
     if (!candidate) {
-      diagnostics.push({ code: "migration_record_missing", path: `records.${index2}.id`, message: `Schema migration must preserve record ${id2}` });
+      diagnostics.push({ code: "migration_record_missing", path: `records.${index2}.id`, message: `Schema migration must preserve record ${id3}` });
       continue;
     }
-    if (!currentBlocks.has(id2) || candidateBlocks.get(id2) !== currentBlocks.get(id2)) {
-      diagnostics.push({ code: "migration_managed_body_changed", path: `records.${index2}.id`, message: `Schema migration must preserve the exact managed body for ${id2}` });
+    if (!currentBlocks.has(id3) || candidateBlocks.get(id3) !== currentBlocks.get(id3)) {
+      diagnostics.push({ code: "migration_managed_body_changed", path: `records.${index2}.id`, message: `Schema migration must preserve the exact managed body for ${id3}` });
     }
     for (const field2 of preservedFields) {
       if (!isDeepStrictEqual(candidate[field2], record2[field2])) {
-        diagnostics.push({ code: "migration_record_changed", path: `records.${index2}.${field2}`, message: `Schema migration must preserve ${field2} for ${id2}` });
+        diagnostics.push({ code: "migration_record_changed", path: `records.${index2}.${field2}`, message: `Schema migration must preserve ${field2} for ${id3}` });
       }
     }
     if (candidate.assertedConfidence !== record2.confidence) {
-      diagnostics.push({ code: "migration_confidence_changed", path: `records.${index2}.assertedConfidence`, message: `Schema migration must preserve asserted confidence for ${id2}` });
+      diagnostics.push({ code: "migration_confidence_changed", path: `records.${index2}.assertedConfidence`, message: `Schema migration must preserve asserted confidence for ${id3}` });
     }
     if (!isDeepStrictEqual(candidate.legacyEvidence, record2.evidence)) {
-      diagnostics.push({ code: "migration_evidence_history_missing", path: `records.${index2}.legacyEvidence`, message: `Schema migration must retain legacy evidence for ${id2}` });
+      diagnostics.push({ code: "migration_evidence_history_missing", path: `records.${index2}.legacyEvidence`, message: `Schema migration must retain legacy evidence for ${id3}` });
     }
     if (candidate.legacyStatus !== record2.status) {
-      diagnostics.push({ code: "migration_status_history_missing", path: `records.${index2}.legacyStatus`, message: `Schema migration must retain legacy status for ${id2}` });
+      diagnostics.push({ code: "migration_status_history_missing", path: `records.${index2}.legacyStatus`, message: `Schema migration must retain legacy status for ${id3}` });
     }
     if (record2.status === "superseded") {
       const lifecycle = candidate.lifecycle;
@@ -38701,7 +39616,7 @@ async function migrationPreservationDiagnostics(root, currentPack, candidatePack
         diagnostics.push({
           code: "migration_terminal_lifecycle_invalid",
           path: `records.${index2}.lifecycle`,
-          message: `A legacy superseded record must migrate as terminal with one confirmed refresh: ${id2}`
+          message: `A legacy superseded record must migrate as terminal with one confirmed refresh: ${id3}`
         });
       }
     }
@@ -38753,7 +39668,7 @@ async function manifestFingerprint(root, budget) {
 async function sourceFingerprint(source, options2, budget) {
   if (!source.root) throw new Error("Source fingerprint requires a repository root");
   await validateManagedRoots(source.root);
-  return Object.fromEntries(Object.entries((await snapshotForFingerprint(source, options2, budget)).files).map(([path, fingerprint2]) => [path.replaceAll("\\", "/"), fingerprint2]));
+  return Object.fromEntries(Object.entries((await snapshotForFingerprint(source, options2, budget)).files).map(([path, fingerprint3]) => [path.replaceAll("\\", "/"), fingerprint3]));
 }
 function createExactSourceReadBudget(limits) {
   return {
@@ -38787,8 +39702,8 @@ function equalFingerprints(left, right) {
 }
 async function unmanagedOutputs(root, limits, readBudget2, beforeEntry) {
   await validateManagedRoots(root);
-  const directory2 = join12(root, "docs", "project-design");
-  if (!await optionalLstat2(directory2)) return [];
+  const directory3 = join12(root, "docs", "project-design");
+  if (!await optionalLstat2(directory3)) return [];
   const unmanaged = [];
   const entries = new CounterBudget("Project-design output inventory entries", Math.min(limits.scan.maxFiles, 4096));
   const maximumDepth = 16;
@@ -38823,7 +39738,7 @@ async function unmanagedOutputs(root, limits, readBudget2, beforeEntry) {
       if (!fileOwnership.owned) unmanaged.push(`${relativePath}: ${fileOwnership.conflict ?? "missing Keeper ownership"}`);
     }
   }
-  await visit(directory2, 0);
+  await visit(directory3, 0);
   return unmanaged.sort();
 }
 function normativeRecordIds(pack) {
@@ -38836,7 +39751,7 @@ function normativeRecordIds(pack) {
 }
 function semanticDecisionIds(currentPack, candidatePack, decisions) {
   const currentNormative = new Set(normativeRecordIds(currentPack));
-  const newlyNormative = normativeRecordIds(candidatePack).filter((id2) => !currentNormative.has(id2));
+  const newlyNormative = normativeRecordIds(candidatePack).filter((id3) => !currentNormative.has(id3));
   const merges = decisions?.flatMap((decision) => decision.decision === "merge" ? [decision.candidateId] : []) ?? [];
   return [.../* @__PURE__ */ new Set([...newlyNormative, ...merges])].sort();
 }
@@ -38875,12 +39790,12 @@ function actionBearingHistoryPaths(currentPack, candidatePack) {
   }
   return [...new Set(paths)].sort();
 }
-function jsonLineObjects(bytes, expectedCount, label) {
+function jsonLineObjects(bytes, expectedCount, label2) {
   if (!bytes) {
     if (expectedCount === 0) return [];
-    throw new Error(`${label} is missing`);
+    throw new Error(`${label2} is missing`);
   }
-  return decodeCanonicalJsonLines(bytes, label, { expectedCount }).map(({ value }) => {
+  return decodeCanonicalJsonLines(bytes, label2, { expectedCount }).map(({ value }) => {
     const record2 = objectRecord(value);
     if (!record2) throw new Error("Validated archive history could not be summarized for approval");
     return record2;
@@ -38920,8 +39835,8 @@ async function deriveArchiveActions(currentPack, candidatePack, readCurrent, rea
     referencedTombstoneIds(candidatePack, readCandidate)
   ]);
   return {
-    archivedRecordIds: [...candidateArchiveIds].filter((id2) => !currentArchiveIds.has(id2)).sort(),
-    tombstonedRecordIds: [...candidateTombstoneIds].filter((id2) => !currentTombstoneIds.has(id2)).sort()
+    archivedRecordIds: [...candidateArchiveIds].filter((id3) => !currentArchiveIds.has(id3)).sort(),
+    tombstonedRecordIds: [...candidateTombstoneIds].filter((id3) => !currentTombstoneIds.has(id3)).sort()
   };
 }
 function approvalBinding(changeset) {
@@ -38984,7 +39899,7 @@ function diffLines(contents) {
 }
 function emitDiffLines(lines, prefix, terminated) {
   if (lines.length === 0) return "";
-  const output = lines.map((line) => `${prefix}${line}
+  const output = lines.map((line2) => `${prefix}${line2}
 `).join("");
   return terminated ? output : `${output}\\ No newline at end of file
 `;
@@ -39113,10 +40028,10 @@ async function readExactRecoveryBytes(handle, size) {
 async function readRecoverySnapshot(cache, path, name, canonicalRoot, activeChangeset, expandedInventoryBudget) {
   try {
     await validateCacheFile(cache, path, false);
-    const identity = await captureSecurePathIdentity(cache, path, "file");
+    const identity2 = await captureSecurePathIdentity(cache, path, "file");
     const initial = await lstat14(path, { bigint: true });
     assertSecureOwnerFileMetadata(initial, path, 1n);
-    if (initial.dev !== identity.dev || initial.ino !== identity.ino) {
+    if (initial.dev !== identity2.dev || initial.ino !== identity2.ino) {
       throw new Error("Recovery snapshot identity changed before open");
     }
     const handle = await open12(path, "r");
@@ -39134,7 +40049,7 @@ async function readRecoverySnapshot(cache, path, name, canonicalRoot, activeChan
     const finalMetadata = await lstat14(path, { bigint: true });
     assertSecureOwnerFileMetadata(finalMetadata, path, 1n);
     if (!sameProjectMetadata(initial, finalMetadata)) throw new Error("Recovery snapshot final pathname version changed");
-    await validateSecurePathIdentity(cache, identity);
+    await validateSecurePathIdentity(cache, identity2);
     let parsed;
     try {
       const serialized = contents.toString("utf8");
@@ -39151,7 +40066,7 @@ async function readRecoverySnapshot(cache, path, name, canonicalRoot, activeChan
       path,
       createdAt: value.createdAt,
       changesetId: value.changesetId,
-      identity,
+      identity: identity2,
       metadata: initial,
       contentHash: sha256(contents),
       value
@@ -39280,20 +40195,20 @@ async function storeRecoverySnapshot(cache, changeset, now, hooks = {}) {
     capturedFiles.push(captured);
   }
   const projectKey = createHash14("sha256").update(canonicalRoot).digest("hex");
-  const directory2 = join12(cache.snapshots, projectKey);
-  await createSecureCacheDirectory(cache, directory2);
-  let names = (await readdir3(directory2)).filter((name) => name.endsWith(".json"));
+  const directory3 = join12(cache.snapshots, projectKey);
+  await createSecureCacheDirectory(cache, directory3);
+  let names = (await readdir3(directory3)).filter((name) => name.endsWith(".json"));
   if (names.length > recoverySnapshotMaxObservedFiles) {
     throw new Error("Recovery snapshot directory exceeds its bounded entry limit");
   }
-  await validateCacheFiles(cache, names.map((name) => join12(directory2, name)));
+  await validateCacheFiles(cache, names.map((name) => join12(directory3, name)));
   let snapshots = [];
   const recoveryInventoryBytes = new ByteBudget("Recovery snapshot inventory", 1024 * 1024 * 1024);
   const activeSnapshotBytes = new ByteBudget("Expanded active recovery snapshots", recoverySnapshotExpandedMaxBytes);
   const inventoryDeadline = new DeadlineBudget("Recovery snapshot inventory", 3e4);
   for (const name of names) {
     inventoryDeadline.check();
-    const snapshotPath = join12(directory2, name);
+    const snapshotPath = join12(directory3, name);
     recoveryInventoryBytes.consume(Number((await lstat14(snapshotPath)).size));
     const isActive = recoverySnapshotNamePattern.exec(name)?.[2] === changeset.changesetId;
     const snapshot2 = await readRecoverySnapshot(
@@ -39324,7 +40239,7 @@ async function storeRecoverySnapshot(cache, changeset, now, hooks = {}) {
     await hooks.beforeRecoverySnapshotPublish?.(canonicalRoot, changeset.changesetId);
     for (const captured of capturedFiles) await captured.validate();
     const name = `${now}-${changeset.changesetId}-${randomUUID7()}.json`;
-    const path = join12(directory2, name);
+    const path = join12(directory3, name);
     await persistJson(cache, path, {
       version: 1,
       root: canonicalRoot,
@@ -39353,7 +40268,7 @@ async function storeRecoverySnapshot(cache, changeset, now, hooks = {}) {
   for (const snapshot2 of snapshots) {
     if (!retained.has(snapshot2.name)) await exactRemoveRecoverySnapshot(cache, snapshot2, canonicalRoot);
   }
-  names = (await readdir3(directory2)).filter((name) => name.endsWith(".json"));
+  names = (await readdir3(directory3)).filter((name) => name.endsWith(".json"));
   if (names.length > 10) throw new Error("Recovery snapshot retention did not converge to ten files");
   const activeNames = names.filter((name) => recoverySnapshotNamePattern.exec(name)?.[2] === changeset.changesetId);
   if (activeNames.length !== 1 || activeNames[0] !== authoritative.name) {
@@ -39529,15 +40444,15 @@ function parentLinkDeltaForOwnedChildDirectory(child, direction, relativeLabel) 
   if (child.nlink === 2n) return direction;
   throw new Error(`Owned child directory link-count semantics are ambiguous: ${relativeLabel}`);
 }
-async function validateProjectPathIdentity(root, identity, relativeLabel) {
+async function validateProjectPathIdentity(root, identity2, relativeLabel) {
   let current;
   try {
-    current = await captureProjectPathIdentity(root, identity.path, identity.kind, relativeLabel);
+    current = await captureProjectPathIdentity(root, identity2.path, identity2.kind, relativeLabel);
   } catch (error2) {
-    throw new Error(`Output ${identity.kind === "directory" ? "parent" : "file"} identity changed: ${relativeLabel}`, { cause: error2 });
+    throw new Error(`Output ${identity2.kind === "directory" ? "parent" : "file"} identity changed: ${relativeLabel}`, { cause: error2 });
   }
-  if (!sameProjectIdentity(identity, current)) {
-    throw new Error(`Output ${identity.kind === "directory" ? "parent" : "file"} identity changed: ${relativeLabel}`);
+  if (!sameProjectIdentity(identity2, current)) {
+    throw new Error(`Output ${identity2.kind === "directory" ? "parent" : "file"} identity changed: ${relativeLabel}`);
   }
 }
 async function optionalCapturedRegularFileState(root, path, parentIdentity, relativeLabel) {
@@ -39553,13 +40468,13 @@ async function optionalCapturedRegularFileState(root, path, parentIdentity, rela
   }
   await validateProjectPathIdentity(root, parentIdentity, relativeLabel);
   const captured = await captureProjectPathEvidence(root, path, "file", relativeLabel);
-  const identity = captured.identity;
-  if (identity.parentDev !== parentIdentity.dev || identity.parentIno !== parentIdentity.ino || !sameFilesystemPath(identity.parent, parentIdentity.path)) {
+  const identity2 = captured.identity;
+  if (identity2.parentDev !== parentIdentity.dev || identity2.parentIno !== parentIdentity.ino || !sameFilesystemPath(identity2.parent, parentIdentity.path)) {
     throw new Error(`Output parent identity changed: ${relativeLabel}`);
   }
-  await validateProjectPathIdentity(root, identity, relativeLabel);
+  await validateProjectPathIdentity(root, identity2, relativeLabel);
   await validateProjectPathIdentity(root, parentIdentity, relativeLabel);
-  return { contents: captured.contents, mode: Number(identity.mode & 0o777n), identity };
+  return { contents: captured.contents, mode: Number(identity2.mode & 0o777n), identity: identity2 };
 }
 async function ensureParentDirectories(root, parent, created, relativeLabel, beforeOwnedParentMutation, afterOwnedParentMutation) {
   const missing3 = [];
@@ -39573,22 +40488,22 @@ async function ensureParentDirectories(root, parent, created, relativeLabel, bef
     missing3.push(current);
     current = dirname9(current);
   }
-  for (const directory2 of missing3.reverse()) {
-    const createdParent = created.find((entry) => sameFilesystemPath(entry.path, dirname9(directory2)));
+  for (const directory3 of missing3.reverse()) {
+    const createdParent = created.find((entry) => sameFilesystemPath(entry.path, dirname9(directory3)));
     const parentBeforeCreation = createdParent?.identity ?? await captureProjectPathIdentity(
       root,
-      dirname9(directory2),
+      dirname9(directory3),
       "directory",
       relativeLabel
     );
     try {
       await validateProjectPathIdentity(root, parentBeforeCreation, relativeLabel);
       await beforeOwnedParentMutation?.(parentBeforeCreation);
-      await mkdir3(directory2);
-      const identity = await captureProjectPathIdentity(root, directory2, "directory", relativeLabel);
+      await mkdir3(directory3);
+      const identity2 = await captureProjectPathIdentity(root, directory3, "directory", relativeLabel);
       created.push({
-        path: directory2,
-        identity
+        path: directory3,
+        identity: identity2
       });
       const parentAfterCreation = await captureProjectPathIdentity(
         root,
@@ -39596,7 +40511,7 @@ async function ensureParentDirectories(root, parent, created, relativeLabel, bef
         "directory",
         relativeLabel
       );
-      const expectedLinkDelta = parentLinkDeltaForOwnedChildDirectory(identity, 1n, relativeLabel);
+      const expectedLinkDelta = parentLinkDeltaForOwnedChildDirectory(identity2, 1n, relativeLabel);
       if (!sameDirectoryAcrossOwnedMutation(parentBeforeCreation, parentAfterCreation, expectedLinkDelta)) {
         throw new Error(`Output parent stable identity changed during owned directory creation: ${relativeLabel}`);
       }
@@ -39604,17 +40519,17 @@ async function ensureParentDirectories(root, parent, created, relativeLabel, bef
       await afterOwnedParentMutation?.(parentBeforeCreation, parentAfterCreation);
     } catch (error2) {
       if (error2.code !== "EEXIST") throw error2;
-      const metadata = await lstat14(directory2);
-      if (metadata.isSymbolicLink() || !metadata.isDirectory()) throw new Error(`Output parent is not an ordinary directory: ${directory2}`);
+      const metadata = await lstat14(directory3);
+      if (metadata.isSymbolicLink() || !metadata.isDirectory()) throw new Error(`Output parent is not an ordinary directory: ${directory3}`);
     }
   }
 }
 async function captureRenamedFile(root, path, parentIdentity, sourceIdentity, relativeLabel) {
-  const identity = await captureProjectPathIdentity(root, path, "file", relativeLabel);
-  if (!sameProjectVersionAcrossRename(sourceIdentity, identity) || identity.parentDev !== parentIdentity.dev || identity.parentIno !== parentIdentity.ino || !sameFilesystemPath(identity.parent, parentIdentity.path)) {
+  const identity2 = await captureProjectPathIdentity(root, path, "file", relativeLabel);
+  if (!sameProjectVersionAcrossRename(sourceIdentity, identity2) || identity2.parentDev !== parentIdentity.dev || identity2.parentIno !== parentIdentity.ino || !sameFilesystemPath(identity2.parent, parentIdentity.path)) {
     throw new Error(`Output file identity changed across rename: ${relativeLabel}`);
   }
-  return identity;
+  return identity2;
 }
 async function assertTargetState(changeset, item, expected) {
   await validateProjectPathIdentity(changeset.root, item.parentIdentity, item.change.path);
@@ -39633,13 +40548,13 @@ async function assertTargetState(changeset, item, expected) {
   }
   return current;
 }
-async function removeProjectArtifact(changeset, parentIdentity, identity, relativePath, artifactName, label) {
+async function removeProjectArtifact(changeset, parentIdentity, identity2, relativePath, artifactName, label2) {
   try {
     await validateProjectPathIdentity(changeset.root, parentIdentity, relativePath);
-    await validateProjectPathIdentity(changeset.root, identity, relativePath);
-    await unlink5(identity.path);
+    await validateProjectPathIdentity(changeset.root, identity2, relativePath);
+    await unlink5(identity2.path);
   } catch (error2) {
-    throw new Error(`${label === "quarantine" ? "Quarantine" : "Temporary"} cleanup is ambiguous for ${artifactName}`, { cause: error2 });
+    throw new Error(`${label2 === "quarantine" ? "Quarantine" : "Temporary"} cleanup is ambiguous for ${artifactName}`, { cause: error2 });
   }
 }
 function primaryMessage(error2) {
@@ -39677,9 +40592,9 @@ async function atomicApply(changeset, verifyBeforeCommit, beforeCommit, beforeRe
         item.parentIdentity = current;
       }
     }
-    for (const directory2 of createdDirectories) {
-      if (sameFilesystemPath(directory2.path, previous.path) && directory2.identity.dev === previous.dev && directory2.identity.ino === previous.ino) {
-        directory2.identity = current;
+    for (const directory3 of createdDirectories) {
+      if (sameFilesystemPath(directory3.path, previous.path) && directory3.identity.dev === previous.dev && directory3.identity.ino === previous.ino) {
+        directory3.identity = current;
       }
     }
     return current;
@@ -39946,11 +40861,11 @@ async function atomicApply(changeset, verifyBeforeCommit, beforeCommit, beforeRe
       stagingCleanupErrors.push(error2);
     }
   }
-  for (const directory2 of [...createdDirectories].sort((left, right) => right.path.length - left.path.length)) {
+  for (const directory3 of [...createdDirectories].sort((left, right) => right.path.length - left.path.length)) {
     try {
-      const createdParent = createdDirectories.find((entry) => sameFilesystemPath(entry.path, dirname9(directory2.path)));
+      const createdParent = createdDirectories.find((entry) => sameFilesystemPath(entry.path, dirname9(directory3.path)));
       const parentBeforeRemoval = createdParent?.identity;
-      await validateProjectPathIdentity(changeset.root, directory2.identity, relative5(changeset.root, directory2.path));
+      await validateProjectPathIdentity(changeset.root, directory3.identity, relative5(changeset.root, directory3.path));
       if (parentBeforeRemoval) {
         await validateProjectPathIdentity(
           changeset.root,
@@ -39958,7 +40873,7 @@ async function atomicApply(changeset, verifyBeforeCommit, beforeCommit, beforeRe
           relative5(changeset.root, parentBeforeRemoval.path)
         );
       }
-      await rmdir2(directory2.path);
+      await rmdir2(directory3.path);
       if (createdParent && parentBeforeRemoval) {
         const parentAfterRemoval = await captureProjectPathIdentity(
           changeset.root,
@@ -39967,9 +40882,9 @@ async function atomicApply(changeset, verifyBeforeCommit, beforeCommit, beforeRe
           relative5(changeset.root, parentBeforeRemoval.path)
         );
         const expectedLinkDelta = parentLinkDeltaForOwnedChildDirectory(
-          directory2.identity,
+          directory3.identity,
           -1n,
-          relative5(changeset.root, directory2.path)
+          relative5(changeset.root, directory3.path)
         );
         if (!sameDirectoryAcrossOwnedMutation(parentBeforeRemoval, parentAfterRemoval, expectedLinkDelta)) {
           throw new Error(`Output parent stable identity changed during owned directory cleanup: ${relative5(changeset.root, parentBeforeRemoval.path)}`);
@@ -40668,7 +41583,7 @@ function normalized3(value) {
 function stringArray(value) {
   return Array.isArray(value) ? value.filter((item) => typeof item === "string") : [];
 }
-async function safeRead(root, path, budget, label, archiveOnly = false) {
+async function safeRead(root, path, budget, label2, archiveOnly = false) {
   if (!safeRepositoryPath(path) || archiveOnly && !path.startsWith("docs/project-design/archive/")) {
     throw new Error("History path is outside the managed archive");
   }
@@ -40678,10 +41593,10 @@ async function safeRead(root, path, budget, label, archiveOnly = false) {
   const metadata = await lstat15(lexical, { bigint: true });
   if (metadata.isSymbolicLink() || !metadata.isFile()) throw new Error("History path must be a regular file");
   if (metadata.size > BigInt(budget.maxFileBytes)) {
-    throw new Error(`${label} exceeds the history file limit of ${budget.maxFileBytes} bytes`);
+    throw new Error(`${label2} exceeds the history file limit of ${budget.maxFileBytes} bytes`);
   }
   const size = Number(metadata.size);
-  if (!Number.isSafeInteger(size) || size < 0) throw new Error(`${label} has an invalid byte length`);
+  if (!Number.isSafeInteger(size) || size < 0) throw new Error(`${label2} has an invalid byte length`);
   budget.bytes.consume(size);
   const canonical2 = await realpath11(lexical);
   if (!inside2(root, canonical2) || canonical2 !== lexical) throw new Error("History path resolves outside the repository");
@@ -40689,27 +41604,27 @@ async function safeRead(root, path, budget, label, archiveOnly = false) {
   try {
     const before = await handle.stat({ bigint: true });
     if (!before.isFile() || before.isSymbolicLink() || before.dev !== metadata.dev || before.ino !== metadata.ino || before.size !== metadata.size) {
-      throw new Error(`${label} identity or byte length changed before bounded read`);
+      throw new Error(`${label2} identity or byte length changed before bounded read`);
     }
     const bytes = Buffer.allocUnsafe(size);
     let offset = 0;
     while (offset < size) {
       budget.deadline?.check();
       const result = await handle.read(bytes, offset, size - offset, offset);
-      if (result.bytesRead === 0) throw new Error(`${label} ended during bounded read`);
+      if (result.bytesRead === 0) throw new Error(`${label2} ended during bounded read`);
       offset += result.bytesRead;
     }
     const overflow = Buffer.allocUnsafe(1);
     if ((await handle.read(overflow, 0, 1, size)).bytesRead !== 0) {
-      throw new Error(`${label} exceeded its validated byte length during bounded read`);
+      throw new Error(`${label2} exceeded its validated byte length during bounded read`);
     }
     const after = await handle.stat({ bigint: true });
     if (after.dev !== before.dev || after.ino !== before.ino || after.size !== before.size || !after.isFile() || after.isSymbolicLink()) {
-      throw new Error(`${label} identity or byte length changed during bounded read`);
+      throw new Error(`${label2} identity or byte length changed during bounded read`);
     }
     const finalCanonical = await realpath11(lexical);
     if (finalCanonical !== canonical2 || !inside2(root, finalCanonical)) {
-      throw new Error(`${label} path changed during bounded read`);
+      throw new Error(`${label2} path changed during bounded read`);
     }
     return bytes;
   } finally {
@@ -40751,8 +41666,8 @@ function evidencePaths2(record2) {
     return [];
   });
 }
-function updateHashFrame(hasher, label, bytes) {
-  const labelBytes = Buffer.from(label, "utf8");
+function updateHashFrame(hasher, label2, bytes) {
+  const labelBytes = Buffer.from(label2, "utf8");
   const header = Buffer.allocUnsafe(8);
   header.writeUInt32BE(labelBytes.byteLength, 0);
   header.writeUInt32BE(bytes.byteLength, 4);
@@ -40951,15 +41866,15 @@ async function queryHistory(input, options2 = {}) {
 // src/index.ts
 function createProjectDesignKeeper(options2 = {}) {
   const trustedApprovalProvider = options2.trustedApprovalProvider;
-  const settings = createSettingsStore(options2);
+  const settings2 = createSettingsStore(options2);
   const authority = createApplyApprovalAuthority(options2.now ?? Date.now);
-  const operationOptions = async () => ({ ...options2, runtimePolicy: freezeRuntimePolicy(await settings.read()) });
+  const operationOptions = async () => ({ ...options2, runtimePolicy: freezeRuntimePolicy(await settings2.read()) });
   const transactionSnapshot = async () => createTransactionService(await operationOptions(), authority);
   const transactions = {
     previewUpdate: async (input) => (await transactionSnapshot()).previewUpdate(input),
     inspectChangesetForApproval: async (input) => (await transactionSnapshot()).inspectChangesetForApproval(input),
     issueApplyAuthorization: authority.issue,
-    applyUpdate: async (input, authorization, identity) => (await transactionSnapshot()).applyUpdate(input, authorization, identity),
+    applyUpdate: async (input, authorization, identity2) => (await transactionSnapshot()).applyUpdate(input, authorization, identity2),
     readPreview: async (input) => (await transactionSnapshot()).readPreview(input)
   };
   const panels = /* @__PURE__ */ new Set();
@@ -40976,7 +41891,7 @@ function createProjectDesignKeeper(options2 = {}) {
     if (panels.size + openingPanels >= 4) throw new Error("\u6700\u591A\u540C\u65F6\u6253\u5F00\u56DB\u4E2A\u8BBE\u7F6E\u9762\u677F\uFF1B\u8BF7\u7B49\u5F85\u5DF2\u6709\u4F1A\u8BDD\u8FC7\u671F\u540E\u91CD\u8BD5\u3002");
     openingPanels += 1;
     try {
-      const panel = await openSettingsPanel(settings, { context, scope: scope4 });
+      const panel = await openSettingsPanel(settings2, { context, scope: scope4 });
       if (generation !== settingsGeneration) {
         await panel.close();
         throw new Error("\u8BBE\u7F6E\u4F1A\u8BDD\u5DF2\u5173\u95ED\uFF0C\u8BF7\u91CD\u65B0\u6253\u5F00\u3002");
@@ -41009,7 +41924,7 @@ function createProjectDesignKeeper(options2 = {}) {
     queryHistory: (input) => queryHistory(input, options2),
     analyzeRedundancy: (input) => analyzeRedundancy(input, options2),
     validatePack: validatePackWithOptions,
-    getSettings: settings.read,
+    getSettings: settings2.read,
     openSettings,
     closeSettings,
     ...transactions
@@ -41033,7 +41948,7 @@ function createProjectDesignKeeper(options2 = {}) {
     previewUpdate: transactions.previewUpdate,
     inspectChangesetForApproval: transactions.inspectChangesetForApproval,
     applyUpdate,
-    getSettings: settings.read,
+    getSettings: settings2.read,
     openSettings,
     closeSettings,
     readPreview: transactions.readPreview,

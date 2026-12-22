@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { snapshot as demo, projectTable } from "./development-fixture.js";
 import { developmentHook } from "../src/development/hooks.js";
 import { developmentStore } from "../src/development/state.js";
 import { createDevelopment, inputs } from "../src/development/service.js";
@@ -229,7 +230,7 @@ it.skipIf(!tools || major < 24)(
       automationTickMs: 0
     });
     try {
-      vi.stubEnv("KEEPER_LUOJIAN_MCP", join(tools!, "third-party", "luojian-mcp", "dist", "server.cjs"));
+      // beforeEach selects the released marketplace MCP paired with this Keeper.
       const url = "https://127.0.0.1:" + app.port;
       const ca = await readFile(app.caPath);
       const password = "fixture-only-password";
@@ -570,3 +571,69 @@ mcpTest("shared MCP sessions use the hook's project and isolate a second server,
   await saveProfile(two, "session", null, (await resolveProfile(two)).view.revision, beforeRename);
   expect(await status("two")).toMatchObject({ scope: "project", url: first.expected.origin, joined: [] });
 });
+
+it.skipIf(!tools || major < 24)("binds, updates and verifies a native project tracker through the shipped MCP and HTTPS service", async () => {
+  const load = (name: string) => import(/* @vite-ignore */ pathToFileURL(join(tools!, name)).href);
+  const { createApp } = await load("server/app.js");
+  const { createResource } = await load("public/core/resources.js");
+  const { createPage } = await load("public/core/wiki.js");
+  const { normalizeAiRules } = await load("public/core/ai-rules.js");
+  const { saveRulesFromWorkspace } = await load("tests/helpers/ai-rules-fixture.js");
+  const app = await createApp({ dataDir: join(home, "weekly"), host: "127.0.0.1", port: 0, tls: {}, wpsEnv: {}, automationTickMs: 0 });
+  const keeper = createDevelopment(developmentStore(join(home, "local")));
+  try {
+    const url = "https://127.0.0.1:" + app.port;
+    const ca = await readFile(app.caPath);
+    const password = "fixture-only-password";
+    const sample = demo();
+    projectTable(sample);
+    const pages = sample.project.pages.map(p => createPage(p.title, p));
+    const resources = sample.project.resources.map(r => createResource("smartTable", r));
+    const owner = await new Promise<any>((accept, reject) => {
+      const req = request(url + "/api/projects", { method: "POST", ca, agent: false, headers: { "content-type": "application/json" } }, res => {
+        let text = "";
+        res.on("data", chunk => text += chunk);
+        res.on("end", () => accept(JSON.parse(text)));
+      });
+      req.on("error", reject);
+      req.end(JSON.stringify({ name: "周次测试", password, nickname: actor.nickname, pages, resources }));
+    });
+    expect(owner.project, owner.message).toBeDefined();
+    await saveRulesFromWorkspace(app, owner, normalizeAiRules(sample.project.aiRules));
+    const id = owner.project.id;
+    await writeFile(join(home, "config.json"), JSON.stringify({ url, caFile: app.caPath, projectId: id, nickname: actor.nickname, password }));
+    const initial = await withLuojian(id, undefined, async ({ snapshot }) => snapshot);
+    const root = join(home, "code");
+    await mkdir(root);
+    const binding = await keeper.onJoin(root, { projectId: id, name: initial.project.name, nickname: actor.nickname,
+      authProvider: "local", revision: initial.project.revision });
+    expect(binding).toMatchObject({ mode: "project", status: "bound", revision: initial.project.revision, blockers: [] });
+    const progress = { task: "开火动作", taskId: "FIRE-1", summary: "实现开火混合", kind: "development",
+      evidence: ["commit:1234567"], verification: "单测通过，待实机验证", next: "核对后座",
+      current: "动画混合已接入", knowledge: { system: "动画", title: "开火混合", rationale: "保持上层动作连续" } };
+    const save = (turn: string, patch = {}) => keeper.development_record(inputs.development_record.parse({
+      root, turn, progress: { ...progress, ...patch }
+    }));
+    expect(await save("first")).toMatchObject({ status: "saved", revision: initial.project.revision + 1 });
+    expect(await save("second", { summary: "调整开火延迟", knowledge: undefined })).toMatchObject({ status: "saved", revision: initial.project.revision + 2 });
+    const after = await withLuojian(id, initial, async ({ snapshot }) => snapshot.project);
+    expect(after.resources).toHaveLength(1);
+    expect(after.resources[0].smartTable.tables).toHaveLength(1);
+    const rows = after.resources[0].smartTable.tables[0].records;
+    expect(rows).toHaveLength(1);
+    const page = after.pages.find(p => p.title === "方案-开火混合");
+    expect(rows[0].values.knowledge).toEqual([page.id]);
+    expect(page.blocks).toContainEqual(expect.objectContaining({ type: "pageLink", pageId: "index_page" }));
+    expect(page.blocks.find((b: any) => b.type === "markdown").content).toContain(rows[0].id);
+    for (const id of ["management", "common", "mix", "anim"]) {
+      const p = after.pages.find(p => p.id === id);
+      expect(p.summary).toContain("调整开火延迟");
+      expect(p.blocks[0].content).toContain("\n\n## 最近变更\n\n");
+      expect(p.blocks[0].content).not.toContain("\\n");
+    }
+    expect(await keeper.development_report({ root })).toMatchObject({ eventCount: 2, taskCount: 1 });
+  } finally {
+    keeper.close();
+    await app.close();
+  }
+}, 45000);

@@ -9,12 +9,12 @@ import { profileEnvNames, type ProfileContext } from "../../../luojian-mcp/src/p
 import type { Actor, ProjectData, Snapshot, Step } from "./types.js";
 
 type Binding = { origin: string; workspaceId: string; actor: Actor };
-type Session = {
+export type Session = {
   snapshot: Snapshot;
   commit: (steps: Step[], requestId: string, beforeWrite?: () => Promise<void>) => Promise<number>;
 };
 type Data = Record<string, unknown>;
-const allowed = new Set(["page.create", "block.add", "block.update", "smartTable.create", "smartTable.edit"]);
+const allowed = new Set(["page.create", "page.update", "block.add", "block.update", "smartTable.create", "smartTable.edit"]);
 const missing = "未找到可信的络简 MCP，请安装官方插件或由本机用户设置 KEEPER_LUOJIAN_MCP 指向其 dist/server.cjs。";
 const invalid = "络简 MCP 返回的数据不完整或与目标工程不符，已停止同步。";
 const conflict = "络简工程修订已变化，请重新读取并预演。";
@@ -240,7 +240,9 @@ async function openSession(client: Client, projectId: string, expected?: Binding
       if (
         !steps.length ||
         steps.length > 64 ||
-        steps.some((s) => !allowed.has(s.action) || !actions.includes(s.action))
+        steps.some((s) => !allowed.has(s.action) || !actions.includes(s.action) ||
+          (s.action === "page.update" && (Object.keys(s.args).length !== 2 || typeof s.args.pageId !== "string" ||
+            Object.keys(data(s.args.patch)).length !== 1 || typeof data(s.args.patch).summary !== "string")))
       ) {
         throw new Error("络简服务不支持本次开发记录操作。");
       }
@@ -309,7 +311,7 @@ export async function withLuojian<T>(
     stderr: "ignore",
     env
   });
-  const client = new Client({ name: "project-design-keeper", version: "1.5.2" });
+  const client = new Client({ name: "project-design-keeper", version: "1.6.0" });
   try {
     await client.connect(transport, { timeout: 20_000 }).catch(() => {
       throw new Error(unavailable);

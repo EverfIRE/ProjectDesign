@@ -14,12 +14,24 @@ export const short = z
   .min(1)
   .max(128)
   .regex(/^[^\p{C}]+$/u);
+export const directory = z.array(short.refine(s => !/[/\\]/u.test(s) && s !== "." && s !== "..")).min(1).max(31);
 export const identifier = z.string().regex(/^[a-zA-Z0-9_][.a-zA-Z0-9_-]{0,79}$/);
 export const rootInput = z.string().min(1).max(4096);
 const description = z.string().trim().max(1600).default("");
 export const recordSchema = z
   .object({
-    taskId: short,
+    taskId: short.optional(),
+    status: short.optional(),
+    criteria: description.optional(),
+    knowledge: z.object({
+      pageId: z.string().regex(/^[A-Za-z_][A-Za-z0-9_-]{0,63}$/).optional(),
+      title: short.optional(),
+      system: short.optional(),
+      directory: directory.optional(),
+      scope: description.optional(),
+      rationale: description.optional(),
+      impact: description.optional()
+    }).strict().optional(),
     task: short,
     kind: z.enum([
       "development",
@@ -54,6 +66,8 @@ export function checkText(value: unknown) {
     return item;
   });
   const source = strings.join("\n");
+  if (/〔Keeper |(?:^|\n)\s*(?:user|assistant|system|用户|助手)\s*[:：]/iu.test(source))
+    throw Error("请提炼阶段结论，不要提交聊天原文或内部记录标记。");
   if (
     /(?:-----BEGIN [^-]*PRIVATE KEY|(?:api[-_ ]?key|password|passwd|secret|authorization|cookie|token|密码|密钥|令牌)["']?[ \t]*(?:=|:|：)[ \t]*["']?[^\s"'\]]+|\bbearer\s+[\w.-]+|\b(?:sk-|gh[pousr]_|github_pat_|AKIA)[a-zA-Z0-9_-]{12,}|https?:\/\/[^/"\s]+:[^/"\s]+@|[?&](?:sig|signature|access_token|token|api_key|key|code|x-amz-signature)=)/iu.test(
       source
@@ -95,7 +109,9 @@ export type Binding = Target & {
   generation: string;
   automatic?: boolean;
 };
-export type Pending = { key: string; event: Progress; review: boolean; turn: string; reasons: string[] };
+export type Pending = { key: string; event: Progress; review: boolean; turn: string; reasons: string[];
+  check?: { proof: import("./tracker-plan.js").Proof; revision: number; applied: boolean };
+};
 export type State = {
   root: string;
   // Persist an explicit opt-out even after the last module has been detached.

@@ -1,3 +1,5 @@
+import { discoverTracker, trackerData } from "./tracker.js";
+import { projectProgress, projectContext } from "./tracker-plan.js";
 import { createHash } from "node:crypto";
 import { normalized, placement, stem, titleVariants } from "../../../luojian-mcp/src/organization.mjs";
 import type { Actor, Plan, Progress, Snapshot, Step, Target } from "./types.js";
@@ -187,6 +189,23 @@ export function resolveTarget(
 ): Target {
   const { project } = snapshot;
   const target = { ...requested };
+  if (options.bound && target.tracker) {
+    trackerData(project, target);
+    return target;
+  }
+  const projectTable = discoverTracker(project, options.resourceId);
+  if (projectTable) {
+    if (options.bound) throw Error("工程已有独立的任务表，请核对原绑定，不能自动切换。");
+    const { pageId, resourceId, tracker } = projectTable;
+    if (target.parentPageId) throw Error("项目按知识页归属规则存放记录，请在记录时指定知识目录。");
+    if (options.pageId && options.pageId !== pageId) {
+      const page = project.pages.find(p => p.id === options.pageId);
+      if (!page || page.archived || (page.kind && page.kind !== "document")) throw Error("找不到指定的知识页面。");
+      placement(project, { title: page.title, kinds: ["document"], page });
+      target.knowledgePageId = page.id;
+    }
+    return { ...target, pageId, resourceId, tracker };
+  }
   const pageNames = titleVariants(project, target.module, ["page", "document"]);
   const matches = project.pages.filter(p => p.id === target.pageId || pageNames.has(normalized(p.title)));
   if (!matches.length && options.joined) {
@@ -231,6 +250,9 @@ export function resolveTarget(
   if (resource) {
     if (!options.resourceId && !options.bound && !embedded.has(resource.id))
       throw Error("已有同名资料，无法确认属于 Keeper，请核对原资料 ID。");
+    if (!embedded.has(resource.id) && !resource.smartTable?.tables?.some((t: Table) =>
+        t.id === "events" && t.fields.some(f => f.id === "historyHash")))
+      throw Error("不能在现有非 Keeper 智能表格中追加开发跟踪表，请核对项目任务字段。");
     target.resourceId = resource.id;
   }
   // A discovered target must pass exactly the same ownership checks as
@@ -243,6 +265,10 @@ export function resolveTarget(
 // Unlike interactive setup, unattended setup must never repair an existing
 // document or attach a tracker to a page with an ambiguous owner.
 export function assertAutomaticTarget(snapshot: Snapshot, target: Target): void {
+  if (target.tracker) {
+    trackerData(snapshot.project, target);
+    return;
+  }
   const { page, resource, tables } = locate(snapshot, target);
   const { pages, resources } = snapshot.project;
   const name = normalized;
@@ -326,6 +352,10 @@ export function assertAutomaticTarget(snapshot: Snapshot, target: Target): void 
 }
 
 export function setupPlan(snapshot: Snapshot, target: Target): Plan {
+  if (target.tracker) {
+    trackerData(snapshot.project, target);
+    return { steps: [], reasons: [] };
+  }
   const { page, blocks, resource, tables } = locate(snapshot, target);
   const route = routeFor(snapshot, target);
   const steps: Step[] = [...route.steps];
@@ -344,6 +374,8 @@ export function setupPlan(snapshot: Snapshot, target: Target): Plan {
       }
     });
   }
+  if (resource && missing.length && tables.some(t => !definitions.some(d => d.id === t.id)))
+    throw Error("不能在已有业务表中补建 Keeper 模板。");
   if (missing.length) {
     const operations: object[] = missing.map((table) => ({ type: "table:add", table }));
     operations.push({ type: "table:activate", tableId: resource?.smartTable.activeTableId ?? "tasks" });
@@ -486,6 +518,8 @@ function taskStatus(event: Progress, prior?: string): string {
 }
 
 export function progressPlan(snapshot: Snapshot, target: Target, event: Progress, confirmed: boolean): Plan {
+  if (target.tracker) return projectProgress(snapshot, target, event, confirmed);
+  if (discoverTracker(snapshot.project)) throw Error("工程已启用项目任务表，请核对绑定。");
   routeFor(snapshot, target);
   const { page, blocks, current, tasks, events, artifacts } = trackingData(snapshot, target);
   const { actor } = snapshot;
@@ -645,6 +679,7 @@ export function progressPlan(snapshot: Snapshot, target: Target, event: Progress
 }
 
 export function readContext(snapshot: Snapshot, target: Target, taskId?: string): object {
+  if (target.tracker) return projectContext(snapshot, target, taskId);
   const { blocks, current, tasks, events, artifacts } = trackingData(snapshot, target);
   const local = (row: Row) => row.values.pageId === target.pageId && (!taskId || row.values.taskId === taskId);
   const { outputs, corrections } = eventLinks(events, artifacts);

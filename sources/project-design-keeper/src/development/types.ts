@@ -16,6 +16,8 @@ export type Target = {
   pageId: string; // long-lived feature page
   resourceId: string; // smartTable shared across features
   parentPageId?: string;
+  tracker?: import("./tracker.js").Tracker; // pageId is the project's task-table entry
+  knowledgePageId?: string;
 };
 export type Progress = {
   id: string; // stable event ID, ASCII
@@ -32,5 +34,16 @@ export type Progress = {
   current: string; // updated implementation summary, empty means leave it alone
   artifacts: { name: string; version: string; reference: string }[];
   corrects?: string;
+  criteria?: string;
+  status?: string;
+  knowledge?: {
+    pageId?: string;
+    title?: string;
+    system?: string;
+    directory?: string[];
+    scope?: string;
+    rationale?: string;
+    impact?: string;
+  };
 };
-export type Plan = { steps: Step[]; reasons: string[]; duplicate?: boolean; duplicateOf?: string };
+export type Plan = { steps: Step[]; reasons: string[]; duplicate?: boolean; duplicateOf?: string; proof?: import("./tracker-plan.js").Proof };

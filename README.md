@@ -32,7 +32,9 @@ For Luojian, see the [CLI install and local configuration guide](plugins/luojian
 
 You can then invoke a plugin skill directly, for example `$distill-project-design`, `$unreal-chaos-physics`, `$surveying-real-time-physics-research`, or `$reproducing-simulation-papers`.
 
-## Luojian MCP 1.2.2 and Keeper 1.5.2
+## Luojian MCP 1.2.2 and Keeper 1.6.0
+
+Keeper first checks for an existing weekly task table. A compatible project can bind without creating any pages or tables. New milestones reuse the project’s task key, link knowledge pages in both directions and update parent summaries in one batch. Keeper reads the result back before reporting success. A conflicting table reference leaves the milestone in the local queue. Inspect `development_context` for the affected page and retry after the project owner resolves the conflict. See the [project mapping and workflow guide](plugins/project-design-keeper/skills/distill-project-design/references/luojian-development.md) for optional overrides. Projects without a task schema retain the standard Keeper template.
 
 Both plugins default to `https://127.0.0.1:3210`. Markdown page writes repair double-escaped line breaks at the MCP boundary, so text such as `\n` is not stored as visible characters. Literal escapes in normally formatted fenced code blocks remain unchanged. To switch an existing installation to the local server, open Keeper settings, choose the scope, select “使用本机络简” and save. Explicit server settings are preserved. Keeper enables its background workflow by default. Review the bundled hooks in Codex, then join the intended project as an editor. The server URL alone never selects a project. The first verified editor join can bind an unbound directory and create or reuse its development page and tracking table. Explicitly detached directories stay detached.
 
