@@ -9,7 +9,7 @@ import { request } from "node:https";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { developmentHook } from "../src/development/hooks.js";
 import { developmentStore } from "../src/development/state.js";
 import { createDevelopment, inputs } from "../src/development/service.js";
@@ -26,15 +26,16 @@ const steps: Step[] = [{ action: "page.create", args: { id: "notes", title: "进
 const plugin = resolve("../../plugins/luojian-mcp/dist/server.cjs");
 let home: string;
 
-beforeEach(async () => {
+beforeEach(async (context) => {
   home = await mkdtemp(join(tmpdir(), "keeper-transport-"));
+  // Run last, after the MCP child has released its working directory on Windows.
+  context.onTestFinished(async () => {
+    vi.unstubAllEnvs();
+    await rm(home, { recursive: true, force: true });
+  });
   for (const key of ["HOME", "USERPROFILE", "TMPDIR", "TMP", "TEMP"]) vi.stubEnv(key, home);
   vi.stubEnv("KEEPER_LUOJIAN_MCP", plugin);
   vi.stubEnv("LUOJIAN_CONFIG", join(home, "config.json"));
-});
-afterEach(async () => {
-  vi.unstubAllEnvs();
-  await rm(home, { recursive: true, force: true });
 });
 
 async function fixture(failure = "") {
@@ -197,8 +198,10 @@ mcpTest.each([
 it("finds the pinned AiToolSet sibling in a relocated versioned cache and rejects changed bytes", async () => {
   vi.stubEnv("KEEPER_LUOJIAN_MCP", undefined);
   const market = join(home, "custom cache", "aitoolset");
-  const here = join(market, "project-design-keeper", "1.5.0", "dist");
-  const root = join(market, "luojian-mcp", "1.2.0");
+  const version = async (id: string) =>
+    JSON.parse(await readFile(resolve("../../plugins", id, ".codex-plugin/plugin.json"), "utf8")).version;
+  const here = join(market, "project-design-keeper", await version("project-design-keeper"), "dist");
+  const root = join(market, "luojian-mcp", await version("luojian-mcp"));
   const server = join(root, "dist", "server.cjs");
   await mkdir(here, { recursive: true });
   await mkdir(join(root, "dist"), { recursive: true });

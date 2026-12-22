@@ -1,6 +1,6 @@
 {
   "name": "project-design-keeper",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "description": "Distill local evidence into reusable project context and sync progress to linked Luojian documents and smart tables.",
   "private": true,
   "type": "module",
