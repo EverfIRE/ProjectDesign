@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from "vitest";
 import { join } from "node:path";
 import { homedir, tmpdir } from "node:os";
 import { mkdir, mkdtemp, realpath, rm, symlink } from "node:fs/promises";
-import { snapshot, apply } from "./development-fixture.js";
+import { snapshot, apply, projectTable } from "./development-fixture.js";
 import { createDevelopment, inputs } from "../src/development/service.js";
 import { createReview, type Request } from "../src/development/review.js";
 import { developmentStore } from "../src/development/state.js";
@@ -26,7 +26,7 @@ async function fixture(readMode?: () => Promise<{ easyMode: boolean; revision: s
   const store = developmentStore(join(base, "data"));
   const snap = snapshot();
   let request: Request;
-  const control = { error: "", ambiguous: false, panels: 0, beforeWrite: () => {} };
+  const control = { error: "", ambiguous: false, panels: 0, beforeWrite: () => {}, afterWrite: () => {} };
   const online: typeof withLuojian = async (id, bound, op) => {
     if (control.error) throw Error(control.error);
     return op({
@@ -36,6 +36,7 @@ async function fixture(readMode?: () => Promise<{ easyMode: boolean; revision: s
         control.beforeWrite();
         await beforeWrite?.();
         apply(snap, { steps, reasons: [] });
+        control.afterWrite();
         if (control.ambiguous) throw Error("lost receipt");
         return snap.project.revision;
       }
@@ -536,4 +537,92 @@ test("does not invent a destination or take over an existing human document", as
   snap.project.pages.push({ id: "manual", title: bind.module, blocks: [] });
   await expect(service.development_bind(bind)).rejects.toThrow(/同名/);
   expect(snap.project.revision).toBe(0);
+});
+
+test("queued evidence retains its original week, generated ID and binding until the project reference is fixed", async () => {
+  const { snap, record, root, bind, service, store } = await fixture(easy);
+  const table = projectTable(snap, true);
+  expect(await service.development_bind(bind)).toMatchObject({ status: "bound", revision: 0, mode: "project", blockers: [{ pageId: "conflict" }] });
+  await expect(record("no-source", { evidence: ["暂无"] })).rejects.toThrow("证据");
+  await expect(record("raw", { details: "用户：这是聊天原文" })).rejects.toThrow("聊天");
+  await expect(record("secret", { knowledge: { impact: "password=top-secret" } })).rejects.toThrow("凭据");
+  const queued = await record("first", { taskId: undefined });
+  expect(queued).toMatchObject({ status: "queued" });
+  const waiting = await store.read(root);
+  expect(waiting.pending).toHaveLength(1);
+  expect(waiting.pending[0].event.taskId).toMatch(/^TASK-[A-F0-9]+$/);
+  expect(table.records).toHaveLength(0);
+  await store.access(root, async state => { state.pending[0].event.at = "2027-01-02T10:00:00.000Z"; }, true);
+  snap.project.pages.at(-1).archived = true;
+  expect(await service.development_retry({ root })).toMatchObject({ results: [{ status: "saved" }] });
+  expect(table.records[0].values).toMatchObject({ task: waiting.pending[0].event.taskId, name: "小王", week: "2026-W53" });
+  expect(await service.development_retry({ root })).toEqual({ results: [] });
+  expect(snap.project.revision).toBe(1);
+});
+
+test("a lost custom-table receipt triggers a read-only check and the same content in a new turn reuses the event", async () => {
+  const { snap, record, root, bind, service, control } = await fixture(easy);
+  const table = projectTable(snap);
+  await service.development_bind(bind);
+  control.ambiguous = true;
+  const queued = await record("one");
+  expect(queued).toMatchObject({ status: "queued" });
+  expect(await service.development_retry({ root })).toMatchObject({ results: [{ status: "saved", eventId: queued.eventId }] });
+  expect(await record("another")).toMatchObject({ status: "saved", eventId: queued.eventId });
+  expect(snap.project.revision).toBe(1);
+  expect(table.records).toHaveLength(1);
+});
+
+test.each([false, true])("only verified read-back completes a weekly sync, reviewed=%s", async reviewed => {
+  const { snap, record, root, bind, service, control, panel, store } = await fixture(easy);
+  const table = projectTable(snap);
+  await service.development_bind(bind);
+  let original = "";
+  control.afterWrite = () => {
+    original = table.records[0].values.result;
+    table.records[0].values.result = "被修改";
+  };
+  const result = await record("check", {}, { needsReview: reviewed });
+  if (reviewed) {
+    expect(result).toMatchObject({ status: "review_required" });
+    await service.development_review({ root, eventId: result.eventId });
+    expect(await panel().decide(true)).toContain("未能核实");
+  } else expect(result).toMatchObject({ status: "queued" });
+  expect((await store.read(root)).receipts).toHaveLength(0);
+  expect(await service.development_retry({ root })).toMatchObject({ results: [{ status: "queued" }] });
+  expect(snap.project.revision).toBe(1);
+  table.records[0].values.result = original;
+  expect(await service.development_retry({ root })).toMatchObject({ results: [{ status: "saved" }] });
+  expect((await store.read(root)).pending).toHaveLength(0);
+  expect(snap.project.revision).toBe(1);
+});
+
+test("blocked entries can be discarded with local confirmation without detaching or submitting to another path", async () => {
+  const { snap, record, root, bind, service, panel, store } = await fixture(easy);
+  projectTable(snap);
+  await service.development_bind(bind);
+  const result = await record("bad", { knowledge: { title: "未指定目录" } });
+  expect(result.status).toBe("queued");
+  await service.development_review({ root, eventId: result.eventId });
+  expect(panel().cancel).toContain("本地");
+  await panel().decide(false);
+  expect((await store.read(root)).pending).toHaveLength(0);
+  expect(snap.project.revision).toBe(0);
+  expect(await record("good", { knowledge: { system: "动画", title: "角色模型混合" } })).toMatchObject({ status: "saved" });
+});
+
+test("omitting an ID reuses the owner's unique existing task title and never guesses between two codes", async () => {
+  const { snap, record, bind, service } = await fixture(easy);
+  const table = projectTable(snap);
+  await service.development_bind(bind);
+  await record("one");
+  expect(await record("two", { taskId: undefined, summary: "等待实机复核" })).toMatchObject({ status: "saved" });
+  expect(table.records).toHaveLength(1);
+  expect(table.records[0].values.task).toBe("A-1");
+  const duplicate = structuredClone(table.records[0]);
+  duplicate.id = "another";
+  duplicate.values.task = "OTHER";
+  duplicate.values.key = duplicate.values.key.replace("A-1", "OTHER");
+  table.records.push(duplicate);
+  await expect(record("three", { taskId: undefined })).rejects.toThrow("同名任务");
 });

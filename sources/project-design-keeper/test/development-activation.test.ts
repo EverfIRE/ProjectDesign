@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from "vitest";
 import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { apply, snapshot } from "./development-fixture.js";
+import { apply, snapshot, projectTable } from "./development-fixture.js";
 import { developmentHook } from "../src/development/hooks.js";
 import { createDevelopment } from "../src/development/service.js";
 import { developmentStore, hash } from "../src/development/state.js";
@@ -224,4 +224,23 @@ test("prompt and Stop share an opaque turn; no transcript, repeated Stop or dupl
   }, true);
   expect(await run(stop)).toEqual({});
   expect(attempts).toEqual([]);
+});
+
+test("a successful WPS hook binds an existing table locally despite an invalid secondary reference", async () => {
+  const { snap, root, run, store, attempts, online, readMode } = await fixture();
+  projectTable(snap, true);
+  snap.project.pages.at(-1).title = secret;
+  const guidance = JSON.stringify(await run());
+  expect(guidance).toContain("复用项目任务表");
+  expect(guidance).toContain("记录将暂存");
+  expect(guidance).not.toContain(secret);
+  expect(attempts).toHaveLength(2);
+  const keeper = createDevelopment(store, online, undefined, readMode);
+  expect(await keeper.development_context({ root, localOnly: true })).toMatchObject({
+    bound: true, modules: [{ mode: "project", pageId: "index_page", automatic: true }]
+  });
+  expect(await keeper.development_context({ root })).toMatchObject({ blockers: [{ pageId: "conflict" }] });
+  expect(snap.project.revision).toBe(0);
+  expect(await run()).toEqual({});
+  keeper.close();
 });

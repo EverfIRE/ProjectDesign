@@ -4,7 +4,7 @@ AiToolSet 是面向团队的 GitLab 插件市场，可在支持 Git 市场的 Ch
 
 | 插件 | 版本 | 功能 |
 | --- | --- | --- |
-| ProjectDesignKeeper (`project-design-keeper`) | 1.5.2 | 维护项目设计知识库，可按项目规则关联络简工程并同步研发记录。 |
+| ProjectDesignKeeper (`project-design-keeper`) | 1.6.0 | 维护项目设计知识库，优先复用络简工程已有的任务表，同步研发记录和知识页。 |
 | 络简 MCP (`luojian-mcp`) | 1.2.2 | 在当前用户权限内读取和编辑络简工程，支持规则规划和多范围连接设置。 |
 | NextGame 材质助手 (`nextgame-materials`) | 1.2.0 | 查询材质规范、图和依赖，显式同步已保存的项目材质。 |
 
@@ -44,7 +44,9 @@ NextGame 材质助手需要 Python 3.11+、独立运行目录中的 `mcp==1.30.0
 
 ProjectDesignKeeper 和络简 MCP 由 EverfIRE 在 GitHub 的 [ProjectDesign](https://github.com/EverfIRE/ProjectDesign) 发布。首次迁入 GitLab 的版本为 Keeper [1.1.1](https://github.com/EverfIRE/ProjectDesign/commit/2117c4cbc4f94cb8e6c93721c4ea8a616bbf3f02) 和络简 MCP [1.0.3](https://github.com/EverfIRE/ProjectDesign/commit/10e9f40df45df088712f3ad1d914f13316fc8d95)。
 
-Keeper 1.5.2 和络简 MCP 1.2.2 同步自 GitHub 提交 [d22b29a](https://github.com/EverfIRE/ProjectDesign/commit/d22b29a70f91f6e6353677f6ed024c49311083b0)。本版修复了 Markdown 正文中双重转义的换行，详见[联动版本说明](docs/releases/project-design-keeper-1.5.2.md)。
+Keeper 1.6.0 和络简 MCP 1.2.2 的源码已同步至 GitHub 提交 [318f8a8](https://github.com/EverfIRE/ProjectDesign/commit/318f8a8ebc2b009d1857e1d81b0002f42e30392b)。本次仅更新络简 MCP 的类型声明，安装包不变。Keeper 在标准周表中按署名、ISO 周次和任务 ID 更新原行，同步知识页回链和父目录摘要，写入后回读核对。遇到目录或共享引用冲突时，记录留在本地待发队列。没有自定义任务结构的项目沿用默认模板。详见 [1.6.0 版本说明](docs/releases/project-design-keeper-1.6.0.md)。
+
+上次同步的 Keeper 1.5.2 和络简 MCP 1.2.2 来自 GitHub 提交 [d22b29a](https://github.com/EverfIRE/ProjectDesign/commit/d22b29a70f91f6e6353677f6ed024c49311083b0)，修复了 Markdown 正文中双重转义的换行，详见 [1.5.2 版本说明](docs/releases/project-design-keeper-1.5.2.md)。
 
 GitLab 版保留 AiToolSet 的安装路径和安装说明。未手动指定络简程序时，Keeper 优先查找同一市场中通过版本和文件哈希校验的络简 MCP。
 

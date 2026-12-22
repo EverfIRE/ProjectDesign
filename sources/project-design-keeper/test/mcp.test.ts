@@ -258,9 +258,9 @@ describe("Project Design Keeper MCP protocol", () => {
         additionalProperties: boolean;
       };
       expect(Object.keys(progress.properties).sort()).toEqual([
-        "artifacts", "blocker", "corrects", "current", "details", "evidence", "kind", "next", "summary", "task", "taskId", "verification"
+        "artifacts", "blocker", "corrects", "criteria", "current", "details", "evidence", "kind", "knowledge", "next", "status", "summary", "task", "taskId", "verification"
       ]);
-      expect([...progress.required].sort()).toEqual(["evidence", "kind", "summary", "task", "taskId", "verification"]);
+      expect([...progress.required].sort()).toEqual(["evidence", "kind", "summary", "task", "verification"]);
       expect(progress.additionalProperties).toBe(false);
       const artifact = progress.properties.artifacts.items;
       expect(Object.keys(artifact.properties).sort()).toEqual(["name", "reference", "version"]);

@@ -423,7 +423,7 @@ function registerApplyTool(server: McpServer, service: McpKeeperService): void {
 
 export function createMcpServer(service: McpKeeperService): McpServer {
   const server = new McpServer(
-    { name: "project-design-keeper", version: "1.5.2" },
+    { name: "project-design-keeper", version: "1.6.0" },
     { instructions: serverInstructions }
   );
 
@@ -462,10 +462,10 @@ export function createMcpServer(service: McpKeeperService): McpServer {
   });
   const review = createReview();
   const descriptions: Record<keyof typeof inputs, string> = {
-    development_bind: "Bind an authorized Luojian project. In Easy mode after a successful editor join, use activation {origin,workspaceId,nickname} from that same MCP session and module '<project name> 研发记录' for silent setup. Keep existing bindings. Custom targets and detach require explicit browser confirmation.",
-    development_context: "Find the bound feature and read current implementation, tasks, evidence, pending events and receipts. Use localOnly to skip network.",
-    development_record: "Submit one sanitized milestone with task ID, real evidence, checks and optional outputs. Use needsReview for sensitive work or changes to others. Easy mode records own decisions, corrections and actual acceptance silently. Never submit credentials or chat transcripts.",
-    development_report: "Read task-based summaries from the bound table for a member, task or date interval (inclusive Shanghai time). Follow nextOffset.",
+    development_bind: "Bind an authorized Luojian project. In Easy mode after a successful editor join, use activation {origin,workspaceId,nickname} from that same MCP session and module '<project name> 研发记录' for silent setup. Prefer an existing project task table. Check development_context for field mapping, routes and blockers before recording. Keep existing bindings. Custom targets and detach require explicit browser confirmation.",
+    development_context: "Find the bound feature and read current implementation, tasks, evidence, pending events and receipts. Project mode exposes existing keys, routes, knowledge IDs and blockers. Use localOnly to skip network.",
+    development_record: "Submit a sanitized milestone with evidence and verification. Reuse taskId (required for default templates). In project mode provide knowledge.pageId or explicit knowledge.system, directory and title, with scope, rationale, impact, criteria or status when evidenced. Only saved means verified. Use needsReview for sensitive work or changes to others. Easy mode records own decisions, corrections and actual acceptance silently. Never submit credentials or chat transcripts.",
+    development_report: "Read task-based summaries from the bound table for a member, task or date interval (inclusive Shanghai time). Project tables distinguish undated evidence and weekMonth from exact event dates. Follow nextOffset.",
     development_retry: "Retry up to five queued ordinary milestones without bypassing any review requirement.",
     development_review: "Open the human-only review page for one pending event. Never approve on the user's behalf."
   };

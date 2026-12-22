@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { assertAutomaticTarget, setupPlan, progressPlan, readContext, resolveTarget } from "./plan.js";
-import { withLuojian } from "./transport.js";
+import { withLuojian, type Session } from "./transport.js";
 import { report } from "./report.js";
 import { createReview } from "./review.js";
 import {
@@ -17,7 +17,10 @@ import {
   type Pending,
   type State
 } from "./state.js";
-import type { Snapshot, Target } from "./types.js";
+import { normalized } from "../../../luojian-mcp/src/organization.mjs";
+import { calendar, trackerData } from "./tracker.js";
+import { verifyProgress } from "./tracker-plan.js";
+import type { Plan, Snapshot, Target } from "./types.js";
 
 const scope = { root: rootInput, module: short.optional() };
 const id = z.string().regex(/^[A-Za-z_][A-Za-z0-9_-]{0,63}$/);
@@ -87,7 +90,7 @@ const fields = (root: string, b: Binding) => ({
   服务器: b.origin,
   项目编号: b.projectId,
   功能模块: b.module,
-  功能页面: b.pageId,
+  ...(b.tracker ? { 任务表页面: b.pageId, 项目数据表: b.tracker.tableId, 唯一键: b.tracker.key.join(b.tracker.separator) } : { 功能页面: b.pageId }),
   智能表格: b.resourceId,
   写入身份: b.actor.nickname + " · " + b.actor.authProvider + (b.actor.userId ? " · " + b.actor.userId : "（仅署名）")
 });
@@ -179,6 +182,7 @@ export function createDevelopment(
       projectId,
       module,
       parentPageId,
+      ...(old?.tracker && { tracker: old.tracker, knowledgePageId: old.knowledgePageId }),
       pageId: input.pageId ?? old?.pageId ?? "pdk_feature_" + hash([projectId, module]).slice(0, 20),
       resourceId: input.resourceId ?? old?.resourceId ?? "pdk_development"
     };
@@ -271,6 +275,8 @@ export function createDevelopment(
           module: target.module,
           pageId: target.pageId,
           resourceId: target.resourceId,
+          ...(target.tracker && { mode: "project", tableId: target.tracker.tableId,
+            blockers: trackerData(snapshot.project, target).blockers }),
           revision
         };
       }
@@ -307,6 +313,7 @@ export function createDevelopment(
         module: b.module,
         pageId: b.pageId,
         resourceId: b.resourceId,
+        ...(b.tracker && { mode: "project", tableId: b.tracker.tableId, knowledgePageId: b.knowledgePageId }),
         ...(b.automatic ? { automatic: true } : {})
       })),
       ...(state.autoBindDisabled ? { autoBindDisabled: true } : {}),
@@ -314,6 +321,7 @@ export function createDevelopment(
         eventId: p.event.id,
         taskId: p.event.taskId,
         module: byKey(state, p.key).module,
+        ...(p.check && { awaitingReadback: true }),
         reasons: p.reasons
       })),
       recent: state.receipts.slice(-8).map(({ id, duplicateOf, revision, result }) => ({ id: duplicateOf ?? id, revision, result }))
@@ -323,6 +331,27 @@ export function createDevelopment(
     if (input.localOnly || !state.bindings.length || (!input.module && state.bindings.length > 1)) return local;
     const b = choose(state, input.module);
     return online(b.projectId, b, async ({ snapshot }) => ({ ...local, ...readContext(snapshot, b, input.taskId) }));
+  }
+  function checked(snapshot: Snapshot, b: Binding, p: Pending) {
+    if (!p.check) return false;
+    if (!p.check.applied && !trackerData(snapshot.project, b).rows.some(r => r.result.includes("〔Keeper " + p.event.id + " ")))
+      return false;
+    verifyProgress(snapshot, b, p.check.proof, p.check.revision);
+    return true;
+  }
+  async function commitProgress(client: Session, b: Binding,
+    p: Pending, plan: Plan, guard?: () => Promise<void>) {
+    if (plan.duplicate) return revisionOf(client.snapshot);
+    const rev = await client.commit(plan.steps, p.event.id, async () => {
+      await guard?.();
+      if (plan.proof) p.check = { proof: plan.proof, revision: revisionOf(client.snapshot) + 1, applied: false };
+    });
+    if (plan.proof) {
+      p.check = { proof: plan.proof, revision: rev, applied: true };
+      p.reasons = [];
+      await online(b.projectId, b, async current => verifyProgress(current.snapshot, b, plan.proof!, rev));
+    }
+    return rev;
   }
   async function submit(root: string, eventId: string) {
     return store.access(
@@ -340,6 +369,12 @@ export function createDevelopment(
             // not go out silently after the user switches to normal mode.
             const policy = await readMode();
             if (policy.hookEnabled === false) throw Error("后台同步已关闭。");
+            if (p.check) {
+              const revision = await online(b.projectId, b, async client =>
+                checked(client.snapshot, b, p) ? revisionOf(client.snapshot) : undefined);
+              if (revision !== undefined) return receipt(state, p, revision, "saved");
+              delete p.check;
+            }
             p.reasons = reviewReasons(p.event, p.review, policy.easyMode);
             if (p.reasons.length) return { eventId, status: "review_required", reasons: p.reasons };
             const guard = () => requireMode(policy);
@@ -350,9 +385,7 @@ export function createDevelopment(
                 return { eventId, status: "review_required", reasons: p.reasons };
               }
               await guard();
-              const rev = plan.duplicate
-                ? revisionOf(client.snapshot)
-                : await client.commit(plan.steps, eventId, guard);
+              const rev = await commitProgress(client, b, p, plan, guard);
               return receipt(state, p, rev, "saved", plan.duplicateOf);
             });
           } catch (error) {
@@ -366,23 +399,46 @@ export function createDevelopment(
   }
   async function record(input: z.infer<typeof inputs.development_record>) {
     const root = await boundRoot(input.root);
-    const { progress, turn = "", milestone, needsReview = false } = input;
+    const { progress: supplied, turn = "", milestone, needsReview = false } = input;
+    const binding = choose(await store.read(root), input.module);
+    if (!binding.tracker && (!supplied.taskId || supplied.knowledge || supplied.status || supplied.criteria))
+      throw Error("默认模板需提供 taskId，知识归属和项目字段仅用于项目任务表。");
+    const progress = { ...supplied, taskId: supplied.taskId ??
+      "TASK-" + hash([binding.projectId, normalized(supplied.task)]).slice(0, 10).toUpperCase() };
+    if (binding.tracker && (/^(无|暂无|无变化|待补充|无证据|none|n\/a|todo)$/iu.test(progress.summary) ||
+        progress.evidence.every(v => /^(无|暂无|无证据|无变化|待补充|none|n\/a|todo|未知|同上)$/iu.test(v))))
+      throw Error("请提供已脱敏的实质结论与可核对证据，不要提交聊天原文或占位符。");
     checkText(progress);
     if (progress.kind === "correction" && !progress.corrects) throw Error("更正记录必须引用原记录。");
     if (progress.corrects && progress.kind !== "correction") throw Error("引用原记录更正时请使用 correction 类型。");
     if (progress.kind === "delivery" && !progress.artifacts.length) throw Error("交付需要成果引用。");
+    if (!supplied.taskId) {
+      const mode = await readMode();
+      if (mode.hookEnabled === false) throw Error("后台同步已关闭。");
+      // Preserve offline capture. The planner checks for an existing row
+      // with a different ID again before submitting a generated task code.
+      const candidates = await online(binding.projectId, binding, async ({ snapshot }) =>
+        trackerData(snapshot.project, binding).rows.filter(r => r.owner === binding.actor.nickname &&
+          normalized(r.task) === normalized(progress.task)).map(r => r.taskId)
+      ).catch(() => [] as string[]);
+      const ids = [...new Set(candidates)];
+      if (ids.length > 1 || (ids.length && !short.safeParse(ids[0]).success))
+        throw Error("存在同名任务或任务号不完整，请明确原任务号。");
+      if (ids.length) {
+        progress.taskId = ids[0];
+        checkText(progress);
+      }
+    }
     const pending = await store.access(
       root,
       async (state) => {
         const b = choose(state, input.module);
+        if (b.generation !== binding.generation) throw Error("本地绑定已变化。");
+        const at = new Date().toISOString();
         const policy = await readMode();
         if (policy.hookEnabled === false) throw Error("后台同步已关闭。");
-        const id =
-          "dev_" +
-          hash([b.key, b.actor.userId || b.actor.nickname, progress.taskId, milestone || turn || hash(progress)]).slice(
-            0,
-            36
-          );
+        const stage = milestone || turn || (b.tracker ? hash([calendar(at).week, progress]) : hash(progress));
+        const id = "dev_" + hash([b.key, b.actor.userId || b.actor.nickname, progress.taskId, stage]).slice(0, 36);
         const prior = state.receipts.find((r) => r.id === id);
         if (prior) {
           if (prior.contentHash !== hash(progress)) throw Error("同一阶段已提交其他内容，请明确新阶段或追加更正。");
@@ -398,7 +454,7 @@ export function createDevelopment(
           }
         } else {
           if (state.pending.length >= 100) throw Error("待处理记录已达 100 条，请处理后重试。");
-          const event = { ...progress, id, at: new Date().toISOString() };
+          const event = { ...progress, id, at };
           state.pending.push({
             event,
             key: b.key,
@@ -422,16 +478,43 @@ export function createDevelopment(
     const b = byKey(state, pending.key);
     const event = pending.event;
     const preview = await online(b.projectId, b, async ({ snapshot }) => {
-      const plan = progressPlan(snapshot, b, event, true);
-      return { plan, revision: revisionOf(snapshot), digest: hash([revisionOf(snapshot), plan.steps]) };
+      try {
+        const plan: Plan = checked(snapshot, b, pending) ? { steps: [], reasons: [], duplicate: true } :
+          progressPlan(snapshot, b, event, true);
+        return { plan, revision: revisionOf(snapshot), digest: hash([revisionOf(snapshot), plan.steps]) };
+      } catch (error) {
+        if (!b.tracker) throw error;
+        // A permanently invalid route must not trap an item in the local queue.
+        // There is no commit path on this panel, even after a lost receipt.
+        return { unavailable: true };
+      }
     });
+    if (preview.unavailable || !preview.plan) {
+      return review.open({
+        title: "核对本地待发记录",
+        description: "无法生成安全写入计划或核实回执。可保留记录稍后重试，或仅移除本地待发项。请先核对远端是否已保存。",
+        fields: { ...fields(root, b), 任务: event.taskId + " · " + event.task, 工作摘要: event.summary },
+        accept: "保留待发",
+        cancel: "仅丢弃本地待发项",
+        decide: async keep => {
+          if (keep) return "已保留。";
+          return store.access(root, async current => {
+            const p = current.pending.find(item => item.event.id === event.id);
+            if (!p || hash(p) !== hash(pending) || byKey(current, p.key).generation !== b.generation)
+              throw Error("记录已变化。");
+            receipt(current, p, 0, "discarded");
+            return "已移除本地待发项，未改动远端。";
+          }, true);
+        }
+      });
+    }
     if (preview.plan.duplicate)
       return store.access(
         root,
         async (state) => {
           const p = state.pending.find((p) => p.event.id === event.id);
           if (!p || hash(p) !== hash(pending)) throw Error("记录已变化。");
-          return receipt(state, p, preview.revision, "saved", preview.plan.duplicateOf);
+          return receipt(state, p, preview.revision!, "saved", preview.plan!.duplicateOf);
         },
         true
       );
@@ -466,8 +549,14 @@ export function createDevelopment(
             }
             return online(b.projectId, b, async (client) => {
               const plan = progressPlan(client.snapshot, b, event, true);
-              checkPreview(client.snapshot, plan.steps, preview.digest);
-              const rev = await client.commit(plan.steps, event.id);
+              checkPreview(client.snapshot, plan.steps, preview.digest!);
+              let rev: number;
+              try {
+                rev = await commitProgress(client, b, p, plan);
+              } catch (error) {
+                if (p.check) return "未能核实写入，已保留记录，请核对回执后重试。";
+                throw error;
+              }
               receipt(current, p, rev, "saved");
               return "已保存至络简。工程修订号 " + rev + "。";
             });
