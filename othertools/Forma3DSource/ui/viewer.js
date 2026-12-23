@@ -103,15 +103,9 @@ export class Viewer {
     renderer.outputColorSpace=T.SRGBColorSpace
     renderer.toneMapping=T.ACESFilmicToneMapping
     renderer.toneMappingExposure=.85
-    renderer.shadowMap.enabled=true
     renderer.shadowMap.type=T.PCFShadowMap
     const scene=this.scene=new T.Scene()
-    const room=new RoomEnvironment()
-    const pmrem=new T.PMREMGenerator(renderer)
-    this.environment=pmrem.fromScene(room,.026)
-    scene.environment=this.environment.texture
     scene.environmentIntensity=.34
-    room.dispose();pmrem.dispose()
     const key=new T.DirectionalLight(0xfff6ec,2.32)
     key.position.set(4.5,8,3)
     key.castShadow=true
@@ -230,6 +224,18 @@ export class Viewer {
     else if(!document.hidden)this.paint()
   }
   paint() {
+    // Pure joint overlays are unlit. Delay the environment pass and shadow
+    // targets until there's a shaded surface (including the mannequin).
+    const shaded=!!(this.meshCount || this.mannequin)
+    if(shaded && !this.scene.environment) {
+      const room=new RoomEnvironment()
+      const pmrem=new T.PMREMGenerator(this.renderer)
+      this.environment=pmrem.fromScene(room,.026)
+      this.scene.environment=this.environment.texture
+      room.dispose();pmrem.dispose()
+    }
+    this.renderer.shadowMap.enabled=shaded
+    this.floor.visible=shaded
     if(this.rig || this.mannequin || this.anchor || this.measure) {
       this.center.updateMatrixWorld(true)
       if(this.anchor && this.follow) {
@@ -361,6 +367,7 @@ export class Viewer {
     this.aligned.clear()
     release(this.asset)
     this.asset=asset
+    this.meshCount=stats.meshes
     this.preview=new MaterialPreview(asset.object,asset.inferAlpha?()=>this.invalidate():null)
     this.preview.alpha?.setActive(this.active)
     // MTL, FBX and some USD textures can finish after the first frame.

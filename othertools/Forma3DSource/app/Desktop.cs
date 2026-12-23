@@ -224,13 +224,15 @@ internal sealed partial class Desktop : Form
         if(powerTest) await WatchFrames(core);
         if(trace!=null) await core.AddScriptToExecuteOnDocumentCreatedAsync(StartupTrace.Script);
         core.Navigate(Home + "/index.html");
+        // Native adapters can use up to four minutes for a fresh export.
+        var testTimeout=first!=null && ModelFiles.RequiresConversion(first) ? 330000 : 90000;
         if(trace!=null) {
-            await Task.Delay(90000);
+            await Task.Delay(testTimeout);
             if(!IsDisposed && !closing) Fail("Timed out before the first model frame.");
             return;
         }
         if (verify != null && !restoring) {
-            for (var i=0;i<450 && !IsDisposed;i++) {
+            for (var i=0;i<testTimeout/200 && !IsDisposed;i++) {
                 await Task.Delay(200);
                 if (IsDisposed) return;
                 var state = await core.ExecuteScriptAsync("document.body?.dataset.state");

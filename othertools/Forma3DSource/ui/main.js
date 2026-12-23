@@ -235,6 +235,12 @@ function describe(info,stats) {
   if(asset.skeletonOnly) note=asset.object.userData.inferred?'缺少骨架文件，按骨名推测层级':asset.animations.length?'仅骨架动画，可切换小白人预览':'仅骨架姿态'
   else if(asset.unreal) note=!slots.length ? '未找到基础色贴图，已使用中灰' :
     gray ? gray+' 个材质槽缺少基础色，已使用中灰' : '已匹配 '+slots.length+' 个材质槽'
+  const nanite=asset.unreal?.nanite
+  if(nanite) {
+    if(stats.triangles>nanite.fallbackTriangles) note='Nanite 源网格 · '+note
+    else if(nanite.triangles>stats.triangles) note='当前为 Nanite 回退网格 · '+note
+    else note='Nanite · '+note
+  }
   if(asset.unreal?.container) note=asset.unreal.container+' 分段预览 · '+note
   $('asset-note').hidden=!note
   text('asset-note',note)

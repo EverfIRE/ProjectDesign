@@ -16,9 +16,12 @@ internal sealed class ModelFiles : IDisposable
     public string Main { get; private set; }
     public string Ext => Path.GetExtension(Main).TrimStart('.').ToLowerInvariant();
     public string OriginalExt => Path.GetExtension(Source).TrimStart('.').ToLowerInvariant();
-    public string? Converter => OriginalExt switch {
+    public static bool RequiresConversion(string path)=>ConverterFor(Path.GetExtension(path).TrimStart('.').ToLowerInvariant())!=null;
+    public string? Converter => OriginalExt=="uasset" && previewMesh is {Length:>0} ?
+        "Unreal Engine · 预览网格 "+previewMesh : ConverterFor(OriginalExt);
+    static string? ConverterFor(string ext)=>ext switch {
         "blend" or "abc" => "Blender", "max" => "BlenderMax", "mb" or "ma" => "Maya",
-        "uasset" => previewMesh is {Length:>0} ? "Unreal Engine · 预览网格 "+previewMesh : "Unreal Engine", _ => null
+        "uasset" => "Unreal Engine", _ => null
     };
     string? previewMesh;
     JsonElement? unreal;
