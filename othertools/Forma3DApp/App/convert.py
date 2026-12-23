@@ -42,4 +42,13 @@ result = bpy.ops.export_scene.gltf(
 )
 if "FINISHED" not in result or not os.path.isfile(dest):
     raise ValueError("Export failed")
+Path(dest).with_name("geometry.ready").touch()
+try:
+    inputs=set(bpy.utils.blend_paths(absolute=True,packed=False))
+    inputs.update(bpy.path.abspath(im.filepath,library=im.library) for im in bpy.data.images
+                  if im.filepath and not im.packed_file and im.source=='FILE')
+    if not any(im.source in ('SEQUENCE','TILED') for im in bpy.data.images):
+        Path(dest).with_name("inputs.json").write_text(json.dumps(sorted(p for p in inputs if p)),encoding="utf8")
+except Exception:
+    pass
 print(json.dumps({"version": list(bpy.app.version), "glbBytes": os.path.getsize(dest)}))

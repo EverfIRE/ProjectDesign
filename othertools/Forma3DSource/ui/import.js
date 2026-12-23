@@ -178,8 +178,8 @@ export async function readModel(info, renderer, signal, progress) {
   window.formaMark?.('probe')
   if(info.sourceExt==='max') Object.assign(basis,{name:'3ds Max',note:'已校正 Z 轴 · 厘米为推定值',
     up:'+Z',front:'-Y',bakedZ:true,unit:.01})
-  if(info.sourceExt==='mb' || (info.sourceExt==='uasset' && !motion)) {
-    basis.name=info.sourceExt==='mb'?'Maya → FBX':'UE → FBX'
+  if(['ma','mb'].includes(info.sourceExt) || (info.sourceExt==='uasset' && !motion)) {
+    basis.name=info.sourceExt==='uasset'?'UE → FBX':'Maya → FBX'
     basis.note='按导出的 FBX 轴向和单位校正'
   }
   if(info.name.match(/\.(blend|abc)$/i)) {basis.name='Blender → glTF';basis.note='已转换为 glTF 标准坐标'}

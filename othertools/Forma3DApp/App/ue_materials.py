@@ -110,7 +110,7 @@ def parameters(mat):
         mat = prop(mat, "parent")
 
 
-def collect(mesh, folder):
+def collect(mesh, pending):
     exported = {}
     result = []
 
@@ -118,14 +118,8 @@ def collect(mesh, folder):
         key = tex.get_path_name()
         if key not in exported:
             filename = "surface_%03d.png" % len(exported)
-            exported[key] = None
-            dest = folder / filename
-            task = unreal.AssetExportTask()
-            task.object, task.filename = tex, str(dest)
-            task.automated = task.replace_identical = True
-            task.prompt = False
-            if unreal.Exporter.run_asset_export_task(task) and dest.is_file() and dest.stat().st_size>64:
-                exported[key] = filename
+            exported[key] = filename
+            pending.append((tex,filename))
         return exported[key]
 
     for slot in prop(mesh, "materials" if isinstance(mesh, unreal.SkeletalMesh) else "static_materials", []):
@@ -171,3 +165,23 @@ def collect(mesh, folder):
         except Exception as exc:
             unreal.log_warning("Forma slot "+entry['slot']+": "+str(exc))
     return result
+
+
+def write_images(folder,pending):
+    staging=folder / "writing"
+    staging.mkdir(exist_ok=True)
+    complete=True
+    for tex,filename in pending:
+        try:
+            dest=staging / filename
+            task=unreal.AssetExportTask()
+            task.object,task.filename=tex,str(dest)
+            task.automated=task.replace_identical=True
+            task.prompt=False
+            if unreal.Exporter.run_asset_export_task(task) and dest.is_file() and dest.stat().st_size>64:
+                dest.replace(folder / filename)
+                continue
+        except Exception as exc:
+            unreal.log_warning("Forma texture export: "+str(exc))
+        complete=False
+    return complete

@@ -71,6 +71,7 @@ internal sealed partial class Desktop
                 totalWorkingSetMiB=Math.Round(after.rss,1),processes=ids.Length});
         }
         OnActivated(EventArgs.Empty);
+        await core.ExecuteScriptAsync("document.getElementById('bones-tab').click();document.querySelector('.joint-text').click()");
         await Sample("static",1700);
         await core.ExecuteScriptAsync("document.querySelector('#play').click();document.querySelector('#auto').click()");
         await Sample("playing + orbit",1300);
@@ -121,7 +122,8 @@ internal sealed partial class Desktop
            states[3]!="suspended" || totals[4]<=0 || !evicted || !restored.GetProperty("rig").GetBoolean() ||
            !restored.GetProperty("ortho").GetBoolean() || restored.GetProperty("grid").GetBoolean() ||
            !restored.GetProperty("measure").GetBoolean() || !restored.GetProperty("wire").GetBoolean() ||
-           !restored.GetProperty("mannequin").GetBoolean() ||
+           !restored.GetProperty("mannequin").GetBoolean() || !restored.GetProperty("tree").GetProperty("active").GetBoolean() ||
+           restored.GetProperty("tree").GetProperty("id").GetInt32()!=0 ||
            restored.GetProperty("angles")[0].GetString()!="17" ||
            Math.Abs(restored.GetProperty("material").GetProperty("roughness").GetDouble()-.27)>.001 ||
            Math.Abs(restored.GetProperty("time").GetDouble()-1.2)>.005)

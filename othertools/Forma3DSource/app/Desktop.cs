@@ -93,10 +93,13 @@ internal sealed partial class Desktop : Form
             closing=true;
             listener?.Dispose();
             listener=null;
-            if (jobs.Count == 0) return;
+            if(trace==null) opening?.Cancel();
+            var release=MayaSession.Release();
+            if (jobs.Count==0 && release.IsCompleted) return;
             args.Cancel=true;
-            opening?.Cancel();
+            Hide();
             await Task.WhenAll(jobs.ToArray());
+            await release;
             if (!IsDisposed) BeginInvoke(Close);
         };
         FormClosed += (_,_) => {
@@ -145,6 +148,7 @@ internal sealed partial class Desktop : Form
         var core = web.CoreWebView2;
         try {
             if (minimized) {
+                _=MayaSession.Release();
                 NotifyActivity();
                 // Freeze JS first. Save only camera, clip and UI values, never mesh data.
                 var json=await core.ExecuteScriptAsync("window.formaSleepState?.() ?? null");
@@ -223,6 +227,7 @@ internal sealed partial class Desktop : Form
                 if (IsDisposed) return;
                 var state = await core.ExecuteScriptAsync("document.body?.dataset.state");
                 if (state != "\"loaded\"" && state != "\"error\"") continue;
+                if(files?.Completion is Task completed) await completed;
                 await Task.Delay(700);
                 if(dropTest!=null) {
                     await VerifyDrops(core,verify,dropTest);
@@ -281,9 +286,9 @@ internal sealed partial class Desktop : Form
             } else {
                 string full;
                 if (staged != null && path.StartsWith("/model/" + staged.Key + "/", StringComparison.Ordinal))
-                    full = staged.Resolve(path[40..]);
+                    full = await staged.ResolveAsync(path[40..]);
                 else if (files != null && path.StartsWith("/model/" + files.Key + "/", StringComparison.Ordinal))
-                    full = files.Resolve(path[40..]);
+                    full = await files.ResolveAsync(path[40..]);
                 else {
                     var rel = Uri.UnescapeDataString(path[1..]).Replace('/',Path.DirectorySeparatorChar);
                     if (rel.Contains(':') || Path.IsPathRooted(rel)) throw new IOException();
@@ -381,6 +386,8 @@ internal sealed partial class Desktop : Form
             else Send(new {kind="demo"});
         }
         if (message=="associations") ShowAssociationStatus();
+        if (message=="refresh" && files?.Converter!=null) BeginOpen(files.Source,refresh:true);
+        if (message=="trim-cache") TrimPreviews();
         if (message=="default-apps") {
             try {
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
@@ -440,14 +447,19 @@ internal sealed partial class Desktop : Form
         staged?.Dispose();
         staged=null;
     }
-    async void BeginOpen(string path,int request=0,CoreWebView2Environment? environment=null)
+    async void TrimPreviews()
+    {
+        var removed=await Task.Run(()=>PreviewCache.Trim(true));
+        Send(new {kind="cache-cleared",removed});
+    }
+    async void BeginOpen(string path,int request=0,CoreWebView2Environment? environment=null,bool refresh=false)
     {
         if (closing) return;
-        var job=OpenFile(path,request,environment??web.CoreWebView2.Environment);
+        var job=OpenFile(path,request,environment??web.CoreWebView2.Environment,refresh);
         jobs.Add(job);
         try { await job; } finally { jobs.Remove(job); }
     }
-    async Task OpenFile(string path,int request,CoreWebView2Environment environment)
+    async Task OpenFile(string path,int request,CoreWebView2Environment environment,bool refresh)
     {
         CancelPending();
         using var token = opening = new CancellationTokenSource();
@@ -456,8 +468,18 @@ internal sealed partial class Desktop : Form
         try {
             pending = new ModelFiles(path);
             if (pending.Converter is string converter) {
-                Send(new {kind="converting", name=Path.GetFileName(path), converter, request});
-                await Task.Run(()=>pending.ConvertAsync(token.Token),token.Token);
+                var model=pending;
+                var conversion=Task.Run(()=>model.ConvertAsync(token.Token,refresh),token.Token);
+                await Task.WhenAny(gate.IsCompleted?Task.Delay(110,token.Token):gate,conversion);
+                if(!conversion.IsCompleted && !token.IsCancellationRequested) {
+                    Send(new {kind="converting", name=Path.GetFileName(path), converter, request});
+                    if(model.OriginalExt=="uasset") {
+                        var thumb=await Task.Run(()=>ModelFiles.Thumbnail(path));
+                        if(thumb!=null && !token.IsCancellationRequested && !conversion.IsCompleted)
+                            Send(new {kind="thumbnail",thumb,request});
+                    }
+                }
+                await conversion;
             }
             await pending.Prepare(environment,token.Token);
             trace?.Mark("prepared");
@@ -465,7 +487,12 @@ internal sealed partial class Desktop : Form
             token.Token.ThrowIfCancellationRequested();
             staged=pending;
             pending=null;
+            var finish=staged.Completion;
             if(!staged.TrySend(web.CoreWebView2,request)) Send(staged.Describe(request));
+            try { await finish; }
+            catch (Exception) when(!token.IsCancellationRequested) {
+                Send(new {kind="notice",text="模型已打开，部分依赖未完成转换，未保存缓存。"});
+            }
         } catch (OperationCanceledException) { }
         catch (Exception ex) {
             try { await gate.WaitAsync(token.Token); } catch(OperationCanceledException) { return; }

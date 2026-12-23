@@ -1,4 +1,4 @@
-# Forma 3D · 形览 1.7.0
+# Forma 3D · 形览 1.8.0
 
 Windows x64 上的本地 3D 模型预览工具。桌面版使用 WebView2 和 WebGL 2，Windows 服务提供本机预览页面和坐标分析接口。应用内置机械臂示例，关闭窗口后服务继续运行。
 
@@ -6,7 +6,10 @@ Windows x64 上的本地 3D 模型预览工具。桌面版使用 WebView2 和 We
 
 - 第一次双击时，窗口会先显示文件名。读取模型和分析坐标与初始化 WebView2 同时进行。FBX、GLB、glTF、VRM、OBJ、STL 和 PLY 主文件在 256 MiB 以内时优先通过 [WebView2 共享内存](https://learn.microsoft.com/en-us/dotnet/api/microsoft.web.webview2.core.corewebview2.postsharedbuffertoscript) 传入。较大文件和不支持共享内存的环境继续使用原有读取路径。
 - 保留预览窗口，双击下一个文件会优先在该窗口中加载。按住 **Shift** 双击可另开窗口对比，也可以运行 `Forma3D.exe --new-window "D:\Models\asset.fbx"`。窗口之间通过当前用户会话中的本地命名管道传递打开请求。关闭窗口后不保留预览进程。
-- FBX 形变复用基础网格的三角化结果。若初始权重与全部动画的形变权重均为零，预览会省去未使用的形变缓冲区。带形变动画的模型保留各目标及其顺序。贴图解码可在几何体显示后完成。涉及 Blender、Maya 或 Unreal Engine 的格式仍需等待对应转换器。
+- FBX 形变复用基础网格的三角化结果。若初始权重与全部动画的形变权重均为零，预览会省去未使用的形变缓冲区。带形变动画的模型保留各目标及其顺序。Unreal 导出几何体和材质槽后即可操作模型，贴图在后台逐张补齐。部分资源在转换期间还会显示内嵌缩略图。
+- 桌面版将 UASSET、MA、MB、BLEND、ABC 和 MAX 的转换结果缓存在当前账户的 `%LOCALAPPDATA%\Forma3D\PreviewCache`。再次打开时检查源文件、转换工具和记录到的依赖文件的大小及时间。命中时状态栏会显示“已用缓存”。首次预览仍需本机对应软件。序列贴图等无法可靠跟踪的资源可能跳过缓存。
+- 如替换文件后保留了原大小和时间戳，或发现材质未更新，用顶栏刷新键或 **Ctrl + R** 强制重新转换。帮助页可清理未占用的预览。缓存按最近使用时间保留最多 96 项、总计约 1.5 GiB，正在使用的条目可暂时超出此限。缓存包含模型和纹理数据，卸载前如有需要可先清理。
+- 同一窗口连续打开 MA、MB 时会复用本窗口的 Maya 会话，每个场景完成后卸载。闲置 20 秒、最小化或关闭时释放，单个会话最多转换 8 个文件。仅在实际转换时启动，不会随 Windows 服务常驻。
 
 ## 网格统计
 
@@ -33,7 +36,9 @@ FBX、OBJ 和 PLY 直接导入时，模型信息区分别显示三项数字。
 
 从桌面打开 Forma 3D，或者在帮助中点击 **打开骨骼动画示例**。内置 MX-06 机械臂由 10 根骨骼驱动 8 个蒙皮网格。按 **B** 查看关节和骨骼，按 **空格** 播放。下方可选择“抓取与转运”或“关节巡检”，拖动时间轴可暂停并检查手爪、缆线与关节变形。模型打开时默认暂停。
 
-右侧显示骨骼和蒙皮网格数量。BVH、仅含骨架的 FBX 和带骨骼变换轨道的 glTF 可直接播放。按 **B** 显示骨架，按 **H** 切换小白人。小白人根据每帧人体关节位置适配四肢比例，稀疏骨架和非人形骨架按关节连杆显示。播放条的 **跟随** 会抵消骨盆或根骨的水平位移，关闭可查看原始移动。独立动作和 Unreal 动画序列默认自动播放。
+检测到骨骼时，右侧会出现 **骨骼树** 页，按 **T** 切换。搜索忽略大小写并保留父级路径。清空搜索可回到原有展开状态。单击名称在视口标记关节，双击或按 Enter 聚焦。按 **B** 显示骨骼后也可从视口点选关节，列表会定位到对应行。在列表内用上下键选择、左右键折叠或展开，Home 和 End 跳到首尾。底部可复制名称、跳到父级并查看校正后的关节位置。
+
+BVH、仅含骨架的 FBX 和带骨骼变换轨道的 glTF 可直接播放。按 **H** 切换小白人。小白人根据每帧人体关节位置适配四肢比例，稀疏骨架和非人形骨架按关节连杆显示。播放条的 **跟随** 会抵消骨盆或根骨的水平位移，关闭可查看原始移动。独立动作和 Unreal 动画序列默认自动播放。缺少预览网格的 Unreal Skeleton 可直接查看参考姿态。
 
 桌面版把文件名、打开和窗口按钮合并在 46 像素高的顶栏。拖动文件名、标志或空白处可移动窗口，双击可切换最大化。按 **3** 叠加三角网格，保留当前表面和遮挡关系，再按一次关闭。按 **M** 显示宽 X、高 Y、长 Z 的三维标尺，PNG 截图会包含标尺和网格。标尺使用校正后的轴对齐包围盒。只有骨架时显示关节范围，小白人的外壳不计入尺寸。
 
@@ -46,7 +51,7 @@ FBX、OBJ 和 PLY 直接导入时，模型信息区分别显示三项数字。
 
 ## 使用
 
-- 直接双击已关联的模型，或从桌面和开始菜单启动 **Forma 3D**。`.max`、`.mb`、`.blend`、`.ase`、`.mdc`、`.pcd` 保留原有双击方式，需要预览时可拖入窗口或通过“打开方式”选择 Forma 3D。
+- 直接双击已关联的模型，或从桌面和开始菜单启动 **Forma 3D**。`.max`、`.ma`、`.mb`、`.blend`、`.ase`、`.mdc`、`.pcd` 保留原有双击方式，需要预览时可拖入窗口或通过“打开方式”选择 Forma 3D。
 - 将新文件拖到窗口任意位置，包括右侧属性栏，即可切换预览。重新拖入同一文件会读取最新内容。连续拖入时以最后一次为准，读取失败时保留之前的模型和窗口标题。资源管理器仍在前台时，新模型也会刷新显示。
 - 点击右上角帮助按钮可查看“**双击预览**”统计。保留原有打开方式的六种格式不计入待设置列表。点击“**Windows 默认应用**”可进入 [Windows 系统设置](https://learn.microsoft.com/en-us/windows/apps/develop/launch/launch-default-apps-settings)，切回帮助页会刷新统计。
 - 浏览器入口为 [本机预览](http://127.0.0.1:48321/)。浏览器里请同时选择模型、材质、纹理和二进制数据，或拖入整个文件夹。包含多份模型时优先打开遇到的第一份支持的文件。
@@ -57,6 +62,8 @@ FBX、OBJ 和 PLY 直接导入时，模型信息区分别显示三项数字。
 | 快捷键 | 用途 |
 | --- | --- |
 | Ctrl + O / Ctrl + S | 打开模型 / 保存视口 PNG |
+| Ctrl + R | 忽略预览缓存，重新转换当前源文件 |
+| T | 切换模型信息与骨骼树 |
 | F 或双击视口 / Home | 适应窗口 / 重置视角 |
 | 1、2、3、4 | 材质预览、白模、叠加网格、法线 |
 | P / G / R / M | 透视与正交 / 地面网格 / 自动环绕 / 三维标尺 |
@@ -65,7 +72,7 @@ FBX、OBJ 和 PLY 直接导入时，模型信息区分别显示三项数字。
 
 ## 格式范围
 
-文件选择器登记 69 个扩展名，包括别名和需要本机软件的格式。表中列出导入路径和已知限制。版本、导出选项、缺失的外部资源和专有扩展都会影响预览结果。
+文件选择器登记 70 个扩展名，包括别名和需要本机软件的格式。表中列出导入路径和已知限制。版本、导出选项、缺失的外部资源和专有扩展都会影响预览结果。
 
 | 导入方式 | 扩展名 | 说明 |
 | --- | --- | --- |
@@ -73,12 +80,12 @@ FBX、OBJ 和 PLY 直接导入时，模型信息区分别显示三项数字。
 | 工程与制造 | STEP STP IGES IGS BREP IFC 3DM STL 3MF AMF | Open CASCADE 对曲面进行三角化。IFC 读取实体、放置和颜色。Rhino 优先读取可用网格 |
 | 点云与体素 | PLY PCD XYZ VTK VTP DRC VOX | 普通点云、三角网格或体素。PLY 不做高斯泼溅重建 |
 | 动捕与旧版交换 | BVH MD2 MD3 MD5MESH MDC MDL SMD IQM MS3D X B3D PMX MESH DXF OFF LWO LWS LXO ASE AC AC3D ASSBIN COB SCN NFF NDO OGEX Q3O Q3S SIB XGL ZGL HMP | BVH 预览骨架。其余通过 Assimp 的 WebAssembly 导入器转换，依赖特定版本且不保证材质、骨骼和外链全部保留 |
-| 桌面转换 | BLEND ABC | 需要本机 Blender，使用出厂配置并禁用自动运行脚本。导出可见网格为临时 GLB，换文件或正常关闭时清理。流体、模拟缓存、程序节点和逐帧拓扑可能无法还原 |
+| 桌面转换 | BLEND ABC | 需要本机 Blender，使用出厂配置并禁用自动运行脚本。将可见网格和骨架导出为 GLB。流体、模拟缓存、程序节点和逐帧拓扑可能无法还原 |
 | 桌面转换 | MAX | 需要 Blender 5.2+，随包提供 [BlenderMax 2.3.0](https://github.com/Tzeentchnet/BlenderMax/tree/e187d36d3c84ac289bea3b48973be94db7553ce8)。网格、基础几何、材质及动画取决于文件版本和导入器，部分压缩、修改器、第三方材质和绑定可能不完整。Z 轴已转换，单位默认推定厘米，可手动改 |
-| 桌面转换 | MB | 使用已授权的 [Maya 独立 Python 会话](https://help.autodesk.com/cloudhelp/2019/ENU/Maya-Scripting/files/GUID-83799297-C629-48A8-BCE4-061D3F275215.htm)及 fbxmaya 插件导出临时 FBX，支持多边形网格、蒙皮和可烘焙的动画。关闭脚本节点与外部场景引用加载，依赖引用的模型可能缺失 |
+| 桌面转换 | MA MB | 使用已授权的 [Maya 独立 Python 会话](https://help.autodesk.com/cloudhelp/2019/ENU/Maya-Scripting/files/GUID-83799297-C629-48A8-BCE4-061D3F275215.htm)及 fbxmaya 插件导出 FBX，支持多边形网格、纯骨架、蒙皮和可烘焙的动画。关闭脚本节点与外部场景引用加载，依赖引用的模型可能缺失 |
 | 桌面转换 | UASSET | 使用相容版本 UE5 的 [Python 命令行工具](https://dev.epicgames.com/documentation/en-us/unreal-engine/scripting-the-unreal-editor-using-python)。支持未烘焙的 StaticMesh、SkeletalMesh、Skeleton、AnimSequence、PhysicsAsset 的预览网格及组合动画引用的序列 |
 
-需要本机软件的格式请通过桌面程序打开。MB 和 UASSET 读取导出后的 FBX 坐标及单位，不需要再手动套用来源预设。MA、原生机械 CAD 工程及不兼容版本请从原软件导出 GLB、FBX 或 STEP。大场景受内存、显存和 WebAssembly 限制。
+需要本机软件的格式请通过桌面程序打开。MA、MB 和 UASSET 读取导出后的 FBX 坐标及单位，不需要再手动套用来源预设。原生机械 CAD 工程及不兼容版本请从原软件导出 GLB、FBX 或 STEP。大场景受内存、显存和 WebAssembly 限制。
 
 ## Unreal 模型
 
@@ -119,7 +126,7 @@ FBX、OBJ 和 PLY 直接导入时，模型信息区分别显示三项数字。
 | `FORMA_UNREAL_CMD` | UnrealEditor-Cmd.exe | UE 5.9 |
 
 1. 解压安装包，保留整个目录。直接运行 `App\Forma3D.exe` 可使用独立模式。
-2. 双击 `Install.cmd` 并通过 Windows 管理员授权，可将程序复制至 `%ProgramFiles%\Forma3D` 并注册自动启动的 Forma3D 服务。仅更新当前用户的桌面版时，双击 `Install-Desktop.cmd` 即可。若当前用户的主安装目录正在使用，桌面版更新会写入其 `Current` 子目录，现有窗口可以继续工作。两种安装方式均创建快捷方式，在“打开方式”中支持 69 种扩展名，为其中 63 种登记双击预览。安装器和帮助页共用 `PreserveDefaults.txt` 中的排除名单。升级时，安装器会撤销由 Forma 3D 登记且仍归其所有的旧关联，保留其他应用和用户的设置。
+2. 双击 `Install.cmd` 并通过 Windows 管理员授权，可将程序复制至 `%ProgramFiles%\Forma3D` 并注册自动启动的 Forma3D 服务。仅更新当前用户的桌面版时，双击 `Install-Desktop.cmd` 即可。若当前用户的主安装目录正在使用，桌面版更新会写入其 `Current` 子目录，现有窗口可以继续工作。两种安装方式均创建快捷方式，在“打开方式”中支持 70 种扩展名，为其中 63 种登记双击预览。安装器和帮助页共用 `PreserveDefaults.txt` 中的排除名单。升级时，安装器会撤销由 Forma 3D 登记且仍归其所有的旧关联，保留其他应用和用户的设置。
 3. 卸载时先关闭桌面窗口，再运行同一包中的 `Uninstall.cmd`。卸载器按清单移除安装文件和匹配的快捷方式、注册项，保留用户模型及 WebView2 的本地配置目录 `%LOCALAPPDATA%\Forma3D`。
 
 当前用户的安装位置为 `%LOCALAPPDATA%\Programs\Forma3D`。运行 `.\Setup.ps1 -DesktopOnly -SetDefaults` 等效于仅安装当前用户程序并登记双击预览。省略 `-SetDefaults` 可保留现有默认类型。安装器只在当前账户登记文件类型及打开命令，保留 Windows 的 UserChoice 数据。已有的默认类型记录会在移除关联时恢复，前提是仍指向 Forma 3D。运行 `.\Setup.ps1 -DesktopOnly -Remove` 可移除此用户副本，有系统安装版时将入口切回系统安装版。浏览器页面取决于服务版本。
@@ -134,10 +141,19 @@ Invoke-RestMethod 'http://127.0.0.1:48321/api/status'
 
 ## 从源码构建和验证
 
-在项目目录运行。构建需要 .NET 9 SDK、Node.js 22 或更新版本、npm 和 Windows PowerShell。完整测试另需 Chrome 和 Blender。测试的网页截图来自浏览器，桌面验证图由 WebView2 的预览接口生成。
+在 `Forma3DSource` 目录运行。构建需要 .NET 9 SDK、Node.js 22 或更新版本、npm 和 Windows PowerShell。
 
 ```powershell
 .\Build.ps1 -Restore
+```
+
+构建脚本检查文件头，以 ReadyToRun 方式发布 `out\package`，并在本地生成 `out\Forma3D-win-x64.zip` 和 `out\Forma3D-source.zip`。`out/`、`tests/` 和 `artifacts/` 仅保留在本地，源码压缩包也排除这三个目录。
+
+### 本地测试
+
+有本地 `tests/` 目录时，构建还会运行坐标、材质、蒙皮权重和顶点变形测试。下面的命令需要本地测试文件，完整测试另需 Chrome 和 Blender。测试的网页截图来自浏览器，桌面验证图由 WebView2 的预览接口生成。
+
+```powershell
 & $env:FORMA_BLENDER -b --factory-startup --disable-autoexec --python-exit-code 1 -P tests/samples.py -- artifacts/samples
 node tests/fixtures.mjs
 & $env:FORMA_BLENDER -b --factory-startup --disable-autoexec --python-exit-code 1 -P tests/material_samples.py -- artifacts/samples
@@ -152,7 +168,7 @@ node tests/drop.mjs block.gltf block.fbx embedded/embedded.fbx external/external
 .\tests\ShellOpen.ps1
 ```
 
-构建脚本执行坐标、材质、文件头、蒙皮权重和顶点变形检查，以 ReadyToRun 方式发布 `out\package`，生成 `out\Forma3D-win-x64.zip` 和 `out\Forma3D-source.zip`。浏览器测试默认使用 48322 端口的临时宿主，`node tests/browser.mjs --installed` 测试安装版服务。设置 `FORMA_EXE` 可以指定待测桌面程序。结果保存在 `artifacts` 下。
+浏览器测试默认使用 48322 端口的临时宿主，`node tests/browser.mjs --installed` 测试安装版服务。设置 `FORMA_EXE` 可以指定待测桌面程序。结果保存在 `artifacts` 下。
 
 启动测试在独立的隐藏窗口中运行。新进程计时起点为进程创建，复用窗口计时起点为启动第二个传递打开请求的进程。终点为首次模型绘制、单像素 GPU 同步和下一个动画帧回调完成。数据不包含资源管理器分派前的延迟，也不保证贴图全部上传。每组预热一次，默认保留 5 次样本，输出中位数、均值、样本标准差和原始记录。可设置 `FORMA_BEFORE` 指向同样支持 `--measure` 的旧版测试程序进行交替对照。设置 `FORMA_COMPARE_FBX` 可在形变测试中追加一个本地样本。
 
@@ -160,7 +176,9 @@ node tests/drop.mjs block.gltf block.fbx embedded/embedded.fbx external/external
 
 ```powershell
 & $env:FORMA_MAYAPY tests/maya_sample.py "$PWD\artifacts\samples\skin.mb"
-node tests/desktop.mjs demo Instances.max Emissive.max skin.mb
+& $env:FORMA_MAYAPY tests/maya_sample.py "$PWD\artifacts\samples\skin.ma"
+node tests/desktop.mjs demo Instances.max Emissive.max skin.mb skin.ma
+node tests/native-cache.mjs
 Start-Process -FilePath .\out\package\App\Forma3D.exe -ArgumentList '--verify-idle artifacts\idle.json' -Wait -WindowStyle Hidden
 ```
 

@@ -17,6 +17,7 @@ registry = unreal.AssetRegistryHelpers.get_asset_registry()
 mesh_types = (unreal.StaticMesh, unreal.SkeletalMesh)
 staged = {selection["package"].casefold()}
 content_names = None
+dependencies=set()
 
 
 def fail(code):
@@ -43,6 +44,7 @@ def content_index():
             try:
                 if not local_file(folder):
                     continue
+                dependencies.add(str(folder))
                 with os.scandir(folder) as files:
                     for f in files:
                         if f.is_dir(follow_symlinks=False):
@@ -70,6 +72,7 @@ def reference_folder(parts):
         candidates.append((Path(selection["content"]), parts[:-1]))
     candidates.append((Path(selection["folder"]), []))
     for folder, subdirs in candidates:
+        dependencies.add(str(folder.joinpath(*subdirs) / (parts[-1]+".uasset")))
         try:
             for part in [""] + subdirs:
                 folder /= part
@@ -116,6 +119,7 @@ def stage_reference(value, material_only=False, sequence_only=False):
                 return None
         for ext in selection["extensions"]:
             src = folder / (parts[-1] + ext)
+            dependencies.add(str(src))
             if not src.is_file() or not local_file(src):
                 if ext == ".uasset":
                     return None
@@ -207,6 +211,7 @@ def neighboring_meshes(skeleton):
             return (not p.stem.lower().startswith(("skm_", "sk_")),len(p.stem),p.name)
         for folder, path in folders:
             if folder.is_dir() and local_file(folder):
+                dependencies.add(str(folder))
                 for src in sorted(folder.glob("*.uasset"),key=priority):
                     yield src,path+"/"+src.stem
         # Last resort for projects with separate Skeleton and Character
@@ -341,13 +346,21 @@ def main():
                 details["clips"].append(dict(name=str(row.asset_name),file=out.name))
         except Exception as exc:
             unreal.log_warning("Forma secondary sequence: "+str(exc))
+    images=[]
     if mesh:
         try:
-            details["slots"] = ue_materials.collect(mesh,project)
+            details["slots"] = ue_materials.collect(mesh,images)
         except Exception as exc:
             unreal.log_warning("Forma material export: "+str(exc))
-    (project/"preview.json").write_text(json.dumps(details,allow_nan=False),encoding="utf8")
     name = mesh.get_name() if mesh and (len(visited)>1 or sequence) else ""
+    details["mesh"]=name
+    (project/"preview.json").write_text(json.dumps(details,allow_nan=False),encoding="utf8")
+    # The FBX and slot names are final. WebView can already display, animate
+    # and inspect the mesh while UE encodes the source textures one by one.
+    (project/"geometry.ready").touch()
+    complete=ue_materials.write_images(project,images)
+    if complete:
+        (project/"inputs.json").write_text(json.dumps(sorted(dependencies)),encoding="utf-8")
     (project/"exported.txt").write_text(name,encoding="utf-8")
     unreal.log("FORMA_EXPORT_OK "+str(details)[:1000])
 

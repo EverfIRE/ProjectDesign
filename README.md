@@ -10,7 +10,7 @@ AiToolSet 是面向团队的 GitLab 插件市场，可在支持 Git 市场的 Ch
 
 ## 独立工具
 
-[Forma 3D · 形览 1.7.0](othertools/Forma3DApp/README.md) 用于在 Windows x64 上预览 3D 模型。下载完整的 [`Forma3DApp`](othertools/Forma3DApp/) 目录后，可直接运行 `App\Forma3D.exe`，也可使用目录内的安装脚本。[开发源码](othertools/Forma3DSource/)与 [独立工具发布约定](othertools/AGENTS.md) 随仓库提供。
+[Forma 3D · 形览 1.8.0](othertools/Forma3DApp/README.md) 用于在 Windows x64 上预览 3D 模型。下载完整的 [`Forma3DApp`](othertools/Forma3DApp/) 目录后，可直接运行 `App\Forma3D.exe`，也可使用目录内的安装脚本。[开发源码](othertools/Forma3DSource/)与 [独立工具发布约定](othertools/AGENTS.md) 随仓库提供。
 
 ## 安装
 
@@ -69,7 +69,7 @@ NextGame 材质助手来自本仓库 [c613b55](https://gitlab-cd.seasungame.com/
 - `sources/luojian-mcp/` — 络简 MCP 的 JavaScript 源码、技能、依赖锁文件、测试和构建脚本。
 - `plugins/nextgame-materials/` — 材质助手可安装文件及材质规范。
 - `sources/nextgame-materials/` — Python 源码、双宿主清单、依赖、打包与验证脚本。
-- `othertools/<Tool>Source/` — 独立工具的开发源码、构建脚本和测试。
+- `othertools/<Tool>Source/` — 独立工具的开发源码、依赖锁文件和构建脚本。
 - `othertools/<Tool>App/` — 独立工具的可运行发布包。
 
 ## 开发和更新

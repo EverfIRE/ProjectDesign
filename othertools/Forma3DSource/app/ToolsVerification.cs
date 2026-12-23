@@ -33,6 +33,29 @@ internal sealed partial class Desktop
         await Task.Delay(450);
         if(WindowState!=FormWindowState.Normal) throw new InvalidOperationException("Cannot restore");
         await Check("el('notice').hidden");
+        if(await core.ExecuteScriptAsync("!el('inspector-tabs').hidden")=="true") {
+            await Run("""
+              el('bones-tab').click()
+              window.boneQuery=q=>{
+                el('bone-search').value=q
+                el('bone-search').dispatchEvent(new Event('input'))
+              }
+              const firstMatch=[...document.querySelectorAll('.joint-text')].find(n=>/pelvis|hip|elbow/i.test(n.textContent))
+              const picked=firstMatch || document.querySelectorAll('.joint-text')[1] || document.querySelector('.joint-text')
+              window.pickedName=picked.textContent
+              picked.click()
+              """);
+            await Save("tree");
+            await Check("el('bone-name').textContent===pickedName && !el('bone-details').hidden && !el('bone-pin').hidden");
+            await Run("boneQuery(pickedName.toUpperCase())");
+            await Check("document.querySelector('.joint mark')!==null");
+            await Save("query");
+            await Run("el('bone-clear').click();el('collapse-all').click()");
+            await Check("Array.from(document.querySelectorAll('.joint')).every(n=>n.getAttribute('aria-level')==='1')");
+            await Run("el('expand-all').click();el('info-tab').click()");
+            await Task.Delay(100);
+            await Check("el('bone-pin').hidden");
+        }
         await Run("el('measure').click()");
         await Save("ruler");
         await Check("el('ruler').width>300 && !el('ruler').hidden && el('ruler').getContext('2d').getImageData(0,0,el('ruler').width,el('ruler').height).data.some(n=>n)");

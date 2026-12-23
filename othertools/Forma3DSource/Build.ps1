@@ -7,12 +7,17 @@ try {
         npm.cmd ci --no-audit --no-fund
         if($LASTEXITCODE){throw 'npm ci failed'}
     }
-    npm.cmd test
-    if($LASTEXITCODE){throw 'Coordinate or material checks failed'}
+    $hasLocalTests=Test-Path -LiteralPath tests -PathType Container
+    if($hasLocalTests){
+        npm.cmd test
+        if($LASTEXITCODE){throw 'Coordinate or material checks failed'}
+    }
     npm.cmd run build
     if($LASTEXITCODE){throw 'Web app build failed'}
-    node --test tests/rig.test.mjs
-    if($LASTEXITCODE){throw 'Skinning checks failed'}
+    if($hasLocalTests){
+        node --test tests/rig.test.mjs
+        if($LASTEXITCODE){throw 'Skinning checks failed'}
+    }
     dotnet publish app -c Release --self-contained false -p:PublishReadyToRun=true -o out/package/App -v minimal
     if($LASTEXITCODE){throw 'Publish failed'}
     # dotnet publish is incremental, but the generated chunks have content hashes.
@@ -35,7 +40,7 @@ try {
     try {
         $archive=[IO.Compression.ZipArchive]::new($stream,[IO.Compression.ZipArchiveMode]::Create)
         try {
-            foreach($item in @('Build.ps1','README.md','package-lock.json','package.json','.gitignore','app','tests','tools','ui')){
+            foreach($item in @('Build.ps1','README.md','package-lock.json','package.json','.gitignore','app','tools','ui')){
                 foreach($entry in (Get-ChildItem -LiteralPath $item -Recurse -File -Force)){
                     $part=$entry.FullName.Substring($PSScriptRoot.Length+1).Replace('\','/')
                     if($part -match '^app/(bin|obj|wwwroot)/|__pycache__/|\.pyc$|\.user$'){continue}

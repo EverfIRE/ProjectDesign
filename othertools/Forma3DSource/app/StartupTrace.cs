@@ -47,6 +47,7 @@ internal sealed class StartupTrace
               chrome.webview.postMessage('measured:'+JSON.stringify({times:formaTimings,
                 vertices,faces,triangles,renderVertices,skinned,materials,textures,paintedTextures,bones:bones.length,activeShapes,targets,
                 dimensions:viewer.dimensions.toArray(),clips:viewer.asset.animations.length,
+                cached:document.getElementById('engine').textContent.includes('已用缓存'),
                 width:gl.drawingBufferWidth,height:gl.drawingBufferHeight}))
             })
           }
