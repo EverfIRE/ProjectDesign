@@ -131,7 +131,8 @@ BVH、仅含骨架的 FBX 和带骨骼变换轨道的 glTF 可直接播放。按
 
 1. 解压安装包，保留整个目录。直接运行 `App\Forma3D.exe` 可使用独立模式。
 2. 双击 `Install.cmd` 并通过 Windows 管理员授权，可将程序复制至 `%ProgramFiles%\Forma3D` 并注册自动启动的 Forma3D 服务。仅更新当前用户的桌面版时，双击 `Install-Desktop.cmd` 即可。若当前用户的主安装目录正在使用，桌面版更新会写入其 `Current` 子目录，现有窗口可以继续工作。两种安装方式均创建快捷方式，在“打开方式”中支持 70 种扩展名，为其中 63 种登记双击预览。安装器和帮助页共用 `PreserveDefaults.txt` 中的排除名单。升级时，安装器会撤销由 Forma 3D 登记且仍归其所有的旧关联，保留其他应用和用户的设置。
-3. 卸载时先关闭桌面窗口，再运行同一包中的 `Uninstall.cmd`。卸载器按清单移除安装文件和匹配的快捷方式、注册项，保留用户模型及 WebView2 的本地配置目录 `%LOCALAPPDATA%\Forma3D`。
+3. 升级系统安装版时，如果原有窗口仍在运行，`Install.cmd` 会在管理员授权前提示进程 ID 和安装路径。关闭对应窗口后安装自动继续，无需手动停止服务。按 Ctrl+C 可取消等待。若管理员步骤失败，安装器会显示本次错误和日志路径 `%ProgramData%\Forma3D-install.log`。
+4. 卸载时先关闭桌面窗口，再运行同一包中的 `Uninstall.cmd`。卸载器按清单移除安装文件和匹配的快捷方式、注册项，保留用户模型及 WebView2 的本地配置目录 `%LOCALAPPDATA%\Forma3D`。
 
 当前用户的安装位置为 `%LOCALAPPDATA%\Programs\Forma3D`。运行 `.\Setup.ps1 -DesktopOnly -SetDefaults` 等效于仅安装当前用户程序并登记双击预览。省略 `-SetDefaults` 可保留现有默认类型。安装器只在当前账户登记文件类型及打开命令，保留 Windows 的 UserChoice 数据。已有的默认类型记录会在移除关联时恢复，前提是仍指向 Forma 3D。运行 `.\Setup.ps1 -DesktopOnly -Remove` 可移除此用户副本，有系统安装版时将入口切回系统安装版。浏览器页面取决于服务版本。
 

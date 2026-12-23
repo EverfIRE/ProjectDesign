@@ -1,5 +1,6 @@
-[CmdletBinding()]
-param([switch]$Remove,[switch]$Machine,[switch]$DesktopOnly,[switch]$SetDefaults,[switch]$StartDesktop)
+﻿[CmdletBinding()]
+param([switch]$Remove,[switch]$Machine,[switch]$DesktopOnly,[switch]$SetDefaults,[switch]$StartDesktop,
+      [switch]$WaitForDesktop)
 $ErrorActionPreference='Stop'
 if(!$Machine){. (Join-Path $PSScriptRoot 'Associations.ps1')}
 $serviceName='Forma3D'
@@ -22,6 +23,22 @@ function Confirm-FormaFolder([string]$Path) {
         throw "Reparse points are not allowed in the app folder. $Path"
     }
 }
+function Get-FormaDesktopProcess([string]$Executable) {
+    # The service runs in session 0 and uses the same executable. Other
+    # installations can keep running while this particular copy is updated.
+    Get-Process -Name Forma3D -ErrorAction SilentlyContinue |
+        Where-Object { $_.SessionId -ne 0 -and $_.Path -eq $Executable }
+}
+function Wait-FormaDesktopExit([string]$Executable,[switch]$Wait) {
+    $windows=@(Get-FormaDesktopProcess $Executable)
+    if(!$windows.Count){return}
+    $reason="请先关闭正在运行的 Forma 3D 桌面窗口（进程 ID $($windows.Id -join ', ')）。程序路径为 $Executable"
+    if(!$Wait){throw $reason}
+    Write-Host $reason -ForegroundColor Yellow
+    Write-Host '关闭窗口后安装会自动继续，无需停止 Windows 服务。按 Ctrl+C 可取消安装。'
+    do {Start-Sleep -Milliseconds 400} while(Get-FormaDesktopProcess $Executable)
+    Write-Host '桌面窗口已关闭，继续安装。'
+}
 function Invoke-FormaInstall([switch]$CurrentUser,[switch]$UseAlternate) {
     if($CurrentUser) {
         $installPath=$userFolder
@@ -43,9 +60,8 @@ function Invoke-FormaInstall([switch]$CurrentUser,[switch]$UseAlternate) {
         Confirm-FormaFolder $installPath
         if(!(Test-Path -LiteralPath $stamp)) { throw "Existing unrecognized installation folder $installPath" }
         $previous=@(Get-Content -LiteralPath $stamp -Encoding UTF8)
-        if(Get-Process -Name Forma3D -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $program -and $_.SessionId -ne 0 }) {
-            throw 'Close the installed Forma 3D desktop window and try again.'
-        }
+        # Recheck after elevation in case a new window opened during UAC.
+        Wait-FormaDesktopExit $program
     }
     if($Remove) {
         if($present) {
@@ -181,8 +197,7 @@ if($DesktopOnly) {
         else {Set-FormaUserLinks $userProgram $true}
     } else {
         # Never overwrite code or resources in use by an existing preview.
-        $inUse=Get-Process -Name Forma3D -ErrorAction SilentlyContinue |
-            Where-Object { $_.SessionId -ne 0 -and $_.Path -eq $userProgram }
+        $inUse=Get-FormaDesktopProcess $userProgram
         $destination=$userProgram
         if($inUse) {
             if(!(Test-Path -LiteralPath (Join-Path $userFolder '.forma-user-files'))) {throw 'Unrecognized user install.'}
@@ -195,16 +210,26 @@ if($DesktopOnly) {
     }
     return
 }
+if($WaitForDesktop -and !$Remove) {Wait-FormaDesktopExit $program -Wait}
 if($isAdmin) {
     Invoke-FormaInstall
 } else {
     $launch='-NoProfile -NonInteractive -File "'+$PSCommandPath+'" -Machine'
     if($Remove) {$launch+=' -Remove'}
     $powerShell="$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
-    $machineSetup=Start-Process -FilePath $powerShell -ArgumentList $launch -Verb RunAs -Wait -PassThru -WindowStyle Hidden
+    $before=(Get-Item -LiteralPath $log -ErrorAction SilentlyContinue).LastWriteTimeUtc
+    try {
+        $machineSetup=Start-Process -FilePath $powerShell -ArgumentList $launch -Verb RunAs -Wait -PassThru -WindowStyle Hidden
+    } catch {
+        throw "未能启动管理员安装步骤。请确认 Windows 管理员授权。$($_.Exception.Message)"
+    }
     if($machineSetup.ExitCode -ne 0){
-        if(Test-Path -LiteralPath $log){Get-Content -LiteralPath $log}
-        throw "Windows service setup did not finish. Code $($machineSetup.ExitCode)"
+        $detail='管理员进程没有写入新的安装日志。请检查管理员权限和 PowerShell 脚本运行策略。'
+        $current=Get-Item -LiteralPath $log -ErrorAction SilentlyContinue
+        if($current -and $current.LastWriteTimeUtc -ne $before){
+            $detail=(Get-Content -LiteralPath $log -Encoding UTF8 -Raw).Trim()
+        }
+        throw "Forma 3D 安装未完成（退出码 $($machineSetup.ExitCode)）。$detail`n日志位置 $log"
     }
 }
 if($Remove) {Remove-FormaDesktopFiles}
