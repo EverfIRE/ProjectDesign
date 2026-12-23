@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {useChannels} from './unreal.js'
-import {AlphaInspection} from './base-color-alpha.js'
+import {AlphaInspection,dataCutout} from './base-color-alpha.js'
 
 export const defaults=Object.freeze({color:'#808080',roughness:.5,metalness:0})
 
@@ -103,7 +103,13 @@ export class MaterialPreview {
         const inspect=this.alpha && auto && cutoff>0 &&
           !source.transparent && source.opacity===1 && !source.alphaTest && !source.alphaMap &&
           !source.transmission && readyTexture(source.map)
-        if(inspect) candidates.add(source.map)
+        if(inspect) {
+          // Native UE previews already have RGBA bytes. Sample before painting
+          // to avoid an opaque first frame while the idle queue starts.
+          if(ue && source.map.isDataTexture && !this.alpha.results.has(source.map.image))
+            this.alpha.results.set(source.map.image,dataCutout(source.map))
+          candidates.add(source.map)
+        }
         bindMaps(source,mat,auto,this.mapped,inspect && this.alpha.results.get(source.map.image)===true ? cutoff : 0)
       }
       // A gray multiplier would darken albedo and zero would erase metal maps.

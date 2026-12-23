@@ -62,7 +62,7 @@ internal sealed class ModelFiles : IDisposable
         } catch(Exception e) when(e is IOException or UnauthorizedAccessException) { }
         return null;
     }
-    public object Describe(int request=0) => new { kind = "file", name = Path.GetFileName(Source), request,
+    public object Describe(int request=0,int openId=0) => new { kind = "file", name = Path.GetFileName(Source), request,openId,
         ext = Ext, sourceExt = OriginalExt, converter = Converter,
         size = sourceSize, url = "/model/" + Key + "/", basis, unreal, cached=lease!=null };
 
@@ -70,7 +70,7 @@ internal sealed class ModelFiles : IDisposable
     // Bound peak memory. The existing streaming URL remains valid on every path.
     public async Task Prepare(CoreWebView2Environment env, CancellationToken token)
     {
-        if(Ext is not ("fbx" or "glb" or "gltf" or "vrm" or "obj" or "stl" or "ply")) return;
+        if(Ext is not ("fbx" or "glb" or "gltf" or "vrm" or "obj" or "stl" or "ply" or "fmesh")) return;
         try {
             using var input=new FileStream(Main,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete,
                 65536,FileOptions.Asynchronous|FileOptions.SequentialScan);
@@ -81,19 +81,19 @@ internal sealed class ModelFiles : IDisposable
             var head=new byte[(int)Math.Min(size,Probe.Limit)];
             await input.ReadExactlyAsync(head,token);
             target.Write(head);
-            var inspect=Task.Run(()=>Probe.Inspect(Ext,head),token);
+            var inspect=Ext=="fmesh"?null:Task.Run(()=>Probe.Inspect(Ext,head),token);
             await input.CopyToAsync(target,262144,token);
             if(input.Position!=size) throw new IOException("文件已更改");
-            basis=await inspect;
+            if(inspect!=null) basis=await inspect;
         } catch(OperationCanceledException) { throw; }
         catch(Exception) { ReleaseTransfer(); } // Older runtimes can use /model/<key>/main.
     }
-    public bool TrySend(CoreWebView2 core,int request)
+    public bool TrySend(CoreWebView2 core,int request,int openId)
     {
         if(transfer==null) return false;
         try {
             core.PostSharedBufferToScript(transfer,CoreWebView2SharedBufferAccess.ReadOnly,
-                JsonSerializer.Serialize(Describe(request),JsonSerializerOptions.Web));
+                JsonSerializer.Serialize(Describe(request,openId),JsonSerializerOptions.Web));
             return true;
         } catch(Exception) { return false; }
         finally { ReleaseTransfer(); }
@@ -151,7 +151,8 @@ internal sealed class ModelFiles : IDisposable
     public async Task ConvertAsync(CancellationToken cancel,bool refresh)
     {
         var tool=Converters.Tool(OriginalExt);
-        var cache=PreviewCache.Create(Source,tool);
+        bool direct=OriginalExt=="uasset" && Environment.GetEnvironmentVariable("FORMA_UNREAL_DIRECT")!="0";
+        var cache=PreviewCache.Create(Source,tool,direct);
         string? folder=null;
         if(!refresh && cache!=null) lease=cache.Open(out folder);
         if(folder==null) {
@@ -159,7 +160,9 @@ internal sealed class ModelFiles : IDisposable
             folder=work.FullName;
         }
         var output = Path.Combine(folder, OriginalExt is "ma" or "mb" or "uasset" ? "model.fbx" : "model.glb");
-        if(lease==null) {
+        if(lease==null && direct && UnrealMesh.TryWrite(Source,tool,folder,cancel)) {
+            if(cache!=null) Completion=cache.Publish(folder,cancel);
+        } else if(lease==null) {
             var ready=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             using var watcher=new FileSystemWatcher(folder,"geometry.ready") { NotifyFilter=NotifyFilters.FileName };
             watcher.Created+=(_,_)=>ready.TrySetResult();
@@ -174,7 +177,8 @@ internal sealed class ModelFiles : IDisposable
             unreal=JsonSerializer.Deserialize<JsonElement>(await File.ReadAllTextAsync(details,cancel));
             previewMesh=unreal.Value.GetProperty("mesh").GetString();
             var motion=Path.Combine(folder,"model.motion");
-            if(File.Exists(motion)) output=motion;
+            if(unreal.Value.TryGetProperty("geometry",out _)) output=Path.Combine(folder,"model.fmesh");
+            else if(File.Exists(motion)) output=motion;
         }
         Main = output;
     }

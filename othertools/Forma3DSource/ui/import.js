@@ -12,7 +12,7 @@ import { STLLoader } from 'three/addons/loaders/STLLoader.js'
 import { PLYLoader } from 'three/addons/loaders/PLYLoader.js'
 import { formats, extension, cad, nativeFormats } from './formats.js'
 import { sourceTopology } from './topology.js'
-import { bindUnreal } from './unreal.js'
+import { bindUnreal,readUnrealMesh } from './unreal.js'
 import { preset } from './axes.js'
 import { readMotion,prepareSkeleton } from './motion.js'
 
@@ -155,7 +155,8 @@ const draco=new DRACOLoader().setDecoderPath('/libs/draco/').setWorkerLimit(3)
 export async function readModel(info, renderer, signal, progress) {
   const {ext}=info
   const motion=ext==='motion' && info.sourceExt==='uasset'
-  if(!motion && !formats.includes(ext)) throw Error('暂不支持此格式，请查看帮助中的可用格式。')
+  const mesh=ext==='fmesh' && info.sourceExt==='uasset' && info.unreal?.geometry
+  if(!motion && !mesh && !formats.includes(ext)) throw Error('暂不支持此格式，请查看帮助中的可用格式。')
   if(nativeFormats.includes(ext)) throw Error('请在 Forma 3D 桌面版中打开此格式，转换需要本机软件。')
   let buffer=info.bytes
   delete info.bytes
@@ -168,6 +169,7 @@ export async function readModel(info, renderer, signal, progress) {
   window.formaMark?.('bytes')
   if(!buffer.byteLength) throw Error('空文件无法预览')
   let basis=motion?{...preset('unreal'),note:'Unreal 骨骼轨道 · 厘米'}:info.basis
+  if(mesh) basis={name:'UE 源网格',up:'+Z',front:'-Y',hand:'R',unit:.01,note:'已校正 UE 坐标 · 厘米'}
   if(!basis) {
     const probe=await fetch('/api/probe/'+ext, {
       signal,method:'POST',headers:{'Content-Type':'application/octet-stream'},body:buffer.slice(0,131072)
@@ -178,7 +180,7 @@ export async function readModel(info, renderer, signal, progress) {
   window.formaMark?.('probe')
   if(info.sourceExt==='max') Object.assign(basis,{name:'3ds Max',note:'已校正 Z 轴 · 厘米为推定值',
     up:'+Z',front:'-Y',bakedZ:true,unit:.01})
-  if(['ma','mb'].includes(info.sourceExt) || (info.sourceExt==='uasset' && !motion)) {
+  if(['ma','mb'].includes(info.sourceExt) || (info.sourceExt==='uasset' && !motion && !mesh)) {
     basis.name=info.sourceExt==='uasset'?'UE → FBX':'Maya → FBX'
     basis.note='按导出的 FBX 轴向和单位校正'
   }
@@ -206,6 +208,10 @@ export async function readModel(info, renderer, signal, progress) {
   try {
     window.formaMark?.('parse')
     switch(ext) {
+      case 'fmesh':
+        object=readUnrealMesh(buffer,info.unreal,manager)
+        adapter='源网格直读'
+        break
       case 'motion':
         object=readMotion(JSON.parse(string(buffer)))
         adapter='骨骼轨道'

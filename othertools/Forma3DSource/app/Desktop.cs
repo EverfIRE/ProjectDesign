@@ -29,6 +29,7 @@ internal sealed partial class Desktop : Form
     readonly string? repeat;
     readonly string testChannel=Guid.NewGuid().ToString("N");
     bool measuringSecond;
+    int openId;
     QuickOpen? listener;
     string? queued;
     readonly bool powerTest;
@@ -118,7 +119,7 @@ internal sealed partial class Desktop : Form
     }
     void OpenReceived(string path)
     {
-        Send(new {kind="preparing",name=Path.GetFileName(path)});
+        Send(new {kind="preparing",name=Path.GetFileName(path),openId=openId+1});
         BeginOpen(path);
     }
     void NotifyActivity()
@@ -191,7 +192,8 @@ internal sealed partial class Desktop : Form
             // Native adapters can start before WebView has an environment or a renderer.
             environmentReady=new(TaskCreationOptions.RunContinuationsAsynchronously);
             starting=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            BeginOpen(first,environment:environmentReady.Task);
+            BeginOpen(first,environment:environmentReady.Task,
+                refresh:trace!=null && Environment.GetEnvironmentVariable("FORMA_MEASURE_FRESH")=="1");
         }
         CoreWebView2Environment env;
         try { env=await CoreWebView2Environment.CreateAsync(null,data); }
@@ -383,7 +385,7 @@ internal sealed partial class Desktop : Form
                 OpenReceived(next);
             }
             else if (starting!=null) {
-                Send(new {kind="preparing",name=Path.GetFileName(first)});
+                Send(new {kind="preparing",name=Path.GetFileName(first),openId});
                 starting.SetResult();
                 starting=null;
             }
@@ -472,6 +474,7 @@ internal sealed partial class Desktop : Form
     async Task OpenFile(string path,int request,Task<CoreWebView2Environment> environment,bool refresh)
     {
         CancelPending();
+        int id=++openId;
         using var token = opening = new CancellationTokenSource();
         ModelFiles? pending = null;
         var gate=starting?.Task ?? Task.CompletedTask;
@@ -482,11 +485,11 @@ internal sealed partial class Desktop : Form
                 var conversion=Task.Run(()=>model.ConvertAsync(token.Token,refresh),token.Token);
                 await Task.WhenAny(gate.IsCompleted?Task.Delay(110,token.Token):gate,conversion);
                 if(!conversion.IsCompleted && !token.IsCancellationRequested) {
-                    Send(new {kind="converting", name=Path.GetFileName(path), converter, request});
+                    Send(new {kind="converting", name=Path.GetFileName(path), converter, request,openId=id});
                     if(model.OriginalExt=="uasset") {
                         var thumb=await Task.Run(()=>ModelFiles.Thumbnail(path));
                         if(thumb!=null && !token.IsCancellationRequested && !conversion.IsCompleted)
-                            Send(new {kind="thumbnail",thumb,request});
+                            Send(new {kind="thumbnail",thumb,request,openId=id});
                     }
                 }
                 await conversion;
@@ -499,7 +502,7 @@ internal sealed partial class Desktop : Form
             staged=pending;
             pending=null;
             var finish=staged.Completion;
-            if(!staged.TrySend(web.CoreWebView2,request)) Send(staged.Describe(request));
+            if(!staged.TrySend(web.CoreWebView2,request,id)) Send(staged.Describe(request,id));
             try { await finish; }
             catch (Exception) when(!token.IsCancellationRequested) {
                 Send(new {kind="notice",text="模型已打开，部分依赖未完成转换，未保存缓存。"});
@@ -507,7 +510,7 @@ internal sealed partial class Desktop : Form
         } catch (OperationCanceledException) { }
         catch (Exception ex) {
             try { await gate.WaitAsync(token.Token); } catch(OperationCanceledException) { return; }
-            if(!token.IsCancellationRequested) Send(new {kind="error", text=ex.Message, request});
+            if(!token.IsCancellationRequested) Send(new {kind="error", text=ex.Message, request,openId=id});
         }
         finally {
             pending?.Dispose();

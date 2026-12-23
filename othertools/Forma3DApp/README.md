@@ -1,4 +1,4 @@
-# Forma 3D · 形览 1.8.0
+# Forma 3D · 形览 1.9.0
 
 Windows x64 上的本地 3D 模型预览工具。桌面版使用 WebView2 和 WebGL 2，Windows 服务提供本机预览页面和坐标分析接口。应用内置机械臂示例，关闭窗口后服务继续运行。
 
@@ -84,13 +84,15 @@ BVH、仅含骨架的 FBX 和带骨骼变换轨道的 glTF 可直接播放。按
 | 桌面转换 | BLEND ABC | 需要本机 Blender，使用出厂配置并禁用自动运行脚本。将可见网格和骨架导出为 GLB。流体、模拟缓存、程序节点和逐帧拓扑可能无法还原 |
 | 桌面转换 | MAX | 需要 Blender 5.2+，随包提供 [BlenderMax 2.3.0](https://github.com/Tzeentchnet/BlenderMax/tree/e187d36d3c84ac289bea3b48973be94db7553ce8)。网格、基础几何、材质及动画取决于文件版本和导入器，部分压缩、修改器、第三方材质和绑定可能不完整。Z 轴已转换，单位默认推定厘米，可手动改 |
 | 桌面转换 | MA MB | 使用已授权的 [Maya 独立 Python 会话](https://help.autodesk.com/cloudhelp/2019/ENU/Maya-Scripting/files/GUID-83799297-C629-48A8-BCE4-061D3F275215.htm)及 fbxmaya 插件导出 FBX，支持多边形网格、纯骨架、蒙皮和可烘焙的动画。关闭脚本节点与外部场景引用加载，依赖引用的模型可能缺失 |
-| 桌面转换 | UASSET | 使用相容版本 UE5 的 [Python 命令行工具](https://dev.epicgames.com/documentation/en-us/unreal-engine/scripting-the-unreal-editor-using-python)。支持未烘焙的 StaticMesh、SkeletalMesh、Skeleton、AnimSequence、PhysicsAsset 的预览网格及组合动画引用的序列 |
+| 桌面转换 | UASSET | 部分 Nanite 静态网格可直读。其他资源使用相容版本 UE5 的 [Python 命令行工具](https://dev.epicgames.com/documentation/en-us/unreal-engine/scripting-the-unreal-editor-using-python)。支持未烘焙的 StaticMesh、SkeletalMesh、Skeleton、AnimSequence、PhysicsAsset 的预览网格及组合动画引用的序列 |
 
-需要本机软件的格式请通过桌面程序打开。MA、MB 和 UASSET 读取导出后的 FBX 坐标及单位，不需要再手动套用来源预设。原生机械 CAD 工程及不兼容版本请从原软件导出 GLB、FBX 或 STEP。大场景受内存、显存和 WebAssembly 限制。
+需要本机软件的格式请通过桌面程序打开。MA、MB 和 UASSET 会自动处理坐标及单位，无需手动套用来源预设。原生机械 CAD 工程及不兼容版本请从原软件导出 GLB、FBX 或 STEP。大场景受内存、显存和 WebAssembly 限制。
 
 ## Unreal 模型
 
-- Nanite 静态网格优先导出 Unreal 保存的最高分辨率源网格，包括独立的 HiRes 源网格。面板统计实际加载的几何体，并标明已识别的 Nanite 回退网格。高面数资源首次导出需要等待 Unreal 读取和构建网格。
+- 状态栏显示“源网格直读”时，Forma 3D 使用本机 UE5 工具链中的 Oodle 库，按需解压编辑器保存的 MeshDescription，无需启动编辑器或中转 FBX。面板统计源顶点、建模面和实际绘制的三角面。渲染缓冲区保留法线、第一套 UV 接缝和材质分组。
+- 直读适用于包版本 1017、1018 中可验证的单载荷 Nanite 静态网格，要求源三角面数与 Nanite 记录一致。保留 Content 目录内的材质实例和贴图路径。支持 UE Delta 压缩的 BGRA8 基础色及法线贴图，按资源的 MaxTextureSize 生成预览，最长边上限 2048。叶片保留基础色 Alpha 和可识别的裁切阈值。网格、材质和贴图一起缓存。
+- 遇到独立 HiRes、分离数据、不支持的材质或数据布局、直读包超过 256 MiB，或找不到本机解码库时，程序自动改用 Unreal 导出。该路径仍优先读取最高分辨率源网格，可能需要更长时间，面板会标明已识别的 Nanite 回退网格。需对比完整导出时，可设置环境变量 `FORMA_UNREAL_DIRECT=0` 后新开窗口。
 - 双击或拖入可信的模型文件。保留同名的 `.uexp`、`.ubulk`、`.uptnl`、`.m.ubulk`、`.o.ubulk` 和 `.upayload`。通常只需打开主文件。若安装了多个引擎，默认使用检测到的最高 UE5 小版本，也可用 `FORMA_UNREAL_CMD` 指定相容的 UnrealEditor-Cmd.exe。
 - 临时工程启用引擎自带的 Interchange、RigLogic 等可用插件。若资产注册表漏掉目标资源，程序会再请求引擎直接加载目标包并核对网格归属，保留引擎的版本检查。预览过程不启动用户的原工程，不修改源文件。
 - 依赖查找优先使用工程 Content 中的 /Game 引用路径，其次查找模型所在目录，再按唯一同名文件匹配工程中迁移过的资源。跳过联接和符号链接。状态栏会注明实际预览的网格。物理资产预览其关联模型。独立 Skeleton 缺少预览模型时可查看参考姿态。
@@ -173,6 +175,8 @@ node tests/drop.mjs block.gltf block.fbx embedded/embedded.fbx external/external
 浏览器测试默认使用 48322 端口的临时宿主，`node tests/browser.mjs --installed` 测试安装版服务。设置 `FORMA_EXE` 可以指定待测桌面程序。结果保存在 `artifacts` 下。
 
 启动测试在独立的隐藏窗口中运行。新进程计时起点为进程创建，复用窗口计时起点为启动第二个传递打开请求的进程。终点为首次模型绘制、单像素 GPU 同步和下一个动画帧回调完成。数据不包含资源管理器分派前的延迟，也不保证贴图全部上传。每组预热一次，默认保留 5 次样本，输出中位数、均值、样本标准差和原始记录。可设置 `FORMA_BEFORE` 指向同样支持 `--measure` 的旧版测试程序进行交替对照。设置 `FORMA_COMPARE_FBX` 可在形变测试中追加一个本地样本。
+
+用 `Forma3D.exe --measure 报告.json 模型.uasset` 测试直读时，设置 `FORMA_MEASURE_FRESH=1` 可绕过首次读取的 Forma 预览缓存，保留操作系统文件缓存。报告中的 `stages.frame` 单位为毫秒。`page.direct` 表示是否直读，`page.drawTriangles` 记录直读模型首帧相机实际绘制的三角面数，`page.paintedTextures` 记录首帧已就绪的贴图数。`page.busy` 应为 false。
 
 可选实测使用 [BabylonJS 的 MAX 源样本](https://github.com/BabylonJS/Exporters/tree/79f60005bd705c5d967dbdd82e2507320918d387/3ds%20Max/Samples/sourceModels) 中的 Instances.max、Emissive.max，以及本机 UE5 的 Cube.uasset 和 SKM_Manny_Simple.uasset。外部样本不随安装包分发。把 MAX 文件放在 `artifacts/samples` 中，UE 文件可以在桌面测试命令末尾追加绝对路径。
 

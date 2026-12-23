@@ -617,8 +617,16 @@ function setup() {
       } finally { desktop.releaseBuffer(shared) }
     })
     desktop.addEventListener('message',receive)
+    let latestOpen=0,delivered=0
     function receive({data}) {
       if(data.request && data.request!==selectionId) return
+      // WebView can deliver a shared buffer before an earlier progress
+      // message. Never put a loading overlay back over an accepted model.
+      if(data.openId) {
+        if(data.openId<latestOpen || data.openId<=delivered) return
+        latestOpen=data.openId
+        if(data.kind==='file' || data.kind==='error') delivered=data.openId
+      }
       if(data.kind==='drop-fallback' && pendingDrop) {
         const files=pendingDrop
         pendingDrop=null
