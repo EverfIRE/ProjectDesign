@@ -1,3 +1,4 @@
+import type { EvidenceDocs } from "./documented-plan.js";
 import { discoverTracker, trackerData } from "./tracker.js";
 import { projectProgress, projectContext } from "./tracker-plan.js";
 import { createHash } from "node:crypto";
@@ -485,11 +486,12 @@ const dayOf = (at: string) => new Date(Date.parse(at) + 8 * 3600000).toISOString
 
 // Preserve every old character. If a person has edited a history chunk, start a new one.
 // The event table remains the complete record even after reaching the page's block budget.
-function appendHistory(steps: Step[], blocks: Block[], events: Row[], target: Target, event: Progress, actor: Actor) {
+function appendHistory(steps: Step[], blocks: Block[], events: Row[], target: Target, event: Progress, actor: Actor, docs?: EvidenceDocs) {
   const lines = [dayOf(event.at), actor.nickname, kindLabels[event.kind], event.taskId, event.summary];
   const line =
     "- " +
-    clip(lines.map((text) => text.replace(/\s+/g, " ").trim()).join(" · "), 500).replace(/[\\[\]*_~`<>]/g, "\\$&");
+    clip(lines.map((text) => text.replace(/\s+/g, " ").trim()).join(" · "), 500).replace(/[\\[\]*_~`<>]/g, "\\$&") +
+    (docs ? " · " + [...docs.links.values()].join(" · ") : "");
   const last = events.find((row) => row.values.historyId)?.values;
   const tail = blocks.find((block) => block.id === last?.historyId && block.id.startsWith("pdk_log_"));
   if (
@@ -517,8 +519,8 @@ function taskStatus(event: Progress, prior?: string): string {
   return "进行中";
 }
 
-export function progressPlan(snapshot: Snapshot, target: Target, event: Progress, confirmed: boolean): Plan {
-  if (target.tracker) return projectProgress(snapshot, target, event, confirmed);
+export function progressPlan(snapshot: Snapshot, target: Target, event: Progress, confirmed: boolean, docs?: EvidenceDocs): Plan {
+  if (target.tracker) return projectProgress(snapshot, target, event, confirmed, docs);
   if (discoverTracker(snapshot.project)) throw Error("工程已启用项目任务表，请核对绑定。");
   routeFor(snapshot, target);
   const { page, blocks, current, tasks, events, artifacts } = trackingData(snapshot, target);
@@ -632,7 +634,8 @@ export function progressPlan(snapshot: Snapshot, target: Target, event: Progress
     if (page.updatedBy && page.updatedBy !== actor.nickname) reasons.push("更新其他成员最近维护的功能页");
     steps.push({ action: "block.update", args: { pageId, blockId: currentId, patch: { content: event.current } } });
   }
-  const history = appendHistory(steps, blocks, local, target, event, actor);
+  const history = appendHistory(steps, blocks, local, target, event, actor, docs);
+  if (docs && history.historyId) steps.push(...docs.steps);
   const eventValues = {
     ...common,
     ...author,

@@ -711,14 +711,14 @@ async function validateInstalledIdentity(root) {
   const pkg = readJson(installedFiles.get("package.json"), "Installed package manifest");
   const configuration = readJson(installedFiles.get(".mcp.json"), "Installed MCP manifest");
   assert.equal(plugin.name, "project-design-keeper", "Wrong installed package identity in plugin manifest");
-  assert.equal(plugin.version, "1.6.0", "Wrong installed package identity in plugin manifest");
+  assert.equal(plugin.version, "1.6.1", "Wrong installed package identity in plugin manifest");
   assert.equal(plugin.skills, "./skills/", "Wrong installed package skill root");
   assert.equal(plugin.mcpServers, "./.mcp.json", "Wrong installed package MCP manifest");
   assert.equal(plugin.hooks, "./hooks/hooks.json", "Wrong installed package hook path");
   assert.equal(createHash("sha256").update(installedFiles.get("hooks/hooks.json")).digest("hex"),
     "cecc8b011b447fb1cbe78b12bda9f0c524ebd0a7e7a6c1aae1b2ea3612365db2", "Unexpected Keeper lifecycle hook configuration");
   assert.equal(pkg.name, "project-design-keeper", "Wrong installed package identity in package manifest");
-  assert.equal(pkg.version, "1.6.0", "Wrong installed package identity in package manifest");
+  assert.equal(pkg.version, "1.6.1", "Wrong installed package identity in package manifest");
   const parameters = configuration.mcpServers?.["project-design-keeper"];
   assert.deepEqual(parameters, { command: "node", args: ["dist/index.js"], cwd: "." }, "Wrong installed package MCP command");
   return { parameters, installedFiles };
@@ -775,7 +775,7 @@ const transport = new StdioClientTransport({
   env: childEnvironment,
   stderr: "pipe"
 });
-const client = new Client({ name: "keeper-installed-smoke", version: "1.6.0" });
+const client = new Client({ name: "keeper-installed-smoke", version: "1.6.1" });
 let operationError;
 let stderr = "";
 let stderrBytes = 0;

@@ -1,3 +1,4 @@
+import type { EvidenceDocs } from "./documented-plan.js";
 import { normalized, stableId } from "../../../luojian-mcp/src/organization.mjs";
 import type { Progress, Snapshot, Target, Plan, Step, ProjectData } from "./types.js";
 import { hash } from "./state.js";
@@ -36,7 +37,7 @@ function previousWeek(data: Data, owner: string, week: string, taskId: string) {
   return rows[0];
 }
 
-export function projectProgress(snapshot: Snapshot, target: Target, event: Progress, confirmed: boolean): Plan {
+export function projectProgress(snapshot: Snapshot, target: Target, event: Progress, confirmed: boolean, docs?: EvidenceDocs): Plan {
   const { project, actor } = snapshot;
   const data = trackerData(project, target);
   const { tracker, rows, blockers } = data;
@@ -101,7 +102,8 @@ export function projectProgress(snapshot: Snapshot, target: Target, event: Progr
   const tableId = tracker.tableId;
   const operation = prior ? { type: "record:update", tableId, recordId: id, values } :
     { type: "record:add", tableId, record: { id, values } };
-  const steps = pageSteps(snapshot, target, data, row, event, route, reasons);
+  const steps = pageSteps(snapshot, target, data, row, event, route, reasons, docs);
+  if (docs) steps.push(...docs.steps);
   const proof = captureProof(project, row, steps);
   steps.push({ action: "smartTable.edit", args: { resourceId: target.resourceId, operations: [operation] } });
   if (steps.length > 64) throw Error("本次涉及的目录超过原子批次上限，未拆分写入。");

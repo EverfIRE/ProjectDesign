@@ -17,6 +17,11 @@ const registrars = [registerProjects, registerContent, registerMedia, registerSe
 
 async function createRuntime(profile) {
   const client = new Luojian(await loadConfig(process.env, profile));
+  // A tool-supplied codexRoot alone is not authorization to read a directory.
+  // Keeper prepares its own evidence before computing its read-back proof.
+  if (!process.env.LUOJIAN_KEEPER_PREPARED)
+    client.referenceRoot = profile.documentRoot ?? client.config.fileRoot;
+  client.exchangeOnly = !profile.documentRoot;
   const handlers = new Map();
   for (const register of registrars) {
     register((name, _description, _schema, handler) => handlers.set(name, handler), client);
@@ -52,7 +57,10 @@ async function main() {
         const { effective, revision } = profile.view;
         if (process.env.LUOJIAN_PROFILE_IDENTITY && process.env.LUOJIAN_PROFILE_IDENTITY !== profile.identity)
           throw new Problem("CONFIG", "络简目标已变化，请重新检查配置。");
-        const key = JSON.stringify([sessionId, profile.view.root]);
+        if (!codexRoot || process.env.LUOJIAN_CONTEXT_ROOT) profile.documentRoot = profile.view.root;
+        else if (sessionId && (await resolveProfile({sessionId})).view.root === profile.view.root)
+          profile.documentRoot = profile.view.root;
+        const key = JSON.stringify([sessionId, profile.view.root, profile.documentRoot]);
         entry = runtimes.get(key);
         if (entry?.identity !== profile.identity) {
           if (entry?.active) { entry = undefined; throw new Problem("BUSY", "请等待上一次调用完成后再切换配置。"); }

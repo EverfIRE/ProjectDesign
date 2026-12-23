@@ -599,3 +599,47 @@ test("one stdio server keeps independent CA pools for simultaneous Codex connect
   assert.notEqual(a, b);
   assert.deepEqual(await Promise.all([workspace("other"), workspace("initial")]), [b, a]);
 });
+
+test("local document references become linked child pages or project assets after a matched preview", {skip:!root}, async t=>{
+  const {env,files} = await fixture(t);
+  const folder=path.join(files,"Plugins","GameMaterials");
+  await mkdir(folder,{recursive:true});
+  await writeFile(path.join(folder,"说明.md"),"# 说明\n\n实际说明正文");
+  await writeFile(path.join(folder,"数据.json"),'{"A":12345678901234567890}');
+  await writeFile(path.join(folder,"颜色.gif"),gif);
+  const {call} = await connect(t,{...env,LUOJIAN_CONTEXT_ROOT:files});
+  const {projectId,revision}=await call("create_project",{name:"本地说明",accessMode:"open"});
+  const change={projectId,expectedRevision:revision,requestId:"ref1",action:"page.create",args:{id:"spec",title:"选型",
+    blocks:[{id:"body",type:"markdown",content:"依据 `Plugins/GameMaterials/说明.md`\n\n[查看数据](Plugins/GameMaterials/数据.json)\n\n![颜色](Plugins/GameMaterials/颜色.gif)\n\n`Plugins/GameMaterials/*.uasset`"}]}};
+  const preview=await call("preview_changes",change);
+  assert.deepEqual(preview.localReferences.map(r=>r.outcome),["page","page","asset"]);
+  assert.equal((await call("read_project",{projectId,view:"assets"})).assets.length,0);
+  await writeFile(path.join(folder,"说明.md"),"第二次修改");
+  await call("apply_changes",change,"REFERENCE_PREVIEW_REQUIRED");
+  const confirmed=await call("preview_changes",change);
+  const receipt=await call("apply_changes",change);
+  assert.equal(receipt.revision,revision+1);
+  const read=async id=>(await call("read_project",{projectId,view:"page",id})).page;
+  const body=(await read("spec")).blocks[0].content;
+  for(const ref of confirmed.localReferences) {
+    const child=await read(ref.pageId);
+    assert.equal(child.parentId,"spec");
+    assert.ok(body.includes("[["+ref.pageId+"|"));
+    if(ref.source.endsWith(".md"))assert.equal(child.blocks[0].content,"第二次修改");
+    if(ref.source.endsWith(".json"))assert.ok(child.blocks[0].content.includes("12345678901234567890"));
+    if(ref.source.endsWith(".gif"))assert.equal(child.blocks[0].type,"image");
+  }
+  assert.ok(body.includes("*.uasset")&&!body.includes("GameMaterials/说明.md"));
+  assert.equal((await call("apply_changes",change)).revision,receipt.revision);
+  assert.equal((await call("read_project",{projectId,view:"assets"})).assets.length,1);
+  await writeFile(path.join(folder,"变更.csv"),"编号,金额\n001,120");
+  const op = { projectId, expectedRevision:receipt.revision, requestId:"ref-ops", ops:[
+    {kind:"block:update",pageId:"spec",id:"body",expected:{content:body},patch:{content:body+"\nPlugins/GameMaterials/变更.csv"}}
+  ] };
+  const planned=await call("preview_changes",op);
+  assert.equal(planned.localReferences[0].outcome,"page");
+  assert.equal((await call("apply_changes",op)).revision,receipt.revision+1);
+  const sourceId=planned.localReferences[0].pageId;
+  assert.ok((await read("spec")).blocks[0].content.includes("[["+sourceId+"|变更.csv]]"));
+  assert.ok((await read(sourceId)).blocks[0].content.includes("001,120"));
+});

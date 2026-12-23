@@ -2,6 +2,14 @@
 
 让本机的 Codex 或其他 MCP 客户端直接读取、预演和保存络简服务器工程。服务通过标准输入输出运行，沿用服务器的会话、权限、编辑署名、版本校验和协作广播。安装版已包含依赖，需要 Node.js 22.13 以上，推荐 Node.js 24。
 
+## 本地说明文件
+
+在页面的 Markdown 内容里写 `Plugins/GameMaterials/说明.md` 或 `[数据](Plugins/GameMaterials/Data.json)`。使用 Keeper 会话钩子确认的项目目录，或由客户端启动环境指定 `LUOJIAN_CONTEXT_ROOT`。工具传入的 `codexRoot` 只选择配置。没有项目目录时，仅可读取已配置的 `fileRoot` 顶层文件。远程服务不能访问用户磁盘。
+
+`preview_changes` 在服务器上预演正文和说明页，`localReferences` 列出文件及处理结果。Markdown 生成可阅读的说明页，JSON、CSV、XML 等显示原文。层级受限时尝试当前目录的同级页。PDF、图片、Office 文件等只在 `apply_changes` 上传到本工程并建立引用页。附件和正文分开提交，如果正文最终被拒绝，请核对项目资料中的附件后再重试。文件变化需重新预演，已有来源页不会被自动覆盖。
+
+每次最多处理 24 个候选文件、合计 32 MiB。文本每份最多 256 KiB 和 9 万字符，合计 512 KiB。无法处理、疑似敏感、源码、通配符、符号链接、硬链接和目录外文件均不自动上传。不会递归导入引用页里的文件；预演前请自行确认内容可共享，特别是无法检查内部内容的二进制文件。
+
 ## 安装
 
 连接公司内网，用有权限的 GitLab 账号打开桌面端「插件 → 添加 → 添加插件市场」，填写 `https://gitlab-cd.seasungame.com/qiupeng/aitoolset.git`，分支选择 `main`，然后从 AiToolSet 安装 **络简 MCP**。

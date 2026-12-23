@@ -1,3 +1,7 @@
+import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { documentedPlan } from "../src/development/documented-plan.js";
 import { describe, expect, it } from "vitest";
 import { snapshot, projectTable, apply } from "./development-fixture.js";
 import { assertAutomaticTarget, resolveTarget, setupPlan, progressPlan, readContext } from "../src/development/plan.js";
@@ -249,4 +253,25 @@ it("flags a pre-existing knowledge page outside the declared system paths before
   expect(JSON.stringify(context)).not.toContain("工作记录/周报");
   expect(() => plan()).toThrow("项目 AI 写入规则");
   expect(project.revision).toBe(0);
+});
+
+it("imports only named local documentation before hashing and verifies subsequent writes", async () => {
+  const root = await mkdtemp(join(tmpdir(), "keeper-docs-"));
+  try {
+    await writeFile(join(root, "说明.md"), "# 灯光调整");
+    await writeFile(join(root, "code.ts"), "internal source");
+    const evidence = ["说明.md","code.ts"];
+    const { snap, target, save } = fixture();
+    const item = milestone({ knowledge, evidence });
+    const plan = await documentedPlan(root, snap, target, item, false);
+    expect(plan.reasons).toEqual([]);
+    expect(JSON.stringify(plan)).not.toContain("internal source");
+    apply(snap, plan);
+    const child = snap.project.pages.find(p => p.id.startsWith("lj_source_"));
+    expect(child?.blocks[0].content).toBe("# 灯光调整");
+    expect(JSON.stringify(snap.project.pages)).toContain("[[" + child.id + "|说明.md]]");
+    expect((await documentedPlan(root, snap, target, item, false)).duplicate).toBe(true);
+    verifyProgress(snap, target, plan.proof!, snap.project.revision);
+    expect(save({ id:"evt_2", at:"2026-12-21T01:00:00.000Z", summary:"修订动画", knowledge }).reasons).toEqual([]);
+  } finally { await rm(root, {recursive:true, force:true}); }
 });

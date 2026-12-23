@@ -4,6 +4,7 @@ import { id, key, Problem } from "./config.mjs";
 import { overview } from "./client.mjs";
 import { withInput } from "./files.mjs";
 import { normalizeChange, normalizeMarkdown } from "./markdown.mjs";
+import { mayReference, resolveDocuments } from "./local-documents.mjs";
 import { changesStructure, checkDuplicates, planPage, readSnapshot } from "./organize-writes.mjs";
 
 export const object = z.record(z.string(), z.unknown());
@@ -174,7 +175,51 @@ async function change(client, input, dryRun, signal) {
   if (!parsed.success || Boolean(payload.action) === Boolean(payload.ops) || (payload.ops && payload.args)) {
     throw new Problem("INPUT", "Supply exactly {action,args} or {ops:[...]}.");
   }
-  const normalized = normalizeChange(parsed.data);
+  let normalized = normalizeChange(parsed.data);
+  const signature = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
+  let documents, documentKey, documentDigest, documentTime, before;
+  if (client.referenceRoot && mayReference(normalized)) {
+    documentKey = signature([expectedRevision,requestId,normalized]);
+    if (dryRun) {
+      delete session.documentPreview;
+      if (session.lastDocuments?.key === documentKey) delete session.lastDocuments;
+    }
+    if (!dryRun && session.lastDocuments?.key === documentKey) {
+      normalized = session.lastDocuments.payload;
+      documents = { notes:session.lastDocuments.notes, uploads:[] };
+    } else {
+      before = await readSnapshot(client, projectId, signal);
+      checkRevision(before.revision, expectedRevision);
+      documentTime = session.documentPreview?.key === documentKey
+        ? session.documentPreview.timestamp : new Date().toISOString();
+      documents = await resolveDocuments(before, normalized, client.referenceRoot, {
+        assets:true, requestId, timestamp:documentTime, exchangeOnly:client.exchangeOnly,
+        exclude:[client.config.configFile, client.config.caFile, file]
+      });
+      normalized = documents.payload;
+      documentDigest = signature([documentKey,normalized,documents.notes]);
+      if (!dryRun && (documents.notes.some(n => n.pageId) || session.documentPreview?.key === documentKey)
+          && session.documentPreview?.digest !== documentDigest) {
+        throw new Problem("REFERENCE_PREVIEW_REQUIRED","本机引用或原文已变化，请用相同请求重新预演并核对待导入的文件。");
+      }
+      if (!dryRun && documents.uploads.length) {
+        for (const { name, bytes, ext, sha, block } of documents.uploads) {
+          const {asset} = await client.project(projectId,"/assets",{
+            write:true,method:"POST",signal,binary:bytes,query:{name},
+            headers:{"content-type":"application/octet-stream","content-length":String(bytes.length),
+              "idempotency-key":"doc_"+signature([name,sha])}
+          });
+          if (!/^a_[a-f0-9]{32}$/.test(asset?.id) || asset.url !== "/api/projects/"+projectId+"/assets/"+asset.id)
+            throw new Problem("UNEXPECTED_RESPONSE","未能核实项目附件，未提交正文。");
+          const type = ext === "pdf" ? "pdf" : /^image\//.test(asset.mime) ? "image" : /^video\//.test(asset.mime) ? "video" : null;
+          if (type) {
+            delete block.content;
+            Object.assign(block,{type,url:asset.url,assetId:asset.id,alt:name});
+          } else block.content = "["+name.replace(/[\[\]]/g," ")+"]("+asset.url+")";
+        }
+      }
+    }
+  }
   const send = preview => client.project(projectId, normalized.action ? "/actions" : "/operations", {
     method: "POST", write: true, signal, body: { ...normalized, expectedRevision, requestId, dryRun: preview }
   });
@@ -183,7 +228,7 @@ async function change(client, input, dryRun, signal) {
     const fingerprint = createHash("sha256").update(JSON.stringify([expectedRevision, requestId, normalized])).digest("hex");
     const checked = !dryRun && session.structurePreview === fingerprint;
     delete session.structurePreview;
-    const current = checked ? undefined : await readSnapshot(client, projectId, signal);
+    const current = checked ? undefined : before ?? await readSnapshot(client, projectId, signal);
     // A retry after commit must reach the server's receipt lookup. It cannot
     // mutate a newer revision because the original expectedRevision is fixed.
     if (current && (dryRun || current.revision <= expectedRevision)) {
@@ -202,9 +247,14 @@ async function change(client, input, dryRun, signal) {
       }
     }
   }
+  if (!dryRun && documentDigest && documents.notes.length)
+    session.lastDocuments = {key:documentKey,payload:normalized,notes:documents.notes};
   const value = dryRun && preview ? preview : await send(dryRun);
+  if (dryRun && documentDigest && documents.notes.length)
+    session.documentPreview = {key:documentKey,digest:documentDigest,timestamp:documentTime};
   const { project: snapshot, result, ...receipt } = value;
   return { ...receipt, result: part(client, result ?? {}),
+    ...(documents?.notes.length && {localReferences:documents.notes}),
     ...(inspect && { preview: part(client, { project: snapshot }, { pointer: inspect }) }) };
 }
 
@@ -248,7 +298,7 @@ export function registerContent(tool, client) {
     ...project, expectedRevision: revision, requestId: key.describe("Unique per edit. Reuse only for the exact same edit in the same session."),
     ...changes.shape, file: z.string().optional().describe("Exchange filename containing {action,args} or {ops} instead of inline changes")
   };
-  tool("preview_changes", "Validate changes with server dryRun and check new names against existing originals. Use plan_page for project-aware placement and in-place edits. Optionally inspect the proposed project.", {
+  tool("preview_changes", "Validate changes with server dryRun and check new names against existing originals. Use plan_page for project-aware placement and in-place edits. Markdown references to local documents in the active project are resolved here. Inspect localReferences and proposed child pages before applying the exact same request. Binary attachment bytes are uploaded only on apply.", {
     ...edit, inspect: z.string().regex(/^\/project(\/.*)?$/).optional()
   }, (input, signal) => change(client, input, true, signal));
   tool("apply_changes", "Commit any catalog action (including project.batch), or one atomic ops array. Supports whiteboard deltas and history. Re-read after conflicts. May remove data or run automations.",
