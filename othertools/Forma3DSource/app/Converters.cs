@@ -150,7 +150,14 @@ internal static class Converters
         start.Environment["PYTHONDONTWRITEBYTECODE"]="1";
         switch (ext) {
             case "max": case "blend": case "abc":
-                foreach (var arg in new[]{"-b","--factory-startup","--disable-autoexec","--threads","4",
+                foreach (var arg in new[]{"-b","--factory-startup","--disable-autoexec","--threads","4"})
+                    start.ArgumentList.Add(arg);
+                if(ext=="blend") {
+                    var blenderVersion=FileVersionInfo.GetVersionInfo(tool);
+                    if(blenderVersion.FileMajorPart==5 && blenderVersion.FileMinorPart is 3 or 4)
+                        start.ArgumentList.Add("--disable-depsgraph-on-file-load");
+                }
+                foreach (var arg in new[]{
                     "--python-exit-code","1","-P",Path.Combine(AppContext.BaseDirectory,"convert.py"),"--",src,dest})
                     start.ArgumentList.Add(arg);
                 break;

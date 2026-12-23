@@ -157,10 +157,12 @@ internal sealed class ModelFiles : IDisposable
         }
         var output = Path.Combine(folder, OriginalExt is "ma" or "mb" or "uasset" ? "model.fbx" : "model.glb");
         if(lease==null) {
+            var ready=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var watcher=new FileSystemWatcher(folder,"geometry.ready") { NotifyFilter=NotifyFilters.FileName };
+            watcher.Created+=(_,_)=>ready.TrySetResult();
+            watcher.EnableRaisingEvents=true;
             Completion=Finish(output,tool,cache,cancel);
-            var marker=Path.Combine(folder,"geometry.ready");
-            while(!Completion.IsCompleted && !File.Exists(marker))
-                await Task.WhenAny(Completion,Task.Delay(65));
+            await Task.WhenAny(Completion,ready.Task).WaitAsync(cancel);
             if(Completion.IsCompleted) await Completion;
         }
         cancel.ThrowIfCancellationRequested();

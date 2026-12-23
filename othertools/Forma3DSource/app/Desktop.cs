@@ -175,6 +175,8 @@ internal sealed partial class Desktop : Form
     }
     void Fail(string error)
     {
+        opening?.Cancel();
+        starting?.TrySetCanceled();
         Environment.ExitCode = 1;
         if (verify != null) File.WriteAllText(verify+".error", error);
         else MessageBox.Show(this, error, "Forma 3D", MessageBoxButtons.OK, MessageBoxIcon.Error);
@@ -184,15 +186,21 @@ internal sealed partial class Desktop : Form
     {
         var data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "Forma3D",verify!=null?"WebView-Test":"WebView");
-        var env = await CoreWebView2Environment.CreateAsync(null, data);
+        TaskCompletionSource<CoreWebView2Environment>? environmentReady=null;
+        if(!restoring && !string.IsNullOrEmpty(first)) {
+            // Native adapters can start before WebView has an environment or a renderer.
+            environmentReady=new(TaskCreationOptions.RunContinuationsAsynchronously);
+            starting=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            BeginOpen(first,environment:environmentReady.Task);
+        }
+        CoreWebView2Environment env;
+        try { env=await CoreWebView2Environment.CreateAsync(null,data); }
+        catch { environmentReady?.TrySetCanceled(); throw; }
+        environmentReady?.TrySetResult(env);
         trace?.Mark("environment");
         if(closing) return;
         var init=web.EnsureCoreWebView2Async(env);
         if(!restoring && (verify==null || trace!=null)) listener=QuickOpen.Start(AcceptFile,verify==null?"":testChannel);
-        if(!restoring && !string.IsNullOrEmpty(first)) {
-            starting=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            BeginOpen(first,environment:env);
-        }
         await init;
         trace?.Mark("webview");
         if(closing) return;
@@ -452,14 +460,14 @@ internal sealed partial class Desktop : Form
         var removed=await Task.Run(()=>PreviewCache.Trim(true));
         Send(new {kind="cache-cleared",removed});
     }
-    async void BeginOpen(string path,int request=0,CoreWebView2Environment? environment=null,bool refresh=false)
+    async void BeginOpen(string path,int request=0,Task<CoreWebView2Environment>? environment=null,bool refresh=false)
     {
         if (closing) return;
-        var job=OpenFile(path,request,environment??web.CoreWebView2.Environment,refresh);
+        var job=OpenFile(path,request,environment??Task.FromResult(web.CoreWebView2.Environment),refresh);
         jobs.Add(job);
         try { await job; } finally { jobs.Remove(job); }
     }
-    async Task OpenFile(string path,int request,CoreWebView2Environment environment,bool refresh)
+    async Task OpenFile(string path,int request,Task<CoreWebView2Environment> environment,bool refresh)
     {
         CancelPending();
         using var token = opening = new CancellationTokenSource();
@@ -480,8 +488,9 @@ internal sealed partial class Desktop : Form
                     }
                 }
                 await conversion;
+                trace?.Mark("converted");
             }
-            await pending.Prepare(environment,token.Token);
+            await pending.Prepare(await environment.WaitAsync(token.Token),token.Token);
             trace?.Mark("prepared");
             await gate.WaitAsync(token.Token);
             token.Token.ThrowIfCancellationRequested();

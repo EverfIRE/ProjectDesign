@@ -380,8 +380,9 @@ export async function readModel(info, renderer, signal, progress) {
       }
     }
     const skeletonOnly=prepareSkeleton(object,animations)
+    const inferAlpha=!['glb','gltf','vrm','blend','abc'].includes(info.sourceExt || ext)
     if(info.converter) adapter=info.converter+' → '+adapter
-    return {object,animations,basis,size,adapter,resources,skeletonOnly,unreal:info.unreal}
+    return {object,animations,basis,size,adapter,resources,skeletonOnly,inferAlpha,unreal:info.unreal}
   } catch (e) {
     resources.release()
     if(missing.size) throw Error('缺少关联文件，请一起拖入模型及其资源。缺少 '+[...missing].slice(0,3).join('、'))

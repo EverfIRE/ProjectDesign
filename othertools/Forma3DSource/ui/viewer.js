@@ -194,6 +194,7 @@ export class Viewer {
   setActive(value) {
     if(this.active===value) return
     this.active=value
+    this.preview?.alpha?.setActive(value)
     this.last=0
     this.nextFrame=0
     if(!value) {
@@ -360,14 +361,16 @@ export class Viewer {
     this.aligned.clear()
     release(this.asset)
     this.asset=asset
-    this.preview=new MaterialPreview(asset.object)
+    this.preview=new MaterialPreview(asset.object,asset.inferAlpha?()=>this.invalidate():null)
+    this.preview.alpha?.setActive(this.active)
     // MTL, FBX and some USD textures can finish after the first frame.
     // A static preview has no continuous render loop to pick those changes up.
     const repaintMaps=done=>{
       if(this.asset!==asset) return
       this.preview.update(this.preview.settings)
       this.texturesChanged?.(stats.textures,done)
-      this.present()
+      if(done) this.present()
+      else this.invalidate()
     }
     asset.resources.manager.onLoad=()=>repaintMaps(true)
     if(asset.unreal) asset.resources.manager.onProgress=(_,n,total)=>{if(n<total) repaintMaps(false)}
