@@ -1,5 +1,10 @@
 # Changelog
 
+## [luojian-mcp 1.2.3](docs/releases/luojian-mcp-1.2.3.md) 与 [project-design-keeper 1.6.1](docs/releases/project-design-keeper-1.6.1.md)
+
+- 本地 MCP 预演页面时识别项目说明文件，创建或复用受规则约束的来源页。确认写入时上传支持的附件。
+- Keeper 在签名与回读校验前生成证据链接，保留任务表中的原始依据。安装时请一同更新两个插件。
+
 ## [project-design-keeper 1.6.0](docs/releases/project-design-keeper-1.6.0.md)
 
 - 优先识别工程现有任务智能表格，支持声明列映射、唯一键、状态和知识归属。兼容的周表只建立本地绑定，未指定任务结构的项目沿用默认模板。

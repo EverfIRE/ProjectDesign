@@ -25,6 +25,7 @@ const unavailable = "无法连接络简 MCP，请检查本机配置、服务地�
 // Automatic discovery never searches the tracked project, cwd or PATH. A new
 // plugin build can be selected explicitly by the user outside MCP tool inputs.
 const releases = new Map([
+  ["1.2.3", "e5b10175a6a133540ff6f82e909f9677795792e0930dd0f78fb9bdb179b0a6fa"],
   ["1.2.2", "7ba890bb73e3bbc1c76f4465236dac761bfbe2dcb3eab801801fb46d7ecf787f"],
   ["1.2.1", "80e12c1d764744922b978a0f53cd288a6283acfff95b4ee0d0435d54a5c2cc4a"],
   ["1.2.0", "fd9ef6e408f1351846148d33fa9e29620e3364abe1677f9bef83c5aa3864852a"],
@@ -290,7 +291,7 @@ export async function withLuojian<T>(
   const [major, minor] = process.versions.node.split(".").map(Number);
   if (major < 22 || (major === 22 && minor < 13))
     throw new Error("本机络简 MCP 需要 Node.js 22.13 或更高版本，建议使用 Node.js 24。");
-  const env: Record<string, string> = { LUOJIAN_MCP_BROWSER: "manual" };
+  const env: Record<string, string> = { LUOJIAN_MCP_BROWSER: "manual", LUOJIAN_KEEPER_PREPARED: "1" };
   if (process.env.LUOJIAN_CONFIG) {
     if (!isAbsolute(process.env.LUOJIAN_CONFIG)) throw new Error("请为络简 MCP 配置文件使用绝对路径。");
     env.LUOJIAN_CONFIG = process.env.LUOJIAN_CONFIG;
@@ -311,7 +312,7 @@ export async function withLuojian<T>(
     stderr: "ignore",
     env
   });
-  const client = new Client({ name: "project-design-keeper", version: "1.6.0" });
+  const client = new Client({ name: "project-design-keeper", version: "1.6.1" });
   try {
     await client.connect(transport, { timeout: 20_000 }).catch(() => {
       throw new Error(unavailable);

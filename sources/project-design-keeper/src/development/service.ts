@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { assertAutomaticTarget, setupPlan, progressPlan, readContext, resolveTarget } from "./plan.js";
+import { assertAutomaticTarget, setupPlan, readContext, resolveTarget } from "./plan.js";
+import { documentedPlan } from "./documented-plan.js";
 import { withLuojian, type Session } from "./transport.js";
 import { report } from "./report.js";
 import { createReview } from "./review.js";
@@ -379,7 +380,7 @@ export function createDevelopment(
             if (p.reasons.length) return { eventId, status: "review_required", reasons: p.reasons };
             const guard = () => requireMode(policy);
             return await online(b.projectId, b, async (client) => {
-              const plan = progressPlan(client.snapshot, b, p.event, false);
+              const plan = await documentedPlan(root, client.snapshot, b, p.event, false);
               if (plan.reasons.length && !plan.duplicate) {
                 p.reasons = plan.reasons;
                 return { eventId, status: "review_required", reasons: p.reasons };
@@ -480,7 +481,7 @@ export function createDevelopment(
     const preview = await online(b.projectId, b, async ({ snapshot }) => {
       try {
         const plan: Plan = checked(snapshot, b, pending) ? { steps: [], reasons: [], duplicate: true } :
-          progressPlan(snapshot, b, event, true);
+          await documentedPlan(root, snapshot, b, event, true);
         return { plan, revision: revisionOf(snapshot), digest: hash([revisionOf(snapshot), plan.steps]) };
       } catch (error) {
         if (!b.tracker) throw error;
@@ -548,7 +549,7 @@ export function createDevelopment(
               return "已丢弃本条记录，未写入络简。";
             }
             return online(b.projectId, b, async (client) => {
-              const plan = progressPlan(client.snapshot, b, event, true);
+              const plan = await documentedPlan(root, client.snapshot, b, event, true);
               checkPreview(client.snapshot, plan.steps, preview.digest!);
               let rev: number;
               try {

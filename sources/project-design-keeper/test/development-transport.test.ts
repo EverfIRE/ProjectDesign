@@ -412,6 +412,7 @@ it.skipIf(!tools || major < 24)(
           };
           const root = join(home, "first-checkout");
           await mkdir(root);
+          await writeFile(join(root,"验收依据.md"),"# 本地验收说明");
           expect(await developmentHook({ ...post, cwd: root, tool_response: pending }, store, readMode)).toEqual({});
           const activation = await developmentHook({ ...post, cwd: root }, store, readMode);
           expect(activation).toMatchObject({ hookSpecificOutput: { hookEventName: "PostToolUse" } });
@@ -428,7 +429,7 @@ it.skipIf(!tools || major < 24)(
                   kind,
                   summary: kind === "decision" ? "决定采用测试方案" : "测试验收通过",
                   verification: "已验证测试数据",
-                  evidence: ["test.case"]
+                  evidence: ["test.case","验收依据.md"]
                 }
               })
             );
@@ -460,6 +461,10 @@ it.skipIf(!tools || major < 24)(
       }
       await withLuojian(id, expected, async ({ snapshot, commit }) => {
         expect(snapshot.actor).toEqual(expected.actor);
+        const sources = snapshot.project.pages.filter(p => p.id.startsWith("lj_source_"));
+        expect(sources).toHaveLength(1);
+        expect(sources[0].blocks[0].content).toBe("# 本地验收说明");
+        expect(JSON.stringify(snapshot.project.pages)).toContain("[[" + sources[0].id + "|验收依据.md]]");
         expect(await commit(steps, "wps_edit")).toBe(snapshot.project.revision + 1);
       });
     } finally {
@@ -608,8 +613,9 @@ it.skipIf(!tools || major < 24)("binds, updates and verifies a native project tr
     const binding = await keeper.onJoin(root, { projectId: id, name: initial.project.name, nickname: actor.nickname,
       authProvider: "local", revision: initial.project.revision });
     expect(binding).toMatchObject({ mode: "project", status: "bound", revision: initial.project.revision, blockers: [] });
+    await writeFile(join(root,"性能.json"),'{"keyframe":12345678901234567890}');
     const progress = { task: "开火动作", taskId: "FIRE-1", summary: "实现开火混合", kind: "development",
-      evidence: ["commit:1234567"], verification: "单测通过，待实机验证", next: "核对后座",
+      evidence: ["commit:1234567","性能.json"], verification: "单测通过，待实机验证", next: "核对后座",
       current: "动画混合已接入", knowledge: { system: "动画", title: "开火混合", rationale: "保持上层动作连续" } };
     const save = (turn: string, patch = {}) => keeper.development_record(inputs.development_record.parse({
       root, turn, progress: { ...progress, ...patch }
@@ -622,6 +628,11 @@ it.skipIf(!tools || major < 24)("binds, updates and verifies a native project tr
     const rows = after.resources[0].smartTable.tables[0].records;
     expect(rows).toHaveLength(1);
     const page = after.pages.find(p => p.title === "方案-开火混合");
+    const sources = after.pages.filter(p => p.id.startsWith("lj_source_"));
+    expect(sources).toHaveLength(1);
+    expect(sources[0].parentId).toBe(page.parentId);
+    expect(sources[0].blocks[0].content).toContain("12345678901234567890");
+    expect(page.blocks.find((b: any) => b.type === "markdown").content).toContain("[[" + sources[0].id + "|性能.json]]");
     expect(rows[0].values.knowledge).toEqual([page.id]);
     expect(page.blocks).toContainEqual(expect.objectContaining({ type: "pageLink", pageId: "index_page" }));
     expect(page.blocks.find((b: any) => b.type === "markdown").content).toContain(rows[0].id);

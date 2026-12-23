@@ -32,6 +32,10 @@ For Luojian, see the [CLI install and local configuration guide](plugins/luojian
 
 You can then invoke a plugin skill directly, for example `$distill-project-design`, `$unreal-chaos-physics`, `$surveying-real-time-physics-research`, or `$reproducing-simulation-papers`.
 
+## Luojian MCP 1.2.3 and Keeper 1.6.1
+
+The local MCP resolves references to documentation in the active checkout during Markdown page previews. Check `localReferences` before applying. Keeper links explicitly named text evidence before signing its knowledge notes and verifying the saved pages. [Supported sources and limits](plugins/luojian-mcp/README.md#本地说明文件).
+
 ## Luojian MCP 1.2.2 and Keeper 1.6.0
 
 Keeper first checks for an existing weekly task table. A compatible project can bind without creating any pages or tables. New milestones reuse the project’s task key, link knowledge pages in both directions and update parent summaries in one batch. Keeper reads the result back before reporting success. A conflicting table reference leaves the milestone in the local queue. Inspect `development_context` for the affected page and retry after the project owner resolves the conflict. See the [project mapping and workflow guide](plugins/project-design-keeper/skills/distill-project-design/references/luojian-development.md) for optional overrides. Projects without a task schema retain the standard Keeper template.

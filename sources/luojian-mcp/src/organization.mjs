@@ -52,6 +52,12 @@ function namesFor(groups, base, locations, fixed) {
   return valid.includes(base) ? [base] : valid;
 }
 
+export function attachmentName(project, filename, kind, path) {
+  const groups = options(rulesOf(project).placements, [...new Set(["file",kind])]);
+  const names = namesFor(groups, filename, [path], false);
+  return names.length === 1 ? names[0] : undefined;
+}
+
 export function titleVariants(project, title, kinds) {
   const groups = options(rulesOf(project).placements, kinds);
   return new Set([normalized(title), ...groups.flat().map(({ prefix = "" }) =>

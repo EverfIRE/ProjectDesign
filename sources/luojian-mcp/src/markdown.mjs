@@ -64,6 +64,8 @@ function normalizeBlocks(blocks) {
   return blocks.map((block) => {
     if (!block || typeof block !== "object" || Array.isArray(block)) return block;
     if (block.type !== "markdown" || typeof block.content !== "string") return block;
+    // Keeper has already read and fingerprinted these source bytes.
+    if (process.env.LUOJIAN_KEEPER_PREPARED && block.id?.startsWith?.("lj_source_")) return block;
     return { ...block, content: normalizeMarkdown(block.content) };
   });
 }

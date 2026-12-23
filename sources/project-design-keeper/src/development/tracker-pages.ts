@@ -1,3 +1,4 @@
+import type { EvidenceDocs } from "./documented-plan.js";
 import { declaredDirectory, normalized, placement, stableId, stem, titleVariants } from "../../../luojian-mcp/src/organization.mjs";
 import { hash } from "./state.js";
 import { pagePath, trackerData, type Task } from "./tracker.js";
@@ -107,7 +108,7 @@ const summaryId = "pdk_rollup";
 const knowledgeId = (target: Target, row: Task) => stableId("note", target.resourceId, target.tracker!.tableId, row.owner, row.taskId);
 
 export function pageSteps(snapshot: Snapshot, target: Target, data: Data, row: Task, event: Progress,
-  route: ReturnType<typeof resolveKnowledge>, reasons: string[]) {
+  route: ReturnType<typeof resolveKnowledge>, reasons: string[], docs?: EvidenceDocs) {
   const { project } = snapshot;
   const steps: Step[] = [...(route?.steps ?? [])];
   // Stage newly required ancestors so both branches of a shared path are
@@ -194,7 +195,7 @@ export function pageSteps(snapshot: Snapshot, target: Target, data: Data, row: T
       rationale && "依据与取舍　" + md(rationale, 1100),
       impact && "影响　" + md(impact, 800),
       "最近变更　" + md(event.summary), "验证　" + md(event.verification, 600),
-      "证据　" + md(event.evidence.join(" · "), 900),
+      "证据　" + (docs ? event.evidence.map(v => docs.links.get(v) ?? md(v, 350)).join(" · ") : md(event.evidence.join(" · "), 900)),
       event.blocker && "阻塞　" + md(event.blocker), event.next && "下一步　" + md(event.next),
       "关联任务行\n" + references.join("\n")
     ];

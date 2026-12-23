@@ -1,3 +1,7 @@
+import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { documentedPlan } from "../src/development/documented-plan.js";
 import { describe, expect, it } from "vitest";
 import { assertAutomaticTarget, progressPlan, readContext, setupPlan } from "../src/development/plan.js";
 import type { Progress, Target } from "../src/development/types.js";
@@ -374,4 +378,24 @@ it("compares only effective module snapshots across dates, members and task filt
   expect(updates[0].implementation).toBeUndefined();
   expect(updates[1].implementation).toBeUndefined();
   expect(updates[2].implementation).toMatchObject({ before: null, after: "初版", truncated: false });
+});
+
+it("imports only named local documentation before hashing and verifies subsequent writes", async () => {
+  const root = await mkdtemp(join(tmpdir(), "keeper-docs-"));
+  try {
+    await writeFile(join(root, "说明.md"), "# 灯光调整");
+    await writeFile(join(root, "code.ts"), "internal source");
+    const evidence = ["说明.md","code.ts"];
+    const { snap, save } = fixture();
+    const item = event(1, { evidence });
+    const plan = await documentedPlan(root, snap, target, item, false);
+    expect(plan.reasons).toEqual([]);
+    expect(JSON.stringify(plan)).not.toContain("internal source");
+    apply(snap, plan);
+    const child = snap.project.pages.find(p => p.id.startsWith("lj_source_"));
+    expect(child?.blocks[0].content).toBe("# 灯光调整");
+    expect(JSON.stringify(snap.project.pages)).toContain("[[" + child.id + "|说明.md]]");
+    expect((await documentedPlan(root, snap, target, item, false)).duplicate).toBe(true);
+    expect(save(event(2)).reasons).toEqual([]);
+  } finally { await rm(root, {recursive:true, force:true}); }
 });
