@@ -9,7 +9,7 @@ export type ProjectData = {
 };
 export type Step = { action: string; args: Record<string, unknown> };
 export type Actor = { nickname: string; authProvider: string; userId?: string };
-export type Snapshot = { project: ProjectData; actor: Actor; origin: string; workspaceId: string };
+export type Snapshot = { markdownResources?:boolean; project: ProjectData; actor: Actor; origin: string; workspaceId: string };
 export type Target = {
   projectId: string;
   module: string; // human-readable feature name

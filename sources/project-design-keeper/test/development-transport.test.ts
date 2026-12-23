@@ -464,6 +464,7 @@ it.skipIf(!tools || major < 24)(
         const sources = snapshot.project.pages.filter(p => p.id.startsWith("lj_source_"));
         expect(sources).toHaveLength(1);
         expect(sources[0].blocks[0].content).toBe("# 本地验收说明");
+        if (snapshot.markdownResources) expect(sources[0].markdownFile?.name).toBe("验收依据.md");
         expect(JSON.stringify(snapshot.project.pages)).toContain("[[" + sources[0].id + "|验收依据.md]]");
         expect(await commit(steps, "wps_edit")).toBe(snapshot.project.revision + 1);
       });

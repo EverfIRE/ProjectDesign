@@ -56,6 +56,7 @@ const board = {
       upsert: { type: "array", items: { type: "object" } }, order: { type: "array", items: { type: "string" } } } }
 };
 
+const supportsMarkdownFiles = data => !!data.actions?.find(a => a.name === "page.create")?.parameters?.properties?.markdownFile;
 async function catalog(client, { section, name, ...range }, signal) {
   const route = { schema: "schema.json", openapi: "openapi.json", renderer: "render/status" }[section] ?? "catalog";
   const data = await client.request("v1/" + route, { signal });
@@ -67,7 +68,7 @@ async function catalog(client, { section, name, ...range }, signal) {
   else {
     const { version, limits, actions, operations } = data;
     const extra = operations.some(o => o.kind === board.kind) ? [] : [board];
-    if (!name) return part(client, { version, limits, actions: actions.map(a => a.name),
+    if (!name) return part(client, { version, limits, markdownResources:supportsMarkdownFiles(data), actions: actions.map(a => a.name),
       operations: operations.map(o => o.kind), nativeExtensions: extra.map(o => o.kind) }, range);
     const entry = [...actions, ...operations, ...extra].find(a => (a.name ?? a.kind) === name);
     if (entry) {
@@ -193,6 +194,7 @@ async function change(client, input, dryRun, signal) {
       documentTime = session.documentPreview?.key === documentKey
         ? session.documentPreview.timestamp : new Date().toISOString();
       documents = await resolveDocuments(before, normalized, client.referenceRoot, {
+        markdownResources:supportsMarkdownFiles(await client.request("v1/catalog",{signal})),
         assets:true, requestId, timestamp:documentTime, exchangeOnly:client.exchangeOnly,
         exclude:[client.config.configFile, client.config.caFile, file]
       });

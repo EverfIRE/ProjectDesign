@@ -32138,6 +32138,7 @@ var denied = "\u8BF7\u5148\u5728\u672C\u673A\u7EDC\u7B80 MCP \u4E2D\u4EE5\u672C\
 var uncertain = "\u672A\u80FD\u6838\u5B9E\u7EDC\u7B80\u5199\u5165\u56DE\u6267\uFF0C\u8BF7\u5148\u6838\u5BF9\u5DE5\u7A0B\u4E2D\u7684\u4E8B\u4EF6\u8BB0\u5F55\uFF0C\u907F\u514D\u91CD\u590D\u63D0\u4EA4\u3002";
 var unavailable = "\u65E0\u6CD5\u8FDE\u63A5\u7EDC\u7B80 MCP\uFF0C\u8BF7\u68C0\u67E5\u672C\u673A\u914D\u7F6E\u3001\u670D\u52A1\u5730\u5740\u548C\u8BC1\u4E66\u3002";
 var releases = /* @__PURE__ */ new Map([
+  ["1.2.4", "80dcc4ad2f2a8c2d0c6fbd9094f9b9dd49e58e33d554797411561568efc1180f"],
   ["1.2.3", "e5b10175a6a133540ff6f82e909f9677795792e0930dd0f78fb9bdb179b0a6fa"],
   ["1.2.2", "7ba890bb73e3bbc1c76f4465236dac761bfbe2dcb3eab801801fb46d7ecf787f"],
   ["1.2.1", "80e12c1d764744922b978a0f53cd288a6283acfff95b4ee0d0435d54a5c2cc4a"],
@@ -32270,13 +32271,13 @@ async function openSession(client, projectId, expected, selection) {
   if (typeof joined.userId === "string" && joined.userId) actor.userId = joined.userId;
   if (expected && (actor.authProvider !== expected.actor.authProvider || actor.nickname !== expected.actor.nickname || actor.userId !== expected.actor.userId))
     throw new Error("\u7EDC\u7B80\u5F53\u524D\u8EAB\u4EFD\u4E0E\u7ED1\u5B9A\u4E0D\u7B26\uFF0C\u8BF7\u6838\u5BF9\u8D26\u53F7\u3002");
-  const { actions } = await invoke(client, "catalog");
+  const { actions, markdownResources } = await invoke(client, "catalog");
   if (!Array.isArray(actions) || !actions.includes("project.batch")) throw new Error("\u7EDC\u7B80\u670D\u52A1\u4E0D\u652F\u6301\u6279\u91CF\u5199\u5165\u3002");
   const revision = joined.revision;
   const project = await readProject(client, projectId, revision, joined.resources);
   let attempted = false;
   return {
-    snapshot: { origin, workspaceId, actor, project },
+    snapshot: { origin, workspaceId, actor, project, ...markdownResources === true ? { markdownResources: true } : {} },
     async commit(steps, requestId, beforeWrite) {
       if (!expected || attempted) throw new Error("\u8BF7\u5148\u786E\u8BA4\u7ED1\u5B9A\u5E76\u91CD\u65B0\u8BFB\u53D6\u5DE5\u7A0B\u3002");
       if (!steps.length || steps.length > 64 || steps.some((s) => !allowed.has(s.action) || !actions.includes(s.action) || s.action === "page.update" && (Object.keys(s.args).length !== 2 || typeof s.args.pageId !== "string" || Object.keys(data(s.args.patch)).length !== 1 || typeof data(s.args.patch).summary !== "string"))) {
@@ -32329,7 +32330,7 @@ async function withLuojian(projectId, expected, operation, selection) {
     stderr: "ignore",
     env
   });
-  const client = new Client({ name: "project-design-keeper", version: "1.6.1" });
+  const client = new Client({ name: "project-design-keeper", version: "1.6.2" });
   try {
     await client.connect(transport, { timeout: 2e4 }).catch(() => {
       throw new Error(unavailable);
@@ -34064,7 +34065,7 @@ function relativeName(raw, root, directory3) {
   if (!/\.[a-z0-9]{1,12}$/iu.test(name) || name.length > 800 || /[:*?<>|#\x00-\x1f]/u.test(name) || name.split("/").some((part) => !part || part.startsWith("."))) return;
   return name;
 }
-async function importer(project, pages, directory3, { assets = false, exchangeOnly = false, exclude = [] }) {
+async function importer(project, pages, directory3, { assets = false, exchangeOnly = false, exclude = [], markdownResources = false }) {
   const notes = [], uploads = [], additions = [];
   let root = directory3 && await realpath9(directory3).catch(() => void 0);
   const denied2 = /* @__PURE__ */ new Set();
@@ -34105,6 +34106,21 @@ async function importer(project, pages, directory3, { assets = false, exchangeOn
       if (!content) return;
     }
     const sha = digest2(bytes);
+    const markdownFile = markdownResources && ["md", "markdown", "mdown"].includes(ext) ? { name: filename, sha256: digest2(content) } : void 0;
+    if (markdownFile) {
+      const key = (s) => s.normalize("NFKC").trim().toLowerCase();
+      const same2 = [...pages.values()].filter((p) => p.markdownFile && key(p.markdownFile.name) === key(filename));
+      const prior = same2.find((p) => !p.archived && p.id !== pageId && p.markdownFile.sha256 === markdownFile.sha256);
+      if (prior) {
+        Object.assign(result, { outcome: "reuse", pageId: prior.id });
+        cache.set(name, prior.id);
+        return prior.id;
+      }
+      if (same2.length) {
+        result.reason = "\u540C\u540D\u8D44\u6599\u5185\u5BB9\u6709\u53D8\u5316\u6216\u5DF2\u5F52\u6863\uFF0C\u8BF7\u5728\u8D44\u6599\u5E93\u786E\u8BA4\u540E\u518D\u5F15\u7528";
+        return;
+      }
+    }
     const id3 = stableId2("source", project.id, name);
     const blockId = stableId2("source", id3, sha);
     const old = pages.get(id3);
@@ -34141,7 +34157,7 @@ async function importer(project, pages, directory3, { assets = false, exchangeOn
         return;
       }
       const block = { id: blockId, type: "markdown", content: content ?? "\u5F85\u5BFC\u5165\u9644\u4EF6 \xB7 " + filename };
-      const child = { id: id3, title: route.title, parentId: route.parentId, summary: "\u6765\u6E90\u6587\u4EF6 \xB7 " + filename, blocks: [block] };
+      const child = { id: id3, ...markdownFile ? { markdownFile } : {}, title: route.title, parentId: route.parentId, summary: "\u6765\u6E90\u6587\u4EF6 \xB7 " + filename, blocks: [block] };
       if (isAsset) uploads.push({ name: uploadName, ext, sha, bytes, block });
       additions.push(child);
       pages.set(id3, child);
@@ -34152,9 +34168,10 @@ async function importer(project, pages, directory3, { assets = false, exchangeOn
   }
   return { root, importFile, notes, uploads, additions };
 }
-async function resolveEvidence(project, pageId, evidence, directory3) {
+async function resolveEvidence(project, pageId, evidence, directory3, markdownResources = false) {
   const pages = new Map(project.pages.map((p) => [p.id, p]));
   const { root, importFile, additions } = await importer(project, pages, directory3, {
+    markdownResources,
     exclude: [process.env.LUOJIAN_CONFIG, process.env.LUOJIAN_CA_FILE]
   });
   const links = /* @__PURE__ */ new Map();
@@ -34174,7 +34191,7 @@ async function documentedPlan(root, snapshot2, target, event, confirmed) {
   const pageId = target.tracker ? base2.proof?.pages.find((p) => p.blocks.some(([id3]) => id3.startsWith("lj_note_")))?.id : target.pageId;
   if (!pageId || !target.tracker && !base2.steps.some((s) => String(s.args.blockId ?? s.args.id).startsWith("pdk_log_"))) return base2;
   const pages = snapshot2.project.pages.concat(base2.steps.filter((s) => s.action === "page.create").map((s) => s.args));
-  const docs = await resolveEvidence({ ...snapshot2.project, pages }, pageId, event.evidence, root);
+  const docs = await resolveEvidence({ ...snapshot2.project, pages }, pageId, event.evidence, root, snapshot2.markdownResources);
   if (!docs.links.size) return base2;
   try {
     checkText(docs.steps);
@@ -37230,7 +37247,7 @@ function registerApplyTool(server, service) {
 }
 function createMcpServer(service) {
   const server = new McpServer(
-    { name: "project-design-keeper", version: "1.6.1" },
+    { name: "project-design-keeper", version: "1.6.2" },
     { instructions: serverInstructions }
   );
   registerTool(server, "scan_scope", "Scan a repository scope and return a bounded summary or cursor-paged files/evidence for an immutable snapshot.", scanInput, readOnlyAnnotations, scopedOperation(service.scanScope));

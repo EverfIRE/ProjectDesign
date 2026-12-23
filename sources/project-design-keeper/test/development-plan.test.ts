@@ -387,12 +387,14 @@ it("imports only named local documentation before hashing and verifies subsequen
     await writeFile(join(root, "code.ts"), "internal source");
     const evidence = ["说明.md","code.ts"];
     const { snap, save } = fixture();
+    snap.markdownResources = true;
     const item = event(1, { evidence });
     const plan = await documentedPlan(root, snap, target, item, false);
     expect(plan.reasons).toEqual([]);
     expect(JSON.stringify(plan)).not.toContain("internal source");
     apply(snap, plan);
     const child = snap.project.pages.find(p => p.id.startsWith("lj_source_"));
+    expect(child?.markdownFile?.name).toBe("说明.md");
     expect(child?.blocks[0].content).toBe("# 灯光调整");
     expect(JSON.stringify(snap.project.pages)).toContain("[[" + child.id + "|说明.md]]");
     expect((await documentedPlan(root, snap, target, item, false)).duplicate).toBe(true);

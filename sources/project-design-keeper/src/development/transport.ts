@@ -25,6 +25,7 @@ const unavailable = "无法连接络简 MCP，请检查本机配置、服务地�
 // Automatic discovery never searches the tracked project, cwd or PATH. A new
 // plugin build can be selected explicitly by the user outside MCP tool inputs.
 const releases = new Map([
+  ["1.2.4", "80dcc4ad2f2a8c2d0c6fbd9094f9b9dd49e58e33d554797411561568efc1180f"],
   ["1.2.3", "e5b10175a6a133540ff6f82e909f9677795792e0930dd0f78fb9bdb179b0a6fa"],
   ["1.2.2", "7ba890bb73e3bbc1c76f4465236dac761bfbe2dcb3eab801801fb46d7ecf787f"],
   ["1.2.1", "80e12c1d764744922b978a0f53cd288a6283acfff95b4ee0d0435d54a5c2cc4a"],
@@ -229,13 +230,13 @@ async function openSession(client: Client, projectId: string, expected?: Binding
   )
     throw new Error("络简当前身份与绑定不符，请核对账号。");
 
-  const { actions } = await invoke(client, "catalog");
+  const { actions, markdownResources } = await invoke(client, "catalog");
   if (!Array.isArray(actions) || !actions.includes("project.batch")) throw new Error("络简服务不支持批量写入。");
   const revision = joined.revision;
   const project = await readProject(client, projectId, revision, joined.resources);
   let attempted = false;
   return {
-    snapshot: { origin, workspaceId, actor, project },
+    snapshot: { origin, workspaceId, actor, project, ...(markdownResources===true?{markdownResources:true}:{}) },
     async commit(steps, requestId, beforeWrite) {
       if (!expected || attempted) throw new Error("请先确认绑定并重新读取工程。");
       if (
@@ -312,7 +313,7 @@ export async function withLuojian<T>(
     stderr: "ignore",
     env
   });
-  const client = new Client({ name: "project-design-keeper", version: "1.6.1" });
+  const client = new Client({ name: "project-design-keeper", version: "1.6.2" });
   try {
     await client.connect(transport, { timeout: 20_000 }).catch(() => {
       throw new Error(unavailable);

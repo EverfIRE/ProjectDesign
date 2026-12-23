@@ -66,3 +66,21 @@ test("respects placement, depth and file prefixes, decodes UTF-16 data without c
   assert.equal(blocked.uploads.length,0);
   assert.ok(blocked.notes.every(n=>n.outcome==="relative"));
 });
+
+test("Markdown resources reuse the canonical page across Keeper and MCP, and never replace a changed source",async t=>{
+  const root=await fixture(t), name="资料/依据.md";
+  const {resolveEvidence}=await import("../src/local-documents.mjs");
+  const docs=await resolveEvidence(project,"spec",[name],root,true);
+  const page=docs.steps[0].args;
+  assert.equal(page.markdownFile.name,"依据.md");
+  assert.match(page.markdownFile.sha256,/^[a-f0-9]{64}$/);
+  page.blocks[0].content="人工更新";
+  const current={...project,pages:project.pages.concat(page)};
+  const run=()=>resolveDocuments(current,add(name),root,{markdownResources:true});
+  const result=await run();
+  assert.equal(result.notes[0].outcome,"reuse");
+  assert.equal(result.notes[0].pageId,page.id);
+  await writeFile(path.join(root,name),"不同原件");
+  assert.match((await run()).notes[0].reason,/同名/);
+  assert.equal((await resolveEvidence(project,"spec",[name],root)).steps[0].args.markdownFile,undefined);
+});

@@ -1,5 +1,10 @@
 # Changelog
 
+## [luojian-mcp 1.2.4](docs/releases/luojian-mcp-1.2.4.md) 与 [project-design-keeper 1.6.2](docs/releases/project-design-keeper-1.6.2.md)
+
+- 络简支持 Markdown 资料时，本地 Markdown 引用会关联项目资料库。相同原件复用资料页，同名冲突保留原始路径。
+- Keeper 根据服务能力将 Markdown 证据关联至资料页。旧服务继续使用说明页。
+
 ## [luojian-mcp 1.2.3](docs/releases/luojian-mcp-1.2.3.md) 与 [project-design-keeper 1.6.1](docs/releases/project-design-keeper-1.6.1.md)
 
 - 本地 MCP 预演页面时识别项目说明文件，创建或复用受规则约束的来源页。确认写入时上传支持的附件。

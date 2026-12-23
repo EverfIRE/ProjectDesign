@@ -110,7 +110,7 @@ export function mayReference(change) {
       typeof (s.args ?? s)?.patch?.content === "string" && /\.[a-z0-9]{1,12}\b/i.test((s.args ?? s).patch.content));
 }
 
-async function importer(project, pages, directory, {assets=false,exchangeOnly=false,exclude=[]}) {
+async function importer(project, pages, directory, {assets=false,exchangeOnly=false,exclude=[],markdownResources=false}) {
   const notes = [], uploads = [], additions = [];
   let root = directory && await realpath(directory).catch(() => undefined);
   const denied = new Set();
@@ -148,6 +148,22 @@ async function importer(project, pages, directory, {assets=false,exchangeOnly=fa
       if (!content) return;
     }
     const sha = digest(bytes);
+    const markdownFile = markdownResources && ["md","markdown","mdown"].includes(ext)
+      ? {name:filename,sha256:digest(content)} : undefined;
+    if (markdownFile) {
+      const key = s => s.normalize("NFKC").trim().toLowerCase();
+      const same = [...pages.values()].filter(p=>p.markdownFile && key(p.markdownFile.name)===key(filename));
+      const prior = same.find(p=>!p.archived && p.id!==pageId && p.markdownFile.sha256===markdownFile.sha256);
+      if (prior) {
+        Object.assign(result,{outcome:"reuse",pageId:prior.id});
+        cache.set(name,prior.id);
+        return prior.id;
+      }
+      if (same.length) {
+        result.reason = "同名资料内容有变化或已归档，请在资料库确认后再引用";
+        return;
+      }
+    }
     const id = stableId("source",project.id,name);
     const blockId = stableId("source",id,sha);
     const old = pages.get(id);
@@ -183,7 +199,7 @@ async function importer(project, pages, directory, {assets=false,exchangeOnly=fa
       }
       if (!route) { result.reason="当前目录或命名规则不允许导入"; return; }
       const block = {id:blockId,type:"markdown",content:content ?? ("待导入附件 · "+filename)};
-      const child = {id,title:route.title,parentId:route.parentId,summary:"来源文件 · "+filename,blocks:[block]};
+      const child = {id,...(markdownFile?{markdownFile}:{}),title:route.title,parentId:route.parentId,summary:"来源文件 · "+filename,blocks:[block]};
       if (isAsset) uploads.push({name:uploadName,ext,sha,bytes,block});
       additions.push(child);
       pages.set(id,child);
@@ -197,10 +213,10 @@ async function importer(project, pages, directory, {assets=false,exchangeOnly=fa
 
 // Evidence strings are file names, never Markdown instructions. Only the
 // host-bound checkout and the explicit evidence list may supply file contents.
-export async function resolveEvidence(project, pageId, evidence, directory) {
+export async function resolveEvidence(project, pageId, evidence, directory, markdownResources=false) {
   const pages = new Map(project.pages.map(p => [p.id,p]));
   const {root,importFile,additions} = await importer(project,pages,directory,{
-    exclude:[process.env.LUOJIAN_CONFIG,process.env.LUOJIAN_CA_FILE]
+    markdownResources, exclude:[process.env.LUOJIAN_CONFIG,process.env.LUOJIAN_CA_FILE]
   });
   const links = new Map();
   for (const item of evidence) {

@@ -17,7 +17,7 @@ export async function documentedPlan(root: string, snapshot: Snapshot, target: T
   if (!pageId || (!target.tracker && !base.steps.some(s =>
     String(s.args.blockId ?? s.args.id).startsWith("pdk_log_")))) return base;
   const pages = snapshot.project.pages.concat(base.steps.filter(s => s.action === "page.create").map(s => s.args));
-  const docs = await resolveEvidence({ ...snapshot.project, pages }, pageId, event.evidence, root);
+  const docs = await resolveEvidence({ ...snapshot.project, pages }, pageId, event.evidence, root, snapshot.markdownResources);
   if (!docs.links.size) return base;
   try { checkText(docs.steps); } catch { return base; }
   const plan = progressPlan(snapshot, target, event, confirmed, docs);

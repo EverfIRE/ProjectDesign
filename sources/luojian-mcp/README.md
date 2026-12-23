@@ -2,6 +2,10 @@
 
 让本机的 Codex 或其他 MCP 客户端直接读取、预演和保存络简服务器工程。服务通过标准输入输出运行，沿用服务器的会话、权限、编辑署名、版本校验和协作广播。安装版已包含依赖，需要 Node.js 22.13 以上，推荐 Node.js 24。
 
+## Markdown 资料
+
+连接支持 Markdown 资料的络简服务后，页面中引用的本地 .md 会出现在项目资料中。点击引用和资料卡打开同一页面，沿用项目和页面权限。再次引用相同原件会保留已有编辑。同名内容不同或已归档时保留路径，先在资料库核对。旧版服务仍按原方式生成说明页。可通过 import.markdown 的 asResource 和 targetPageId 参数导入并插入页面引用。项目目录和命名规则仍适用。
+
 ## 本地说明文件
 
 在页面的 Markdown 内容里写 `Plugins/GameMaterials/说明.md` 或 `[数据](Plugins/GameMaterials/Data.json)`。使用 Keeper 会话钩子确认的项目目录，或由客户端启动环境指定 `LUOJIAN_CONTEXT_ROOT`。工具传入的 `codexRoot` 只选择配置。没有项目目录时，仅可读取已配置的 `fileRoot` 顶层文件。远程服务不能访问用户磁盘。

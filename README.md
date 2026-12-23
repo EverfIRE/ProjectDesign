@@ -36,6 +36,10 @@ For Luojian, see the [CLI install and local configuration guide](plugins/luojian
 
 You can then invoke a plugin skill directly, for example `$distill-project-design`, `$unreal-chaos-physics`, `$surveying-real-time-physics-research`, or `$reproducing-simulation-papers`.
 
+## Luojian MCP 1.2.4 and Keeper 1.6.2
+
+On servers that support Markdown resources, local Markdown references appear in the project library and open the same page as their links. Keeper uses the same resource links for Markdown evidence. Earlier servers continue to use source pages. [Luojian MCP release notes](docs/releases/luojian-mcp-1.2.4.md) · [Keeper release notes](docs/releases/project-design-keeper-1.6.2.md)
+
 ## Luojian MCP 1.2.3 and Keeper 1.6.1
 
 The local MCP resolves references to documentation in the active checkout during Markdown page previews. Check `localReferences` before applying. Keeper links explicitly named text evidence before signing its knowledge notes and verifying the saved pages. [Supported sources and limits](plugins/luojian-mcp/README.md#本地说明文件).
