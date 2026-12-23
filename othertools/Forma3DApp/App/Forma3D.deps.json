@@ -25,7 +25,14 @@
           }
         }
       },
-      "System.Diagnostics.EventLog/9.0.17": {},
+      "System.Diagnostics.EventLog/9.0.17": {
+        "runtime": {
+          "runtimes/win/lib/net9.0/System.Diagnostics.EventLog.dll": {
+            "assemblyVersion": "9.0.0.0",
+            "fileVersion": "9.0.1726.26416"
+          }
+        }
+      },
       "System.ServiceProcess.ServiceController/9.0.17": {
         "dependencies": {
           "System.Diagnostics.EventLog": "9.0.17"

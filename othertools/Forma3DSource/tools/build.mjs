@@ -35,7 +35,7 @@ const ico=Buffer.from([0,0,1,0,1,0,0,0,0,0,1,0,32,0,0,0,0,0,22,0,0,0])
 ico.writeUInt32LE(png.length,14)
 await writeFile('app/Forma3D.ico',Buffer.concat([ico,png]))
 await import('./robot.mjs')
-await build({entryPoints:['ui/main.js'],outdir:dir,entryNames:'main',chunkNames:'chunk-[hash]',
+await build({entryPoints:['ui/main.js','ui/base-color-alpha-worker.js'],outdir:dir,entryNames:'[name]',chunkNames:'chunk-[hash]',
   plugins:[fbxLoader,topologyLoaders],
   bundle:true,splitting:true,format:'esm',minify:true,target:'chrome120',legalComments:'eof',logLevel:'info'})
 console.log('Packaged '+formats.length+' extensions, including optional Blender adapters.')

@@ -9,16 +9,19 @@ const packs={
 }
 
 export function useChannels(mat,channels) {
-  const {aoMap:a='r',roughnessMap:r='g',metalnessMap:m='b'}=channels
-  if(a+r+m==='rgb') return
+  const {aoMap:a='r',roughnessMap:r='g',metalnessMap:m='b',alphaMap:opacity='g',ignoreBaseAlpha=false}=channels
+  if(a+r+m+opacity==='rgbg' && !ignoreBaseAlpha) return
   mat.onBeforeCompile=shader=>{
     for(const [chunk,src,out] of [['roughnessmap_fragment','texelRoughness.g','texelRoughness.'+r],
         ['metalnessmap_fragment','texelMetalness.b','texelMetalness.'+m],
-        ['aomap_fragment','vAoMapUv ).r','vAoMapUv ).'+a]]) {
-      shader.fragmentShader=shader.fragmentShader.replace('#include <'+chunk+'>',T.ShaderChunk[chunk].replace(src,out))
+        ['aomap_fragment','vAoMapUv ).r','vAoMapUv ).'+a],
+        ['alphamap_fragment','vAlphaMapUv ).g','vAlphaMapUv ).'+opacity],
+        ['map_fragment','diffuseColor *= sampledDiffuseColor',ignoreBaseAlpha?
+          'diffuseColor.rgb *= sampledDiffuseColor.rgb':'diffuseColor *= sampledDiffuseColor']]) {
+      if(src!==out) shader.fragmentShader=shader.fragmentShader.replace('#include <'+chunk+'>',T.ShaderChunk[chunk].replace(src,out))
     }
   }
-  mat.customProgramCacheKey=()=>a+r+m
+  mat.customProgramCacheKey=()=>a+r+m+opacity+Number(ignoreBaseAlpha)
 }
 
 export function bindUnreal(root,slots,manager) {
@@ -45,6 +48,9 @@ export function bindUnreal(root,slots,manager) {
       roughness:.5,metalness:0,side:source.side,vertexColors:false})
     materials.set(source,mat)
     const maps=slot?.maps || {}
+    const alphaMode=slot?.alphaMode
+    const opacity=['r','g','b','a'].includes(slot?.alphaChannel)?slot.alphaChannel:'g'
+    const baseOpacity=!!maps.map && maps.alphaMap===maps.map && opacity==='a'
     const channels={}
     for(const [type,file] of Object.entries(maps)) {
       if(!Object.hasOwn(packs,type)) continue
@@ -56,13 +62,19 @@ export function bindUnreal(root,slots,manager) {
     }
     for(const field of ['map','normalMap','emissiveMap','alphaMap','aoMap','roughnessMap','metalnessMap']) {
       if(!maps[field]) continue
+      if(field==='alphaMap' && (alphaMode==='opaque' || baseOpacity)) continue
       mat[field]=load(maps[field],field==='emissiveMap'||(field==='map' && slot.srgb!==false))
       if(['aoMap','roughnessMap','metalnessMap'].includes(field)) channels[field]='r'
     }
     // UE tangent normals use the opposite green component to WebGL.
     if(mat.normalMap) mat.normalScale.y=slot.flipGreen ? 1 : -1
     if(mat.emissiveMap) mat.emissive.set(0xffffff)
-    if(mat.alphaMap) {mat.alphaTest=.33;mat.side=T.DoubleSide}
+    if(mat.alphaMap) {channels.alphaMap=opacity;channels.ignoreBaseAlpha=true}
+    const cutoff=Number.isFinite(slot?.alphaCutoff)?T.MathUtils.clamp(slot.alphaCutoff,0,1):.3333
+    const guessCutoff=alphaMode==='mask' && !mat.alphaMap && !baseOpacity ? cutoff : 0
+    if(alphaMode==='blend') {mat.transparent=true;mat.depthWrite=false}
+    else if(mat.alphaMap || (alphaMode==='mask' && baseOpacity)) mat.alphaTest=cutoff
+    if(slot?.twoSided ?? !!mat.alphaMap) mat.side=T.DoubleSide
     if(mat.map) {
       mat.color.fromArray(slot.tint ?? [1,1,1])
       mat.roughness=T.MathUtils.clamp(slot.roughness ?? (mat.roughnessMap ? 1 : .5),0,1)
@@ -71,7 +83,7 @@ export function bindUnreal(root,slots,manager) {
       mat.metalness=0
       mat.roughness=mat.roughnessMap ? 1 : .5
     }
-    mat.userData.ueSurface={channels}
+    mat.userData.ueSurface={channels,alphaMode,guessCutoff,twoSided:slot?.twoSided}
     useChannels(mat,channels)
     return mat
   }

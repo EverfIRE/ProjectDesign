@@ -39,7 +39,7 @@ internal static class MayaSession
                 uses=0;
             }
             uses++;
-            var marker=Path.Combine(Path.GetDirectoryName(dest)!,"geometry.ready");
+            var marker=Path.Combine(Path.GetDirectoryName(dest)!,"session.ready");
             await child.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new[]{source,dest})).ConfigureAwait(false);
             await child.StandardInput.FlushAsync(limit.Token).ConfigureAwait(false);
             while(!File.Exists(marker)) {

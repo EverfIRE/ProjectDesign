@@ -21,6 +21,8 @@ def convert(source, dest):
     cmds.file(dest, exportAll=True, force=True, prompt=False, type="FBX export")
     if os.path.getsize(dest) < 64:
         raise RuntimeError("FBX export failed")
+    folder=Path(dest).parent
+    (folder/"geometry.ready").touch()
     try:
         inputs=set(cmds.file(query=True,list=True) or [])
         for node in cmds.ls(type="file"):
@@ -28,12 +30,12 @@ def convert(source, dest):
             if path:
                 inputs.add(cmds.workspace(expandName=path))
         if not any("<" in p or "#" in p for p in inputs):
-            Path(dest).with_name("inputs.json").write_text(json.dumps(sorted(inputs)),encoding="utf8")
+            (folder/"inputs.json").write_text(json.dumps(sorted(inputs)),encoding="utf8")
     except Exception:
         pass
     # Release geometry, handles, units and animation state before the next file.
     cmds.file(new=True, force=True)
-    Path(dest).with_name("geometry.ready").touch()
+    (folder/"session.ready").touch()
 
 
 maya.standalone.initialize(name="python")

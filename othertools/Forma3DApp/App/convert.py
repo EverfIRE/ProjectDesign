@@ -23,7 +23,9 @@ elif src.lower().endswith(".max"):
         def report(level, message):
             print(str(level), message)
 
-    bpy.ops.wm.read_factory_settings(use_empty=True)
+    # The adapter starts in Blender's factory scene. Clear its objects without
+    # reloading factory settings and rebuilding a second startup scene.
+    bpy.data.batch_remove(list(bpy.data.objects))
     result = import_max.load(
         ImportNotes(), bpy.context, filepath=src, use_image_search=False,
         object_filter={'MATERIAL', 'UV', 'PRIMITIVE', 'EMPTY', 'ARMATURE', 'SHAPE'},

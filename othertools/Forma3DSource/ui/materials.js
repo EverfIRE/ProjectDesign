@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {useChannels} from './unreal.js'
+import {AlphaInspection} from './base-color-alpha.js'
 
 export const defaults=Object.freeze({color:'#808080',roughness:.5,metalness:0})
 
@@ -39,7 +40,7 @@ function createPreview(source) {
   return mat
 }
 
-function bindMaps(source,mat,auto,channels) {
+function bindMaps(source,mat,auto,channels,cutoff) {
   let recompile=mat.transparent!==(auto && source.transparent)
   for(const key of mat.isMeshPhysicalMaterial ? allMaps : maps) {
     const map=source[key] ?? (key==='specularColorMap' ? source.specularMap : null)
@@ -56,7 +57,9 @@ function bindMaps(source,mat,auto,channels) {
   }
   mat.transparent=auto && source.transparent
   mat.opacity=auto ? source.opacity : 1
-  mat.alphaTest=auto ? source.alphaTest : 0
+  const side=cutoff && source.userData.ueSurface?.twoSided!==false ? T.DoubleSide : source.side
+  if(mat.side!==side) {mat.side=side;recompile=true}
+  mat.alphaTest=auto ? (cutoff || source.alphaTest) : 0
   mat.depthWrite=auto ? source.depthWrite : true
   mat.emissive.copy(mat.emissiveMap && source.emissive ? source.emissive : black)
   if(recompile) mat.needsUpdate=true
@@ -65,10 +68,14 @@ function bindMaps(source,mat,auto,channels) {
 // Material copies own no textures. Restore the source materials before the
 // asset is released so shared maps and ImageBitmaps are freed exactly once.
 export class MaterialPreview {
-  constructor(root) {
+  constructor(root, onCutout) {
     this.slots=[]
     this.copies=new Map()
     this.settings={style:'auto'}
+    if(onCutout) this.alpha=new AlphaInspection(()=>{
+      this.update(this.settings)
+      onCutout()
+    })
     const preview=source=>{
       if(!source) return source
       if(!this.copies.has(source)) this.copies.set(source,createPreview(source))
@@ -87,9 +94,18 @@ export class MaterialPreview {
     this.settings={...settings}
     const auto=settings.style==='auto'
     const displayed={}
+    const candidates=new Set()
     if(rebind) this.mapped=new Set()
     for(const [source,mat] of this.copies) {
-      if(rebind) bindMaps(source,mat,auto,this.mapped)
+      if(rebind) {
+        const ue=source.userData.ueSurface
+        const cutoff=ue?.alphaMode ? ue.guessCutoff : .5
+        const inspect=this.alpha && auto && cutoff>0 &&
+          !source.transparent && source.opacity===1 && !source.alphaTest && !source.alphaMap &&
+          !source.transmission && readyTexture(source.map)
+        if(inspect) candidates.add(source.map)
+        bindMaps(source,mat,auto,this.mapped,inspect && this.alpha.results.get(source.map.image)===true ? cutoff : 0)
+      }
       // A gray multiplier would darken albedo and zero would erase metal maps.
       // An edited channel becomes a multiplier until the user resets it.
       const unreal=auto && source.userData?.ueSurface
@@ -107,6 +123,7 @@ export class MaterialPreview {
         else if(displayed[key]!==value) displayed[key]=defaults[key]
       }
     }
+    if(rebind) this.alpha?.update(candidates)
     this.values={...defaults,...displayed}
   }
 
@@ -119,6 +136,7 @@ export class MaterialPreview {
     }
   }
   dispose() {
+    this.alpha?.dispose()
     for(const {mesh,original} of this.slots) mesh.material=original
     for(const mat of this.copies.values()) mat.dispose()
     this.copies.clear()

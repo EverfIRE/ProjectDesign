@@ -10,7 +10,7 @@ def prop(obj, name, default=None):
         return default
 
 
-def prepare(package, stage, registered):
+def prepare(package, stage, registered_many):
     # Follow declared mesh -> material -> parent/texture links only. Never
     # scan/mount an entire project, execute user scripts or stage blueprints.
     registry = unreal.AssetRegistryHelpers.get_asset_registry()
@@ -20,6 +20,7 @@ def prepare(package, stage, registered):
     pending = [package]
     while pending:
         parent = pending.pop()
+        packages = []
         for name in registry.get_dependencies(parent, options) or []:
             name = str(name)
             if name.casefold() in seen or not name.startswith("/Game/"):
@@ -29,11 +30,13 @@ def prepare(package, stage, registered):
                 path = stage(name, material_only=True)
                 if not path:
                     continue
-                if any(str(r.asset_class_path.asset_name) in ("MaterialInstanceConstant", "Material")
-                       for r in registered(path)):
-                    pending.append(path)
+                packages.append(path)
             except Exception as exc:
                 unreal.log_warning("Forma material link skipped: "+str(exc))
+        for path, records in registered_many(packages).items():
+            if any(str(r.asset_class_path.asset_name) in ("MaterialInstanceConstant", "Material")
+                   for r in records):
+                pending.append(path)
 
 
 def semantic(value):
@@ -44,7 +47,8 @@ def semantic(value):
                           ("basecolour","map"), ("漫反射","map"), ("法线","normalMap"),
                           ("ambientocclusion","aoMap"), ("occlusionroughnessmetal","orm"),
                           ("metallicroughness","mr"), ("emiss","emissiveMap"),
-                          ("opacity","alphaMap"), ("透明","alphaMap")):
+                          ("opacity","alphaMap"), ("alphamask","alphaMap"),
+                          ("cutout","alphaMap"), ("透明","alphaMap")):
         if word in key:
             return channel
     if key in ("bnormal","bentnormal","bentnormals","bn","normaldetail","detailnormal"):
@@ -77,34 +81,72 @@ def texture_kind(param, texture):
     return None
 
 
-def parameters(mat):
+def base_settings(mat):
+    fields = ("blend_mode", "opacity_mask_clip_value", "two_sided")
+    settings = {}
+    seen = set()
+    while mat and mat.get_path_name() not in seen:
+        seen.add(mat.get_path_name())
+        if isinstance(mat, unreal.Material):
+            for field in fields:
+                settings.setdefault(field, prop(mat, field))
+            break
+        overrides = prop(mat, "base_property_overrides")
+        for field in fields:
+            if field not in settings and prop(overrides, "override_"+field, False):
+                value = prop(overrides, field)
+                if value is not None:
+                    settings[field] = value
+        mat = prop(mat, "parent")
+    return settings
+
+
+def parameters(mat, alpha_mode):
     # Overrides are nearest first, including when instances derive from other instances.
     seen = set()
+    overrides = {}
     while mat and mat.get_path_name() not in seen:
         seen.add(mat.get_path_name())
         for key in ("texture", "vector", "scalar"):
             for entry in prop(mat, key+"_parameter_values", []):
                 name = str(prop(prop(entry, "parameter_info"), "name", ""))
-                yield key, name, prop(entry, "parameter_value")
+                value = prop(entry, "parameter_value")
+                if key == "texture" and isinstance(value, unreal.Texture2D):
+                    overrides.setdefault(name.casefold(), value)
+                yield key, name, value, None
         if isinstance(mat, unreal.Material):
             # Plain materials and inherited defaults. Prefer the input pin
             # over a filename guess for a directly wired texture sample.
             lib = unreal.MaterialEditingLibrary
-            for pin, kind in (("BASE_COLOR","map"), ("NORMAL","normalMap"), ("ROUGHNESS","roughnessMap"),
+            pins = [("BASE_COLOR","map"), ("NORMAL","normalMap"), ("ROUGHNESS","roughnessMap"),
                               ("METALLIC","metalnessMap"), ("AMBIENT_OCCLUSION","aoMap"),
-                              ("EMISSIVE_COLOR","emissiveMap"), ("OPACITY_MASK","alphaMap")):
+                              ("EMISSIVE_COLOR","emissiveMap")]
+            if alpha_mode != "opaque":
+                pins.append(("OPACITY" if alpha_mode == "blend" else "OPACITY_MASK", "alphaMap"))
+            for pin, kind in pins:
                 try:
-                    node = lib.get_material_property_input_node(mat, getattr(unreal.MaterialProperty, "MP_"+pin))
-                    texture = prop(node,"texture")
+                    field = getattr(unreal.MaterialProperty, "MP_"+pin)
+                    node = lib.get_material_property_input_node(mat, field)
+                    parameter = str(prop(node,"parameter_name", "")).casefold()
+                    texture = overrides.get(parameter, prop(node,"texture"))
                     if texture:
-                        yield "pin", kind, texture
+                        channel = None
+                        if kind == "alphaMap":
+                            try:
+                                output = str(lib.get_material_property_input_node_output_name(mat, field)).strip().lower()
+                                channel = {"red":"r", "green":"g", "blue":"b", "alpha":"a"}.get(output, output)
+                                if channel not in ("r","g","b","a"):
+                                    channel = None
+                            except Exception:
+                                pass
+                        yield "pin", kind, texture, channel
                 except Exception:
                     pass
             try:
                 for name in lib.get_texture_parameter_names(mat):
-                    yield "texture", str(name), lib.get_material_default_texture_parameter_value(mat, name)
+                    yield "texture", str(name), lib.get_material_default_texture_parameter_value(mat, name), None
                 for tex in lib.get_used_textures(mat):
-                    yield "texture", tex.get_name(), tex
+                    yield "texture", tex.get_name(), tex, None
             except Exception:
                 pass
         mat = prop(mat, "parent")
@@ -129,9 +171,23 @@ def collect(mesh, pending):
         if not mat or not mat.get_path_name().startswith("/Game/"):
             continue
         try:
+            settings = base_settings(mat)
+            blend = settings.get("blend_mode")
+            modes = {unreal.BlendMode.BLEND_OPAQUE:"opaque", unreal.BlendMode.BLEND_MASKED:"mask",
+                     unreal.BlendMode.BLEND_TRANSLUCENT:"blend"}
+            alpha_mode = modes.get(blend)
+            if alpha_mode:
+                entry["alphaMode"] = alpha_mode
+            if settings.get("two_sided") is not None:
+                entry["twoSided"] = bool(settings["two_sided"])
+            if alpha_mode == "mask" and settings.get("opacity_mask_clip_value") is not None:
+                entry["alphaCutoff"] = float(settings["opacity_mask_clip_value"])
+            values = list(parameters(mat, alpha_mode))
+            wire = any(kind == "pin" and name == "alphaMap" and isinstance(value,unreal.Texture2D)
+                       and value.get_path_name().startswith('/Game/') for kind,name,value,_ in values)
             used = set()
             covered = set()
-            for kind, param, value in parameters(mat):
+            for kind, param, value, component in values:
                 token = (kind,param.casefold())
                 if token in used:
                     continue
@@ -144,6 +200,8 @@ def collect(mesh, pending):
                 if not isinstance(value,unreal.Texture2D) or not value.get_path_name().startswith('/Game/'):
                     continue
                 channel = param if kind=='pin' else texture_kind(param,value)
+                if channel=='alphaMap' and (alpha_mode=='opaque' or (wire and kind!='pin')):
+                    continue
                 # The nearest instance wins even if a parent supplies the
                 # same data as separate grayscale textures instead of MSR.
                 if not channel or channel in entry['maps'] or channel in covered:
@@ -162,6 +220,8 @@ def collect(mesh, pending):
                         entry['srgb']=bool(prop(value,'srgb',True))
                     if channel=='normalMap':
                         entry['flipGreen']=bool(prop(value,'flip_green_channel',False))
+                    if channel=='alphaMap' and component:
+                        entry['alphaChannel']=component
         except Exception as exc:
             unreal.log_warning("Forma slot "+entry['slot']+": "+str(exc))
     return result

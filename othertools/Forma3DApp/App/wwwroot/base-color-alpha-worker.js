@@ -1,0 +1,1 @@
+import{a as o}from"./chunk-6TOMCNVW.js";self.onmessage=({data:e})=>{try{let{width:s,height:a}=e,t=new OffscreenCanvas(s,a).getContext("2d",{willReadFrequently:!0});t.drawImage(e,0,0),self.postMessage(o(t.getImageData(0,0,s,a).data))}catch{self.postMessage(!1)}finally{e.close()}};

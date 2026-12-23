@@ -18,6 +18,7 @@ mesh_types = (unreal.StaticMesh, unreal.SkeletalMesh)
 staged = {selection["package"].casefold()}
 content_names = None
 dependencies=set()
+asset_records={}
 
 
 def fail(code):
@@ -133,10 +134,18 @@ def stage_reference(value, material_only=False, sequence_only=False):
         return None
 
 
+def registered_many(packages):
+    fresh = {package.casefold():package for package in packages if package.casefold() not in asset_records}
+    if fresh:
+        registry.scan_files_synchronous([(project / "Content" / (package[6:] + ".uasset")).as_posix()
+                                         for package in fresh.values()], True)
+        for key, package in fresh.items():
+            asset_records[key] = list(registry.get_assets_by_package_name(package) or [])
+    return {package:asset_records[package.casefold()] for package in packages}
+
+
 def registered(package):
-    path = project / "Content" / (package[6:] + ".uasset")
-    registry.scan_files_synchronous([path.as_posix()], True)
-    return list(registry.get_assets_by_package_name(package) or [])
+    return registered_many([package])[package]
 
 
 def direct_mesh(package):
@@ -168,7 +177,7 @@ def resolve_mesh(package, visited):
             for tag in ("Skeleton", "LODSettings"):
                 stage_reference(info.get_tag_value(tag))
         try:
-            ue_materials.prepare(package,stage_reference,registered)
+            ue_materials.prepare(package,stage_reference,registered_many)
         except Exception as exc:
             unreal.log_warning("Forma material scan: "+str(exc))
         try:
