@@ -17,12 +17,14 @@ internal sealed class ModelFiles : IDisposable
     public string Ext => Path.GetExtension(Main).TrimStart('.').ToLowerInvariant();
     public string OriginalExt => Path.GetExtension(Source).TrimStart('.').ToLowerInvariant();
     public string? Converter => OriginalExt switch {
-        "blend" or "abc" => "Blender", "max" => "BlenderMax", "mb" => "Maya",
+        "blend" or "abc" => "Blender", "max" => "BlenderMax", "mb" or "ma" => "Maya",
         "uasset" => previewMesh is {Length:>0} ? "Unreal Engine · 预览网格 "+previewMesh : "Unreal Engine", _ => null
     };
     string? previewMesh;
     JsonElement? unreal;
     DirectoryInfo? work;
+    FileStream? lease;
+    public Task Completion {get;private set;}=Task.CompletedTask;
     CoreWebView2SharedBuffer? transfer;
     Basis? basis;
     public ModelFiles(string path)
@@ -38,9 +40,28 @@ internal sealed class ModelFiles : IDisposable
         var file=new FileInfo(Main);
         return file.Exists && (Converter!=null || (file.Length==sourceSize && file.LastWriteTimeUtc==sourceTime));
     }
+    // UE editor thumbnails store width, signed height and byte count
+    // immediately before the compressed image. Never decode model data here.
+    public static string? Thumbnail(string path)
+    {
+        try {
+            using var file=File.OpenRead(path);
+            var data=new byte[Math.Min(file.Length,2097152)];
+            file.ReadExactly(data);
+            for(int i=12;i<data.Length-8;i++) {
+                bool jpg=data[i]==255 && data[i+1]==216 && data[i+2]==255;
+                if(!jpg && !(data[i]==137 && data.AsSpan(i+1,3).SequenceEqual("PNG"u8))) continue;
+                int w=BitConverter.ToInt32(data,i-12),h=BitConverter.ToInt32(data,i-8),n=BitConverter.ToInt32(data,i-4);
+                if(w is <16 or >1024 || h is <-1024 or >1024 || Math.Abs(h)<16 || n is <64 or >524288 || i+n>data.Length) continue;
+                if(jpg && (data[i+n-2]!=255 || data[i+n-1]!=217)) continue;
+                return "data:image/"+(jpg?"jpeg":"png")+";base64,"+System.Convert.ToBase64String(data,i,n);
+            }
+        } catch(Exception e) when(e is IOException or UnauthorizedAccessException) { }
+        return null;
+    }
     public object Describe(int request=0) => new { kind = "file", name = Path.GetFileName(Source), request,
         ext = Ext, sourceExt = OriginalExt, converter = Converter,
-        size = sourceSize, url = "/model/" + Key + "/", basis, unreal };
+        size = sourceSize, url = "/model/" + Key + "/", basis, unreal, cached=lease!=null };
 
     // Populate the WebView's shared memory in parallel with window creation.
     // Bound peak memory. The existing streaming URL remains valid on every path.
@@ -76,18 +97,24 @@ internal sealed class ModelFiles : IDisposable
     }
     void ReleaseTransfer() { transfer?.Dispose(); transfer=null; basis=null; }
 
-    public string Resolve(string relative)
+    public async Task<string> ResolveAsync(string relative)
     {
         if (relative == "main") return Main;
         // Secondary animation-only files belong exclusively to the scratch project.
-        if (OriginalExt=="uasset" && work!=null &&
+        if (OriginalExt=="uasset" && (work!=null||lease!=null) &&
             System.Text.RegularExpressions.Regex.IsMatch(relative, @"\Aclip_[0-9]+\.(fbx|motion)\z")) {
-            var clip=Path.Combine(work.FullName,relative);
+            var clip=Path.Combine(Path.GetDirectoryName(Main)!,relative);
             if(!File.GetAttributes(clip).HasFlag(FileAttributes.ReparsePoint)) return clip;
             throw new IOException();
         }
         if (!relative.StartsWith("res/", StringComparison.Ordinal)) throw new IOException();
         var rel = Uri.UnescapeDataString(relative[4..]).Replace('\\','/');
+        if(OriginalExt=="uasset") {
+            if(!System.Text.RegularExpressions.Regex.IsMatch(rel,@"\Asurface_[0-9]+\.png\z")) throw new IOException();
+            var path=Path.Combine(Path.GetDirectoryName(Main)!,rel);
+            while(!Completion.IsCompleted && !File.Exists(path))
+                await Task.WhenAny(Completion,Task.Delay(80));
+        }
         if (!Resources.Contains(Path.GetExtension(rel))) throw new IOException();
         var parts = rel.Split('/');
         foreach (var part in parts) {
@@ -118,24 +145,50 @@ internal sealed class ModelFiles : IDisposable
         throw new FileNotFoundException();
     }
 
-    public async Task ConvertAsync(CancellationToken cancel)
+    public async Task ConvertAsync(CancellationToken cancel,bool refresh)
     {
-        work = Directory.CreateTempSubdirectory("Forma3D-");
-        var output = Path.Combine(work.FullName, OriginalExt is "mb" or "uasset" ? "model.fbx" : "model.glb");
-        await Converters.Convert(Source, OriginalExt, output, cancel);
+        var tool=Converters.Tool(OriginalExt);
+        var cache=PreviewCache.Create(Source,tool);
+        string? folder=null;
+        if(!refresh && cache!=null) lease=cache.Open(out folder);
+        if(folder==null) {
+            work=Directory.CreateTempSubdirectory("Forma3D-");
+            folder=work.FullName;
+        }
+        var output = Path.Combine(folder, OriginalExt is "ma" or "mb" or "uasset" ? "model.fbx" : "model.glb");
+        if(lease==null) {
+            Completion=Finish(output,tool,cache,cancel);
+            var marker=Path.Combine(folder,"geometry.ready");
+            while(!Completion.IsCompleted && !File.Exists(marker))
+                await Task.WhenAny(Completion,Task.Delay(65));
+            if(Completion.IsCompleted) await Completion;
+        }
+        cancel.ThrowIfCancellationRequested();
         if(OriginalExt=="uasset") {
-            previewMesh=await File.ReadAllTextAsync(Path.Combine(work.FullName,"exported.txt"),cancel);
-            var details=Path.Combine(work.FullName,"preview.json");
-            if(File.Exists(details)) unreal=JsonSerializer.Deserialize<JsonElement>(await File.ReadAllTextAsync(details,cancel));
-            var motion=Path.Combine(work.FullName,"model.motion");
+            var details=Path.Combine(folder,"preview.json");
+            unreal=JsonSerializer.Deserialize<JsonElement>(await File.ReadAllTextAsync(details,cancel));
+            previewMesh=unreal.Value.GetProperty("mesh").GetString();
+            var motion=Path.Combine(folder,"model.motion");
             if(File.Exists(motion)) output=motion;
         }
         Main = output;
+    }
+    async Task Finish(string output,string tool,PreviewCache? cache,CancellationToken cancel)
+    {
+        await Converters.Convert(Source, OriginalExt, output, tool, cancel);
+        if(cache!=null) await cache.Publish(Path.GetDirectoryName(output)!,cancel);
     }
 
     public void Dispose()
     {
         ReleaseTransfer();
+        lease?.Dispose();
+        if(work==null) return;
+        if(!Completion.IsCompleted) { _=Completion.ContinueWith(_=>Clean(),TaskScheduler.Default); return; }
+        Clean();
+    }
+    void Clean()
+    {
         // work is the exclusively owned DirectoryInfo from CreateTempSubdirectory.
         // No user source or project directory is ever assigned to it.
         try { work?.Delete(recursive:true); }

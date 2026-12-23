@@ -5,7 +5,7 @@ using System.Text.Json;
 namespace Forma3D;
 
 // Only the interactive process can start adapters. The service accepts neither
-// paths nor converter parameters. A single process is used per requested model.
+// paths nor converter parameters. Maya can reuse its private batch session.
 internal static class Converters
 {
     static string? Override(string key)
@@ -42,7 +42,7 @@ internal static class Converters
             if (install?.GetValue("MAYA_INSTALL_LOCATION") is string dir &&
                 File.Exists(exe = Path.Combine(dir,"bin","mayapy.exe"))) return exe;
         }
-        throw new IOException("MB 需要本机已授权的 Maya。可设置 FORMA_MAYAPY 指向 mayapy.exe。");
+        throw new IOException("MA、MB 需要本机已授权的 Maya。可设置 FORMA_MAYAPY 指向 mayapy.exe。");
     }
     static string Unreal()
     {
@@ -65,13 +65,19 @@ internal static class Converters
         return best ?? throw new IOException("UASSET 需要 Unreal Engine 5。可设置 FORMA_UNREAL_CMD 指向 UnrealEditor-Cmd.exe。");
     }
 
+    internal static string Tool(string ext)=>ext switch {
+        "blend" or "max" or "abc"=>Blender(),
+        "ma" or "mb"=>Maya(),
+        "uasset"=>Unreal(),
+        _=>throw new IOException("未知的格式转换器。")
+    };
+    internal static readonly string[] Sidecars=[".uasset",".uexp",".ubulk",".uptnl",".m.ubulk",".o.ubulk",".upayload"];
     static async Task PrepareUnreal(ProcessStartInfo start,string src,string work,CancellationToken cancel)
     {
         var content = Directory.CreateDirectory(Path.Combine(work, "Content")).FullName;
         var config = Directory.CreateDirectory(Path.Combine(work, "Config")).FullName;
         // Never start the source project or enable plugins specified by the input.
         // Register engine-owned serialization versions *before* the registry scan.
-        start.FileName = Unreal();
         var project = Path.Combine(work,"FormaPreview.uproject");
         var plugins = new List<string>{"PythonScriptPlugin","SequencerScripting","Cascade","ACLPlugin",
             "RigLogic","Interchange","ChaosCloth","DeformerGraph","AnimationData","ControlRig"};
@@ -107,7 +113,7 @@ internal static class Converters
         // spaces or dots. The object name is read from the package by Unreal.
         var name=Path.GetFileNameWithoutExtension(src);
         if(name.Length>100 || !name.All(c=>char.IsLetterOrDigit(c) || c=='_' || c=='-')) name="FormaAsset";
-        string[] extensions=[".uasset",".uexp",".ubulk",".uptnl",".m.ubulk",".o.ubulk",".upayload"];
+        var extensions=Sidecars;
         foreach (var extension in extensions) {
             string path = Path.ChangeExtension(src,extension);
             if (!File.Exists(path)) continue;
@@ -133,32 +139,24 @@ internal static class Converters
             "-nullrhi","-unattended","-NoSplash","-NoSound","-nop4","-NoShaderCompile","-NoAssetRegistryCache",
             "-NoTrace","-NoTraceServer","-NoAutoLoadPlugins","-NoCrashDialog","-NoAnalytics","-DDC=FormaPreview","-DDC-ForceMemoryCache",
             "-DDC-NoDefaultGraph","-NoZenAutoLaunch","-NoLiveCoding","-NoSteam","-NoPythonAutoPipInstall",
-            "-NoXGE","-NoRemoteControl","-CoreLimit=4"}) start.ArgumentList.Add(arg);
+            "-NoXGE","-NoRemoteControl","-CoreLimit="+Math.Clamp(Environment.ProcessorCount/2,4,12)}) start.ArgumentList.Add(arg);
     }
 
-    internal static async Task Convert(string src,string ext,string dest,CancellationToken cancel)
+    internal static async Task Convert(string src,string ext,string dest,string tool,CancellationToken cancel)
     {
         var dir = Path.GetDirectoryName(dest)!;
-        var start = new ProcessStartInfo { UseShellExecute=false, CreateNoWindow=true, WorkingDirectory=dir };
+        var start = new ProcessStartInfo { FileName=tool, UseShellExecute=false, CreateNoWindow=true, WorkingDirectory=dir };
         start.Environment["OMP_NUM_THREADS"]="4";
         start.Environment["PYTHONDONTWRITEBYTECODE"]="1";
         switch (ext) {
             case "max": case "blend": case "abc":
-                start.FileName=Blender();
                 foreach (var arg in new[]{"-b","--factory-startup","--disable-autoexec","--threads","4",
                     "--python-exit-code","1","-P",Path.Combine(AppContext.BaseDirectory,"convert.py"),"--",src,dest})
                     start.ArgumentList.Add(arg);
                 break;
-            case "mb":
-                start.FileName=Maya();
-                start.Environment["MAYA_APP_DIR"]=Directory.CreateDirectory(Path.Combine(dir,"maya")).FullName;
-                start.Environment["MAYA_LOCATION"]=Path.GetDirectoryName(Path.GetDirectoryName(start.FileName))!;
-                start.Environment["MAYA_SKIP_USERSETUP_PY"]="1";
-                start.Environment["MAYA_DISABLE_CER"]="1";
-                start.Environment["MAYA_DISABLE_CIP"]="1";
-                foreach(var arg in new[]{Path.Combine(AppContext.BaseDirectory,"maya_export.py"),src,dest})
-                    start.ArgumentList.Add(arg);
-                break;
+            case "ma": case "mb":
+                await MayaSession.Export(start,src,dest,cancel);
+                return;
             case "uasset":
                 await PrepareUnreal(start,src,dir,cancel);
                 break;
@@ -187,7 +185,6 @@ internal static class Converters
         if (!success || !File.Exists(dest) || new FileInfo(dest).Length < 64) {
             throw new IOException(ext switch {
                 "max"=>"MAX 未能导入。请检查 Blender 5.2+、文件压缩方式和可编辑网格。",
-                "mb"=>"Maya 无法导出网格，请检查 Maya 版本、授权与 FBX 插件。",
                 "uasset"=>UnrealFailure(dir),
                 _=>"Blender 转换失败，请确认文件版本和可见网格。"
             });

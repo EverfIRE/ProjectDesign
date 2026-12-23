@@ -15,6 +15,7 @@
   <button id="open" class="primary" title="打开模型 (Ctrl+O)"><i data-lucide="folder-open"></i>打开模型</button>
   <input type="file" id="picker" multiple hidden>
   <div class="filename"><i data-lucide="file-box"></i><span id="filename">Forma 3D</span><small id="demo" hidden>示例</small></div>
+  <button id="refresh" class="icon" title="跳过缓存，重新读取源文件 (Ctrl+R)" hidden><i data-lucide="refresh-cw"></i></button>
   <div class="spacer"></div>
   <button id="snapshot" title="保存视口 PNG (Ctrl+S)"><i data-lucide="camera"></i><span>截图</span></button>
   <span class="rule"></span>
@@ -29,6 +30,7 @@
 <main>
   <section id="viewport">
     <canvas id="ruler" hidden aria-hidden="true"></canvas>
+    <div id="bone-pin" hidden><span></span></div>
     <div class="views float">
       <button id="projection" title="切换投影 (P)"><i data-lucide="box"></i><span id="projection-text">透视</span></button>
       <span class="rule"></span>
@@ -63,10 +65,16 @@
       <button id="follow" title="让角色在画面内原地播放，保留垂直运动">跟随</button>
     </div>
     <div id="notice" class="float" role="status" hidden><span></span><button class="icon" id="dismiss" title="关闭"><i data-lucide="x"></i></button></div>
-    <div id="busy" hidden><div class="float"><div class="spinner"></div><span></span><button id="cancel">取消</button></div></div>
+    <div id="busy" hidden><div class="float" role="status"><img id="thumbnail" alt="资源内嵌缩略图" hidden><div class="busy-body"><strong id="busy-name" hidden></strong><div class="row"><div class="spinner"></div><span></span><output id="elapsed"></output></div></div><button id="cancel">取消</button></div></div>
+    <div id="streaming" class="float" hidden><div class="spinner"></div><span></span></div>
     <div id="drop" hidden><i data-lucide="folder-open"></i><strong>松开以替换当前模型</strong><span>可同时拖入材质、贴图和关联文件</span></div>
   </section>
   <aside>
+    <nav id="inspector-tabs" role="tablist" aria-label="资源属性" hidden>
+      <button id="info-tab" role="tab" aria-controls="info-page" aria-selected="true"><i data-lucide="box"></i>模型信息</button>
+      <button id="bones-tab" role="tab" aria-controls="bones-page" aria-selected="false" title="查看骨骼树 (T)"><i data-lucide="list-tree"></i>骨骼树 <small id="bone-total"></small></button>
+    </nav>
+    <div id="info-page" role="tabpanel" aria-labelledby="info-tab">
     <section>
       <h2><i data-lucide="box"></i>模型信息<span class="spacer"></span><small id="type"></small></h2>
       <div id="counts" class="counts">
@@ -126,6 +134,38 @@
       </div>
     </section>
     <div class="note"><i data-lucide="shield-check"></i>调整仅用于预览，原文件保持不变</div>
+    </div>
+    <div id="bones-page" role="tabpanel" aria-labelledby="bones-tab" hidden>
+      <div class="bone-head">
+        <div class="bone-query">
+          <i data-lucide="search"></i>
+          <input id="bone-search" placeholder="搜索骨骼名称" aria-label="搜索骨骼名称" autocomplete="off" spellcheck="false">
+          <button id="bone-clear" title="清除搜索" hidden><i data-lucide="x"></i></button>
+        </div>
+        <div class="bone-actions">
+          <button id="tree-rig" title="在视口叠加骨骼，单击关节可定位到列表 (B)"><i data-lucide="bone"></i>骨骼</button>
+          <button id="tree-body" title="小白人预览 (H)"><i data-lucide="person-standing"></i>小白人</button>
+          <span class="spacer"></span>
+          <button id="expand-all" title="展开全部"><i data-lucide="chevrons-up-down"></i></button>
+          <button id="collapse-all" title="折叠全部"><i data-lucide="chevrons-down-up"></i></button>
+        </div>
+        <div class="bone-caption"><span id="tree-status" aria-live="polite"></span><span id="tree-type"></span></div>
+      </div>
+      <div id="bone-list" role="tree" aria-label="骨骼层级" tabindex="0"><div id="bone-rows" role="presentation"></div><div id="bone-empty" hidden>没有匹配的骨骼</div></div>
+      <div class="bone-summary">
+        <div id="bone-guide">选择骨骼查看关节位置，双击可聚焦。<br>开启骨骼显示后，也可在视口点选关节。</div>
+        <div id="bone-details" hidden>
+          <div class="bone-actions"><i data-lucide="bone"></i><strong id="bone-name"></strong>
+            <button id="copy-name" title="复制骨骼名称"><i data-lucide="copy"></i></button>
+            <button id="focus-bone" title="聚焦到所选关节 (Enter)"><i data-lucide="scan"></i>聚焦</button>
+            <button id="deselect-bone" title="取消选择"><i data-lucide="x"></i></button>
+          </div>
+          <div class="bone-relation"><label>父级</label><button id="bone-parent"></button><span id="bone-children"></span></div>
+          <div class="bone-caption">关节位置 · 校正后 <span id="bone-unit"></span></div>
+          <div class="triplet" id="bone-coords"><div><b>X</b><span></span></div><div><b>Y</b><span></span></div><div><b>Z</b><span></span></div></div>
+        </div>
+      </div>
+    </div>
   </aside>
 </main>
 <footer>
@@ -140,20 +180,23 @@
   <div id="default-apps" hidden>
     <div class="row"><strong id="default-count">双击预览</strong><span class="spacer"></span><button id="choose-defaults"><i data-lucide="file-box"></i>Windows 默认应用</button></div>
     <p id="default-pending" hidden></p>
+    <div class="row"><strong id="cache-status">本地预览缓存 · 1.5 GiB</strong><span class="spacer"></span><button id="trim-cache">清理缓存</button></div>
+    <p>源文件或依赖变更会触发重新转换。按 Ctrl+R 可强制刷新。清理时保留正在使用的预览。</p>
     <p id="default-excluded">保留原有打开方式的模型仍可拖入预览。</p>
   </div>
   <h2>支持的格式</h2>
   <div id="format-list"></div>
-  <p>桌面版仅在打开相应文件时调用本机软件。MAX 使用 Blender 5.2+ 和随附的 BlenderMax，MB 需要已授权的 Maya 和 FBX 插件。请仅打开可信工程。</p>
+  <p>桌面版仅在打开相应文件时调用本机软件。MAX 使用 Blender 5.2+ 和随附的 BlenderMax，MA、MB 需要已授权的 Maya 和 FBX 插件。请仅打开可信工程。</p>
   <p>UASSET 支持兼容 UE5 的未烘焙静态网格、骨骼网格、骨架、动画序列和物理资产指定的预览网格。组合动画和混合空间可分段查看关联的动画序列。保留工程 Content 目录结构可自动查找关联模型、材质实例和纹理。找不到基础色贴图时用中灰。复杂着色节点可能有差异。</p>
   <h2>材质与贴图</h2>
   <p>默认使用中灰、粗糙度 0.50、金属度 0.00 和 ACES Filmic。自动贴图会逐个材质槽加载可用的贴图，调整相应参数可为贴图调色或改变强度。选择“纯色”可忽略贴图，选择“原始材质”可查看文件自带的材质和顶点色。重置或打开新文件可恢复默认参数。</p>
   <h2>骨骼动画</h2>
+  <p>按 T 切换右侧骨骼树。按名称搜索或用方向键浏览层级。单击关节进行标记，双击或按 Enter 聚焦。开启骨骼显示后也可直接点击视口中的关节。</p>
   <p>空格播放或暂停，拖动时间轴检查姿态，按 B 显示骨架，按 H 切换小白人。跟随模式抵消水平位移。没有模型时可单独查看骨架，缺少骨架文件时会按常见人形命名推测层级。失焦暂停，返回后继续。</p>
   <h2>坐标与视图</h2>
   <p>预览以 glTF 的 +Y 向上、+Z 正面、右手系和米为基准。选择原始数据的来源预设，或按导出的轴向、单位手动修正。已按 glTF 导出的文件应优先保留自动识别。</p>
   <p>F 适应窗口　Home 重置视角　P 切换投影　G 地面　R 环绕<br>1 材质　2 白模　3 网格叠加　4 法线　M 三维标尺<br>Tab 属性面板　Ctrl + S 截图　拖动顶部文件名或空白处移动窗口</p>
-  <div class="row"><button class="primary" id="load-demo"><i data-lucide="box"></i>打开骨骼动画示例</button><span class="spacer"></span><span>本机预览 · v1.7.0</span></div>
+  <div class="row"><button class="primary" id="load-demo"><i data-lucide="box"></i>打开骨骼动画示例</button><span class="spacer"></span><span>本机预览 · v1.8.0</span></div>
 </dialog>
 </body>
 </html>

@@ -4,6 +4,8 @@ import { metricFor } from './ruler.js'
 import { createIcons,createElement,FolderOpen,RotateCcw,FileBox,Axis3d,Play,Pause,Camera,Bone,SlidersHorizontal,
   Box,CircleHelp,PanelRight,Orbit,Grid3x3,SunMedium,Scan,Waypoints,Aperture,Circle,Blend,X,ShieldCheck,Mouse } from 'lucide'
 import { Viewer,release } from './viewer.js'
+import { BoneTree } from './bone-tree.js'
+import { ListTree,Search,ChevronsDownUp,ChevronsUpDown,RefreshCw } from 'lucide'
 import { readModel } from './import.js'
 import { directions,preset,profiles } from './axes.js'
 import { categories,formats,extension,nativeFormats } from './formats.js'
@@ -22,8 +24,9 @@ const toggle=(id,v)=>$(id).classList.toggle('active',v)
 const option=(target,name,key)=>target.add(new Option(name,key))
 const values=()=>({up:$('up').value,front:$('front').value,hand:$('hand').value,unit:Number(unit.value)})
 createIcons({icons:{FolderOpen,RotateCcw,FileBox,Axis3d,Play,Camera,Bone,SlidersHorizontal,Box,CircleHelp,PanelRight,Orbit,Grid3x3,
-  SunMedium,Scan,Waypoints,Aperture,Circle,Blend,X,ShieldCheck,Mouse,Minus,Square,Ruler,PersonStanding}})
-let viewer,asset,selection,loading,noticeTimer
+  SunMedium,Scan,Waypoints,Aperture,Circle,Blend,X,ShieldCheck,Mouse,Minus,Square,Ruler,PersonStanding,
+  ListTree,Search,ChevronsDownUp,ChevronsUpDown,Copy,RefreshCw}})
+let viewer,asset,selection,loading,noticeTimer,tree
 let selectionId=0, pendingDrop
 let preferredMode='pbr'
 function setMode(mode) {
@@ -35,6 +38,9 @@ function pressed(id,enabled) {
   $(id).setAttribute('aria-pressed',String(enabled))
 }
 function syncRig() {
+  pressed('tree-rig',!!viewer.rig)
+  pressed('tree-body',!!viewer.mannequin)
+  $('tree-body').disabled=viewer.bones.length<2
   pressed('rig',!!viewer.rig)
   pressed('mannequin',!!viewer.mannequin)
   pressed('follow',!!viewer.follow)
@@ -73,7 +79,7 @@ function setupMaterial() {
     setMode(preferredMode)
     showMaterial()
   }
-  viewer.texturesChanged=count=>{text('textures',count);showMaterial()}
+  viewer.texturesChanged=(count,done)=>{text('textures',count);streamStatus(count,done);showMaterial()}
   $('reset-material').onclick=()=>applyMaterial({},true)
   for(const b of finishes) b.onclick=()=>applyMaterial({style:b.dataset.style})
   $('base-color').oninput=e=>applyMaterial({color:e.target.value})
@@ -106,7 +112,22 @@ function notice(s,hold=false) {
   $('notice').hidden=false
   if(!hold) noticeTimer=setTimeout(()=>$('notice').hidden=true,7000)
 }
-function wait(message='') {
+let clock,expectedMaps=0
+function streamStatus(count,done=false) {
+  $('streaming').hidden=done || count>=expectedMaps
+  $('streaming').querySelector('span').textContent='贴图加载中　'+count+' / '+expectedMaps
+}
+function wait(message='',name='') {
+  clearInterval(clock)
+  text('elapsed','')
+  $('thumbnail').hidden=true
+  $('thumbnail').removeAttribute('src')
+  $('busy-name').hidden=!name
+  text('busy-name',name)
+  if(name) {
+    const start=performance.now()
+    clock=setInterval(()=>text('elapsed',Math.floor((performance.now()-start)/1000)+' s'),1000)
+  }
   $('busy').hidden=!message
   $('busy').querySelector('span').textContent=message
 }
@@ -181,6 +202,9 @@ function initClip() {
   updatePlayback()
 }
 function describe(info,stats) {
+  $('refresh').hidden=!info.converter
+  expectedMaps=new Set((info.unreal?.slots||[]).flatMap(s=>Object.values(s.maps||{}))).size
+  streamStatus(stats.textures)
   text('filename',info.name)
   $('filename').title=info.name
   $('demo').hidden=!info.demo
@@ -217,7 +241,7 @@ function describe(info,stats) {
   $('asset-note').title=slots.map(s=>(s.slot||'—')+' · '+(s.name||'—')+' · '+(s.maps?.map?'基础色贴图':'中灰')).join('\n')
   setMode(preferredMode)
   showMaterial()
-  text('engine',asset.adapter+'   ·   ACES Filmic   ·   WebGL 2')
+  text('engine',asset.adapter+(info.cached?'   ·   已用缓存':'')+'   ·   ACES Filmic   ·   WebGL 2')
   source.options[0].text='自动识别 · '+asset.basis.name
   choose('auto')
   angles.forEach(i=>i.value=0)
@@ -244,6 +268,7 @@ function sleepState() {
     demo:!!selection.demo,url:selection.url,source:source.value,...values(),
     angles:angles.map(i=>i.value),mode:viewer.mode,preferredMode,grid:viewer.grid.visible,rig:!!viewer.rig,
     mannequin:!!viewer.mannequin,wire:viewer.wire,measure:viewer.measure,follow:viewer.follow,
+    tree:tree.state(),
     orbit:viewer.controls.autoRotate,exposure:viewer.renderer.toneMappingExposure,material:viewer.preview.settings,
     clip:$('clip').selectedIndex,time:viewer.action?.time || 0,playing:viewer.playing,
     panel:!view.classList.contains('collapsed'),views:$('views').value,
@@ -312,6 +337,7 @@ async function openModel(info,saved=null) {
     selection=info
     describe(info,stats)
     resumeState(saved)
+    tree.load(stats.bones,saved?.tree)
     window.formaMark?.('described')
     window.formaMeasure?.(viewer,stats)
     wait()
@@ -412,6 +438,8 @@ function panel(expand) {
   requestAnimationFrame(()=>viewer.fit())
 }
 function setup() {
+  tree=new BoneTree(viewer,notice)
+  viewer.afterPaint=()=>tree.paint()
   setupMaterial()
   for(const [category,list] of Object.entries(categories)) {
     const row=document.createElement('div'),names=document.createElement('span')
@@ -531,10 +559,19 @@ function setup() {
     if(help.open || e.altKey || e.metaKey) return
     const key=e.key.toLowerCase()
     if(e.ctrlKey) {
+      if(key==='r' && desktop){e.preventDefault();if(!$('refresh').hidden) $('refresh').click();return}
       if(key==='o'||key==='s') {e.preventDefault();$(key==='o'?'open':'snapshot').click()}
       return
     }
     if(e.target.matches('select, input:not([type=range])')) return
+    if(key==='escape' && view.dataset.state!=='loading')return
+    if(key==='t' && viewer.bones?.length) {
+      e.preventDefault()
+      if(view.classList.contains('collapsed')) {panel(true);tree.tab(true)}
+      else tree.tab(!tree.active)
+      if(tree.active) tree.list.focus()
+      return
+    }
     const id=({g:'grid',m:'measure',b:'rig',h:'mannequin',r:'auto',p:'projection',f:'fit',home:'reset-camera',tab:'panel','?':'help',' ':'play',escape:'cancel'})[key]
     if(id){e.preventDefault();$(id).click()}
     if(/^[1-4]$/.test(key)) buttons.find(b=>b.dataset.mode===['','pbr','clay','wire','normal'][Number(key)]).click()
@@ -558,6 +595,8 @@ function setup() {
     view.classList.add('desktop')
     for(const id of ['minimize','maximize','close']) $(id).onclick=()=>desktop.postMessage('window-'+id)
     $('default-apps').hidden=false
+    $('refresh').onclick=()=>desktop.postMessage('refresh')
+    $('trim-cache').onclick=()=>{ $('trim-cache').disabled=true;desktop.postMessage('trim-cache') }
     $('choose-defaults').onclick=()=>desktop.postMessage('default-apps')
     window.formaSleepState=sleepState
     desktop.addEventListener('sharedbufferreceived',async e=>{
@@ -612,7 +651,16 @@ function setup() {
         wait('正在打开 '+data.name)
       }
       if(data.kind==='demo') demo()
-      if(data.kind==='converting'){loading?.abort();view.dataset.state='loading';wait(data.converter+' 正在转换 '+data.name)}
+      if(data.kind==='thumbnail' && view.dataset.state==='loading'){
+        $('thumbnail').onerror=()=>{$('thumbnail').hidden=true}
+        $('thumbnail').src=data.thumb
+        $('thumbnail').hidden=false
+      }
+      if(data.kind==='cache-cleared'){
+        text('cache-status','已清理 '+data.removed+' 项预览缓存')
+        $('trim-cache').disabled=false
+      }
+      if(data.kind==='converting'){loading?.abort();view.dataset.state='loading';wait(data.converter+' 正在转换',data.name)}
       if(data.kind==='error') report(data.text)
     }
     desktop.postMessage('ready')

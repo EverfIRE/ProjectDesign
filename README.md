@@ -14,7 +14,7 @@ Physics Simulation Superpowers is Unreal Engine / Chaos first. Its physics tasks
 
 ## Standalone tools
 
-[Forma 3D · 形览 1.7.0](othertools/Forma3DApp/README.md) previews 3D models on Windows x64. Download the entire [`Forma3DApp`](othertools/Forma3DApp/) folder and run `App\Forma3D.exe`, or use the included installer. The [development source](othertools/Forma3DSource/) and [standalone tool publishing guide](othertools/AGENTS.md) are also available in the repository.
+[Forma 3D · 形览 1.8.0](othertools/Forma3DApp/README.md) previews 3D models on Windows x64. Download the entire [`Forma3DApp`](othertools/Forma3DApp/) folder and run `App\Forma3D.exe`, or use the included installer. The [development source](othertools/Forma3DSource/) and [standalone tool publishing guide](othertools/AGENTS.md) are also available in the repository.
 
 ## Install from the Codex plugin marketplace
 
@@ -81,7 +81,7 @@ The panel runs on loopback only and expires after 15 minutes. Use the browser pa
 | `plugins/project-design-keeper/` | Deterministic, installable Keeper release tree. |
 | `plugins/physics-simulation-superpowers/` | Deterministic, installable physics release tree. |
 | `plugins/luojian-mcp/` | Installable Luojian MCP with bundled Node.js runtime dependencies. |
-| `othertools/<Tool>Source/` | Standalone tool source, build scripts and tests. |
+| `othertools/<Tool>Source/` | Standalone tool source, dependency locks and build scripts. |
 | `othertools/<Tool>App/` | Ready-to-run standalone tool releases. |
 | `test/distribution.test.mjs` | Repository-wide source/release, marketplace, artifact, and CI contracts. |
 

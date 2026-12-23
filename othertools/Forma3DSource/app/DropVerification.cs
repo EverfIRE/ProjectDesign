@@ -43,6 +43,7 @@ internal sealed partial class Desktop
                 if(result.GetProperty("count").GetInt32()>i && (state=="loaded" || state=="error")) break;
             }
             // Read the settled panel, not the first frame before external maps load.
+            if(files?.Completion is Task completed) await completed;
             await Task.Delay(500);
             result=JsonSerializer.Deserialize<JsonElement>(await core.ExecuteScriptAsync(readPreview));
             results.Add(new {input=paths.Select(Path.GetFileName),result,caption=Text,
@@ -55,7 +56,7 @@ internal sealed partial class Desktop
             string info=await core.ExecuteScriptAsync("document.getElementById('default-count').textContent");
             if (!info.Contains("/ 63")) continue;
             var kept=await core.ExecuteScriptAsync("document.getElementById('default-excluded').textContent");
-            foreach(var ext in new[]{".max",".mb",".blend",".ase",".mdc",".pcd"})
+            foreach(var ext in new[]{".max",".ma",".mb",".blend",".ase",".mdc",".pcd"})
                 if(!kept.Contains(ext)) throw new IOException("Missing original handler in help: "+ext);
             using var preview=File.Create(Path.ChangeExtension(target,"help.png"));
             await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,preview);

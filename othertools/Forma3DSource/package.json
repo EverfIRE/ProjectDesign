@@ -1,6 +1,6 @@
 {
   "name": "forma3d",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "description": "Forma 3D local Windows asset preview",
   "scripts": {
     "test": "node --test tests/axes.test.mjs tests/materials.test.mjs tests/morph.test.mjs tests/motion.test.mjs",
