@@ -325,12 +325,24 @@ def animation(info):
     fail("motion")
 
 
+def nanite_geometry(mesh):
+    if not isinstance(mesh, unreal.StaticMesh):
+        return None
+    get_count = getattr(mesh, "get_num_nanite_triangles", None)
+    triangles = get_count() if get_count else 0
+    settings = ue_materials.prop(mesh, "nanite_settings")
+    if not (triangles or ue_materials.prop(settings, "enabled", False)):
+        return None
+    return dict(triangles=triangles, fallbackTriangles=mesh.get_num_triangles(0))
+
+
 def main():
     package = selection["package"]
     data = registered(package)
     clips,container = sequences(data)
     sequence = clips[0] if clips else None
     visited = set()
+    nanite = None
     if sequence:
         mesh = animation(sequence)
     elif data and str(data[0].asset_class_path.asset_name)=="Skeleton" and not stage_reference(data[0].get_tag_value("PreviewSkeletalMesh")):
@@ -339,9 +351,14 @@ def main():
             fail("preview")
     else:
         mesh = resolve_mesh(package, visited)
-        if not ue_motion.export(mesh,dest):
+        nanite = nanite_geometry(mesh)
+        # The editor's FBX exporter reads the highest available source LOD
+        # for Nanite (including a separate HiRes mesh), preserving material slots.
+        if not ue_motion.export(mesh,dest,source_mesh=nanite is not None):
             fail("export")
     details = dict(sequence=str(sequence.asset_name) if sequence else None, slots=[],container=container,clips=[])
+    if nanite is not None:
+        details["nanite"] = nanite
     for i,row in enumerate(clips[1:]):
         try:
             anim=load_sequence(row)

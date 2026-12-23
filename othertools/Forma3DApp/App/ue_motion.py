@@ -5,7 +5,7 @@ import re
 import unreal
 
 
-def export(obj, file, preview=False):
+def export(obj, file, preview=False, source_mesh=False):
     task = unreal.AssetExportTask()
     task.object, task.filename = obj, str(file)
     task.automated = task.replace_identical = True
@@ -14,6 +14,11 @@ def export(obj, file, preview=False):
         task.options = unreal.FbxExportOption()
         for key in ("ascii", "level_of_detail", "collision"):
             task.options.set_editor_property(key, False)
+        if source_mesh:
+            try:
+                task.options.set_editor_property("export_source_mesh", True)
+            except Exception as exc:
+                unreal.log_warning("Forma source mesh export unavailable: "+str(exc))
         if isinstance(obj,unreal.AnimSequence):
             task.options.set_editor_property("export_preview_mesh", preview)
     return unreal.Exporter.run_asset_export_task(task) and file.is_file() and file.stat().st_size > 64
