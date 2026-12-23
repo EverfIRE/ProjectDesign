@@ -7,7 +7,7 @@
   "targets": {
     ".NETCoreApp,Version=v9.0": {},
     ".NETCoreApp,Version=v9.0/win-x64": {
-      "Forma3D/1.8.0": {
+      "Forma3D/1.9.0": {
         "dependencies": {
           "Microsoft.Web.WebView2": "1.0.4402.50",
           "System.ServiceProcess.ServiceController": "9.0.17",
@@ -63,7 +63,7 @@
     }
   },
   "libraries": {
-    "Forma3D/1.8.0": {
+    "Forma3D/1.9.0": {
       "type": "project",
       "serviceable": false,
       "sha512": ""

@@ -15,7 +15,7 @@ internal sealed class PreviewCache
     static readonly string Root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Forma3D","PreviewCache","v1");
     static readonly Regex OwnedFolder=new(@"\A[A-F0-9]{64}-[a-f0-9]{32}\z");
-    static readonly Regex Product=new(@"\A(model\.(fbx|glb|motion)|preview\.json|exported\.txt|surface_[0-9]+\.png|clip_[0-9]+\.(fbx|motion))\z");
+    static readonly Regex Product=new(@"\A(model\.(fbx|glb|motion|fmesh)|preview\.json|exported\.txt|surface_[0-9]+\.png|clip_[0-9]+\.(fbx|motion))\z");
     record Stamp(string Path,long Size,long Modified,long Created);
     record Manifest(Stamp[] Inputs,Dictionary<string,long> Files);
     readonly string prefix,source;
@@ -33,7 +33,7 @@ internal sealed class PreviewCache
         FileSystemInfo file=flags.HasFlag(FileAttributes.Directory)?new DirectoryInfo(path):new FileInfo(path);
         return new(path,file is FileInfo f ? f.Length : -2,file.LastWriteTimeUtc.Ticks,file.CreationTimeUtc.Ticks);
     }
-    PreviewCache(string path,string tool)
+    PreviewCache(string path,string tool,bool direct)
     {
         source=path;
         initial=Inspect(path);
@@ -43,12 +43,14 @@ internal sealed class PreviewCache
             _=>["convert.py"]
         };
         var adapters=scripts.Select(name=>Inspect(Path.Combine(AppContext.BaseDirectory,name)));
-        var key=JsonSerializer.Serialize(new {path,tool=Inspect(tool),adapters,version=typeof(PreviewCache).Assembly.GetName().Version});
+        var key=JsonSerializer.Serialize(new {path,tool=Inspect(tool),adapters,
+            decoder=direct?Inspect(UnrealPackage.Library(tool)):null,
+            version=typeof(PreviewCache).Assembly.GetName().Version});
         prefix=Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)))+"-";
     }
-    public static PreviewCache? Create(string path,string tool)
+    public static PreviewCache? Create(string path,string tool,bool direct)
     {
-        try { return new(path,tool); }
+        try { return new(path,tool,direct); }
         catch(Exception ex) when(Unavailable(ex)) { return null; }
     }
     static bool Unavailable(Exception e)=> e is IOException or UnauthorizedAccessException or JsonException

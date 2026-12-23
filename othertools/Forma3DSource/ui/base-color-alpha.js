@@ -12,7 +12,7 @@ export function looksLikeCutout(data) {
 
 const limit=96
 
-function dataCutout(texture) {
+export function dataCutout(texture) {
   const {data,width,height}=texture.image
   if(!(data instanceof Uint8Array || data instanceof Uint8ClampedArray) || data.length!==width*height*4) return false
   const x=Math.min(width,limit),y=Math.min(height,limit),sample=new Uint8Array(x*y*4)

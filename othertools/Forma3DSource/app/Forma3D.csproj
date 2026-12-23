@@ -5,7 +5,7 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>Forma3D</AssemblyName>
-    <Version>1.8.0</Version>
+    <Version>1.9.0</Version>
     <Product>Forma 3D</Product>
     <Description>Forma 3D</Description>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
