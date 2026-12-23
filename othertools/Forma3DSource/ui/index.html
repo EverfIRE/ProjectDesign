@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Forma 3D · 形览</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/mark.svg">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/main.js"></script>
+</head>
+<body data-state="starting">
+<header>
+  <div class="logo"><img src="/mark.svg" alt="">Forma <b>3D</b></div>
+  <span class="rule"></span>
+  <button id="open" class="primary" title="打开模型 (Ctrl+O)"><i data-lucide="folder-open"></i>打开模型</button>
+  <input type="file" id="picker" multiple hidden>
+  <div class="filename"><i data-lucide="file-box"></i><span id="filename">Forma 3D</span><small id="demo" hidden>示例</small></div>
+  <div class="spacer"></div>
+  <button id="snapshot" title="保存视口 PNG (Ctrl+S)"><i data-lucide="camera"></i><span>截图</span></button>
+  <span class="rule"></span>
+  <button id="help" class="icon" title="格式支持和快捷键 (?)"><i data-lucide="circle-help"></i></button>
+  <button id="panel" class="icon active" title="属性面板 (Tab)"><i data-lucide="panel-right"></i></button>
+  <div id="caption" hidden>
+    <button id="minimize" title="最小化"><i data-lucide="minus"></i></button>
+    <button id="maximize" title="最大化"><i data-lucide="square"></i></button>
+    <button id="close" title="关闭"><i data-lucide="x"></i></button>
+  </div>
+</header>
+<main>
+  <section id="viewport">
+    <canvas id="ruler" hidden aria-hidden="true"></canvas>
+    <div class="views float">
+      <button id="projection" title="切换投影 (P)"><i data-lucide="box"></i><span id="projection-text">透视</span></button>
+      <span class="rule"></span>
+      <select id="views" aria-label="视角">
+        <option value="free">自由视角</option><option value="front">正视图</option><option value="back">后视图</option>
+        <option value="left">左视图</option><option value="right">右视图</option><option value="top">顶视图</option><option value="bottom">底视图</option>
+      </select>
+    </div>
+    <svg id="gizmo" viewBox="0 0 102 102" aria-label="点击坐标轴切换视图"></svg>
+    <div class="tools float">
+      <button id="fit" class="icon" title="适应窗口 (F)"><i data-lucide="scan"></i></button>
+      <button id="reset-camera" class="icon" title="重置视角 (Home)"><i data-lucide="rotate-ccw"></i></button>
+      <span class="rule"></span>
+      <button id="auto" class="icon" title="自动环绕 (R)"><i data-lucide="orbit"></i></button>
+      <button id="grid" class="icon active" title="显示地面网格 (G)"><i data-lucide="grid-3x3"></i></button>
+      <button id="measure" class="icon" title="三维标尺 · 宽、高、长 (M)" aria-pressed="false"><i data-lucide="ruler"></i></button>
+      <button id="light" class="icon" title="灯光曝光"><i data-lucide="sun-medium"></i></button>
+      <div class="exposure float" hidden>曝光<input aria-label="曝光" type="range" step=".01" min=".2" max="2.5" value="0.85" id="exposure"><output id="exposure-value">0.85</output></div>
+    </div>
+    <div id="modes" class="float">
+      <button class="active" data-mode="pbr" title="材质预览 (1)"><i data-lucide="aperture"></i>材质</button>
+      <button data-mode="clay" title="统一灰白材质 (2)"><i data-lucide="circle"></i>白模</button>
+      <button data-mode="normal" title="检查表面法线 (4)"><i data-lucide="blend"></i>法线</button>
+      <span class="rule"></span>
+      <button id="wire" data-mode="wire" title="在表面叠加三角网格 (3)" aria-pressed="false"><i data-lucide="waypoints"></i>网格</button>
+    </div>
+    <div id="animation" class="float" hidden>
+      <button id="play" title="播放 / 暂停 (空格)" aria-label="播放"><i data-lucide="play"></i></button>
+      <select id="clip" aria-label="动画片段"></select>
+      <input type="range" min="0" step=".001" id="time" aria-label="时间轴">
+      <output id="seconds"></output>
+      <button id="follow" title="让角色在画面内原地播放，保留垂直运动">跟随</button>
+    </div>
+    <div id="notice" class="float" role="status" hidden><span></span><button class="icon" id="dismiss" title="关闭"><i data-lucide="x"></i></button></div>
+    <div id="busy" hidden><div class="float"><div class="spinner"></div><span></span><button id="cancel">取消</button></div></div>
+    <div id="drop" hidden><i data-lucide="folder-open"></i><strong>松开以替换当前模型</strong><span>可同时拖入材质、贴图和关联文件</span></div>
+  </section>
+  <aside>
+    <section>
+      <h2><i data-lucide="box"></i>模型信息<span class="spacer"></span><small id="type"></small></h2>
+      <div id="counts" class="counts">
+        <div id="vertex-count"><label id="vertex-label">顶点数</label><strong id="vertices">—</strong></div>
+        <div id="face-count" title="三角化前的原始多边形数，每个四边形或多边形计一面" hidden><label>建模面</label><strong id="faces">—</strong></div>
+        <div title="三角化后实际用于绘制的三角形数"><label>三角面</label><strong id="triangles">—</strong></div>
+      </div>
+      <div class="stat"><label>文件大小</label><span id="size">—</span></div>
+      <div class="stat" id="mesh-stat"><label>网格 / 材质</label><span id="parts">—</span></div>
+      <div class="stat" id="map-stat"><label>纹理贴图</label><span id="textures">—</span></div>
+      <div id="asset-note" hidden></div>
+      <div id="rig-info" class="stat" hidden><label>骨骼 / 蒙皮网格</label><span id="binding"></span></div>
+      <div id="rig-controls" hidden>
+        <button id="rig" title="显示或隐藏骨骼 (B)" aria-pressed="false"><i data-lucide="bone"></i>骨骼</button>
+        <button id="mannequin" title="切换小白人预览 (H)" aria-pressed="false"><i data-lucide="person-standing"></i>小白人</button>
+        <span id="clips-count"></span>
+      </div>
+      <div class="dimensions">
+        <label>包围盒尺寸 <span id="metric">m</span></label>
+        <div class="triplet" id="dimensions"><div><b>X</b><span>—</span></div><div><b>Y</b><span>—</span></div><div><b>Z</b><span>—</span></div></div>
+      </div>
+    </section>
+    <section id="material">
+      <h2><i data-lucide="sliders-horizontal"></i>材质参数<span class="spacer"></span><button id="reset-material" title="恢复自动贴图、中灰、粗糙度 0.50 和金属度 0.00"><i data-lucide="rotate-ccw"></i>重置</button></h2>
+      <div id="finishes" role="group" aria-label="材质来源">
+        <button data-style="auto" aria-pressed="true" title="优先显示模型贴图，缺少贴图时使用下方参数">自动贴图</button>
+        <button data-style="solid" aria-pressed="false" title="忽略贴图，统一预览表面">纯色</button>
+        <button data-style="original" aria-pressed="false" title="查看导入的材质、顶点色及贴图">原始材质</button>
+      </div>
+      <div id="material-fields">
+        <label for="base-color">基础色</label>
+        <input type="color" id="base-color" value="#808080" title="选择基础色">
+        <input type="text" id="color-hex" aria-label="十六进制颜色" value="#808080" spellcheck="false" maxlength="7">
+        <label for="roughness">粗糙度</label>
+        <input type="range" id="roughness" min="0" max="1" step="0.01" value="0.5">
+        <input type="number" id="roughness-value" aria-label="粗糙度数值" min="0" max="1" step="0.01" value="0.50">
+        <label for="metalness">金属度</label>
+        <input type="range" id="metalness" min="0" max="1" step="0.01" value="0">
+        <input type="number" id="metalness-value" aria-label="金属度数值" min="0" max="1" step="0.01" value="0.00">
+      </div>
+      <div id="material-note" hidden></div>
+    </section>
+    <section id="correction">
+      <h2><i data-lucide="axis-3d"></i>坐标校正<span class="spacer"></span><button id="reset-axis" title="恢复文件坐标"><i data-lucide="rotate-ccw"></i>重置</button></h2>
+      <label>来源预设<select id="source"></select></label>
+      <div id="hint"></div>
+      <div class="pair">
+        <label>向上轴<select id="up"></select></label><label>正面轴<select id="front"></select></label>
+        <label>坐标系<select id="hand"><option value="R">右手系</option><option value="L">左手系</option></select></label>
+        <label>模型单位<select id="unit"></select></label>
+      </div>
+      <label class="rotation">附加旋转 <span>°</span></label>
+      <div class="triplet angles">
+        <label><b>X</b><input type="number" value="0" step="1" id="rx" aria-label="旋转 X"></label>
+        <label><b>Y</b><input type="number" value="0" step="1" id="ry" aria-label="旋转 Y"></label>
+        <label><b>Z</b><input type="number" value="0" step="1" id="rz" aria-label="旋转 Z"></label>
+      </div>
+    </section>
+    <div class="note"><i data-lucide="shield-check"></i>调整仅用于预览，原文件保持不变</div>
+  </aside>
+</main>
+<footer>
+  <div id="status"><em></em><span>正在连接</span></div>
+  <span class="rule"></span>
+  <div class="shortcuts"><i data-lucide="mouse"></i>左键旋转 <span>右键平移</span> 滚轮缩放</div>
+  <span class="spacer"></span><div id="engine"></div>
+</footer>
+<dialog id="help-dialog">
+  <div class="row"><div class="logo"><img src="/mark.svg" alt="">Forma <b>3D</b></div><div class="spacer"></div><button class="icon" id="close-help" title="关闭"><i data-lucide="x"></i></button></div>
+  <p>双击模型会优先复用已打开的预览窗口。按住 Shift 双击可另开窗口对比。将新模型拖到窗口任意位置可替换预览，再次拖入相同文件可重新读取。浏览器中请将贴图、MTL、BIN 与模型一起拖入。</p>
+  <div id="default-apps" hidden>
+    <div class="row"><strong id="default-count">双击预览</strong><span class="spacer"></span><button id="choose-defaults"><i data-lucide="file-box"></i>Windows 默认应用</button></div>
+    <p id="default-pending" hidden></p>
+    <p id="default-excluded">保留原有打开方式的模型仍可拖入预览。</p>
+  </div>
+  <h2>支持的格式</h2>
+  <div id="format-list"></div>
+  <p>桌面版仅在打开相应文件时调用本机软件。MAX 使用 Blender 5.2+ 和随附的 BlenderMax，MB 需要已授权的 Maya 和 FBX 插件。请仅打开可信工程。</p>
+  <p>UASSET 支持兼容 UE5 的未烘焙静态网格、骨骼网格、骨架、动画序列和物理资产指定的预览网格。组合动画和混合空间可分段查看关联的动画序列。保留工程 Content 目录结构可自动查找关联模型、材质实例和纹理。找不到基础色贴图时用中灰。复杂着色节点可能有差异。</p>
+  <h2>材质与贴图</h2>
+  <p>默认使用中灰、粗糙度 0.50、金属度 0.00 和 ACES Filmic。自动贴图会逐个材质槽加载可用的贴图，调整相应参数可为贴图调色或改变强度。选择“纯色”可忽略贴图，选择“原始材质”可查看文件自带的材质和顶点色。重置或打开新文件可恢复默认参数。</p>
+  <h2>骨骼动画</h2>
+  <p>空格播放或暂停，拖动时间轴检查姿态，按 B 显示骨架，按 H 切换小白人。跟随模式抵消水平位移。没有模型时可单独查看骨架，缺少骨架文件时会按常见人形命名推测层级。失焦暂停，返回后继续。</p>
+  <h2>坐标与视图</h2>
+  <p>预览以 glTF 的 +Y 向上、+Z 正面、右手系和米为基准。选择原始数据的来源预设，或按导出的轴向、单位手动修正。已按 glTF 导出的文件应优先保留自动识别。</p>
+  <p>F 适应窗口　Home 重置视角　P 切换投影　G 地面　R 环绕<br>1 材质　2 白模　3 网格叠加　4 法线　M 三维标尺<br>Tab 属性面板　Ctrl + S 截图　拖动顶部文件名或空白处移动窗口</p>
+  <div class="row"><button class="primary" id="load-demo"><i data-lucide="box"></i>打开骨骼动画示例</button><span class="spacer"></span><span>本机预览 · v1.7.0</span></div>
+</dialog>
+</body>
+</html>

@@ -1,6 +1,6 @@
 # ProjectDesign
 
-ProjectDesign publishes independent Codex plugins for project documentation, physics simulation and authorized editing of Luojian server projects.
+ProjectDesign publishes independent Codex plugins for project documentation, physics simulation and authorized editing of Luojian server projects, along with standalone tools.
 
 ## Plugins
 
@@ -11,6 +11,10 @@ ProjectDesign publishes independent Codex plugins for project documentation, phy
 | [`luojian-mcp`](plugins/luojian-mcp/README.md) | Connects a local MCP client to 络简 server projects for editing, asset transfers, backups and access management. | `@luojian-mcp` |
 
 Physics Simulation Superpowers is Unreal Engine / Chaos first. Its physics tasks 17–23 concentrate on Unreal Engine; other engines remain concise unless their physics systems are unusually strong, such as Jolt, PhysX, Rapier, or Box2D.
+
+## Standalone tools
+
+[Forma 3D · 形览 1.7.0](othertools/Forma3DApp/README.md) previews 3D models on Windows x64. Download the entire [`Forma3DApp`](othertools/Forma3DApp/) folder and run `App\Forma3D.exe`, or use the included installer. The [development source](othertools/Forma3DSource/) and [standalone tool publishing guide](othertools/AGENTS.md) are also available in the repository.
 
 ## Install from the Codex plugin marketplace
 
@@ -73,6 +77,8 @@ The panel runs on loopback only and expires after 15 minutes. Use the browser pa
 | `plugins/project-design-keeper/` | Deterministic, installable Keeper release tree. |
 | `plugins/physics-simulation-superpowers/` | Deterministic, installable physics release tree. |
 | `plugins/luojian-mcp/` | Installable Luojian MCP with bundled Node.js runtime dependencies. |
+| `othertools/<Tool>Source/` | Standalone tool source, build scripts and tests. |
+| `othertools/<Tool>App/` | Ready-to-run standalone tool releases. |
 | `test/distribution.test.mjs` | Repository-wide source/release, marketplace, artifact, and CI contracts. |
 
 For plugin content, `sources/*` is the only hand-maintained source of release bytes. The `plugins/*` directories are deterministic installable outputs produced from their matching source trees and committed so the marketplace can install them. Do not hand-edit `plugins/*`; change the corresponding `sources/*` tree, regenerate the release, and verify byte parity.

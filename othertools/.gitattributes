@@ -1,0 +1,2 @@
+# Preserve the exact bytes of built application packages.
+*App/** -text !eol

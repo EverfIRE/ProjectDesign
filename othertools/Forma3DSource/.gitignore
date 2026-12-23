@@ -1,0 +1,8 @@
+node_modules/
+app/bin/
+app/obj/
+app/wwwroot/
+out/
+artifacts/
+*.user
+__pycache__/

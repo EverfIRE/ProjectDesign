@@ -1,0 +1,103 @@
+{
+  "runtimeTarget": {
+    "name": ".NETCoreApp,Version=v9.0/win-x64",
+    "signature": ""
+  },
+  "compilationOptions": {},
+  "targets": {
+    ".NETCoreApp,Version=v9.0": {},
+    ".NETCoreApp,Version=v9.0/win-x64": {
+      "Forma3D/1.7.0": {
+        "dependencies": {
+          "Microsoft.Web.WebView2": "1.0.4402.50",
+          "System.ServiceProcess.ServiceController": "9.0.17",
+          "Microsoft.Web.WebView2.Core": "1.0.4402.50",
+          "Microsoft.Web.WebView2.WinForms": "1.0.4402.50"
+        },
+        "runtime": {
+          "Forma3D.dll": {}
+        }
+      },
+      "Microsoft.Web.WebView2/1.0.4402.50": {
+        "native": {
+          "runtimes/win-x64/native/WebView2Loader.dll": {
+            "fileVersion": "1.0.4402.50"
+          }
+        }
+      },
+      "System.Diagnostics.EventLog/9.0.17": {
+        "runtime": {
+          "runtimes/win/lib/net9.0/System.Diagnostics.EventLog.dll": {
+            "assemblyVersion": "9.0.0.0",
+            "fileVersion": "9.0.1726.26416"
+          }
+        }
+      },
+      "System.ServiceProcess.ServiceController/9.0.17": {
+        "dependencies": {
+          "System.Diagnostics.EventLog": "9.0.17"
+        },
+        "runtime": {
+          "runtimes/win/lib/net9.0/System.ServiceProcess.ServiceController.dll": {
+            "assemblyVersion": "9.0.0.17",
+            "fileVersion": "9.0.1726.26416"
+          }
+        }
+      },
+      "Microsoft.Web.WebView2.Core/1.0.4402.50": {
+        "runtime": {
+          "Microsoft.Web.WebView2.Core.dll": {
+            "assemblyVersion": "1.0.4402.50",
+            "fileVersion": "1.0.4402.50"
+          }
+        }
+      },
+      "Microsoft.Web.WebView2.WinForms/1.0.4402.50": {
+        "runtime": {
+          "Microsoft.Web.WebView2.WinForms.dll": {
+            "assemblyVersion": "1.0.4402.50",
+            "fileVersion": "1.0.4402.50"
+          }
+        }
+      }
+    }
+  },
+  "libraries": {
+    "Forma3D/1.7.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Microsoft.Web.WebView2/1.0.4402.50": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-iSd5GL/Ifyy2zhbv8u8SYpMnqeIADW4nO6b3n5kaK0OOSz15GaQS8K9YmbVyYwYR4i53d7A1IJstMlamos9Uzg==",
+      "path": "microsoft.web.webview2/1.0.4402.50",
+      "hashPath": "microsoft.web.webview2.1.0.4402.50.nupkg.sha512"
+    },
+    "System.Diagnostics.EventLog/9.0.17": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-4CxRyWjLb+XAXLG+uUJZoDReoUIFe+fVvbfI6FUl/BQoehnhgHIoeQknNBLTrYBOWAY4JWk20nJYCedhD1IIcw==",
+      "path": "system.diagnostics.eventlog/9.0.17",
+      "hashPath": "system.diagnostics.eventlog.9.0.17.nupkg.sha512"
+    },
+    "System.ServiceProcess.ServiceController/9.0.17": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-YN0Hl9kiFT2GpY3EzAsWiHL/IiaCnbDYH0xsZ8zPyJi88xKGY3ubY9Y7p9xYbsguMaYMvUAub4nDo6FK4LsZqw==",
+      "path": "system.serviceprocess.servicecontroller/9.0.17",
+      "hashPath": "system.serviceprocess.servicecontroller.9.0.17.nupkg.sha512"
+    },
+    "Microsoft.Web.WebView2.Core/1.0.4402.50": {
+      "type": "reference",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Microsoft.Web.WebView2.WinForms/1.0.4402.50": {
+      "type": "reference",
+      "serviceable": false,
+      "sha512": ""
+    }
+  }
+}
