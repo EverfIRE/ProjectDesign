@@ -1,0 +1,6 @@
+.max
+.mb
+.blend
+.ase
+.mdc
+.pcd

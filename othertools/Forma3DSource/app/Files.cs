@@ -1,0 +1,145 @@
+using Microsoft.Web.WebView2.Core;
+using System.Text.Json;
+
+namespace Forma3D;
+
+internal sealed class ModelFiles : IDisposable
+{
+    private static readonly HashSet<string> Resources = new(StringComparer.OrdinalIgnoreCase) {
+        ".mtl",".bin",".buffer",".png",".jpg",".jpeg",".bmp",".gif",".webp",".avif",".ktx2",
+        ".dds",".tga",".hdr",".exr",".tif",".tiff",".basis",".drc",".texture",".usd",".usdc",".usda"
+    };
+    public readonly string Source;
+    readonly long sourceSize;
+    readonly DateTime sourceTime;
+    public readonly string Key = Guid.NewGuid().ToString("N");
+    public string Main { get; private set; }
+    public string Ext => Path.GetExtension(Main).TrimStart('.').ToLowerInvariant();
+    public string OriginalExt => Path.GetExtension(Source).TrimStart('.').ToLowerInvariant();
+    public string? Converter => OriginalExt switch {
+        "blend" or "abc" => "Blender", "max" => "BlenderMax", "mb" => "Maya",
+        "uasset" => previewMesh is {Length:>0} ? "Unreal Engine · 预览网格 "+previewMesh : "Unreal Engine", _ => null
+    };
+    string? previewMesh;
+    JsonElement? unreal;
+    DirectoryInfo? work;
+    CoreWebView2SharedBuffer? transfer;
+    Basis? basis;
+    public ModelFiles(string path)
+    {
+        Source = Main = Path.GetFullPath(path);
+        var file = new FileInfo(Source);
+        if (!file.Exists) throw new FileNotFoundException("文件不存在或已移动。");
+        sourceSize=file.Length;
+        sourceTime=file.LastWriteTimeUtc;
+    }
+    public bool CanReopen() {
+        // Converted output is privately owned until the next selection.
+        var file=new FileInfo(Main);
+        return file.Exists && (Converter!=null || (file.Length==sourceSize && file.LastWriteTimeUtc==sourceTime));
+    }
+    public object Describe(int request=0) => new { kind = "file", name = Path.GetFileName(Source), request,
+        ext = Ext, sourceExt = OriginalExt, converter = Converter,
+        size = sourceSize, url = "/model/" + Key + "/", basis, unreal };
+
+    // Populate the WebView's shared memory in parallel with window creation.
+    // Bound peak memory. The existing streaming URL remains valid on every path.
+    public async Task Prepare(CoreWebView2Environment env, CancellationToken token)
+    {
+        if(Ext is not ("fbx" or "glb" or "gltf" or "vrm" or "obj" or "stl" or "ply")) return;
+        try {
+            using var input=new FileStream(Main,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete,
+                65536,FileOptions.Asynchronous|FileOptions.SequentialScan);
+            long size=input.Length;
+            if(size<=0 || size>256L*1024*1024) return;
+            transfer=env.CreateSharedBuffer((ulong)size);
+            using var target=transfer.OpenStream();
+            var head=new byte[(int)Math.Min(size,Probe.Limit)];
+            await input.ReadExactlyAsync(head,token);
+            target.Write(head);
+            var inspect=Task.Run(()=>Probe.Inspect(Ext,head),token);
+            await input.CopyToAsync(target,262144,token);
+            if(input.Position!=size) throw new IOException("文件已更改");
+            basis=await inspect;
+        } catch(OperationCanceledException) { throw; }
+        catch(Exception) { ReleaseTransfer(); } // Older runtimes can use /model/<key>/main.
+    }
+    public bool TrySend(CoreWebView2 core,int request)
+    {
+        if(transfer==null) return false;
+        try {
+            core.PostSharedBufferToScript(transfer,CoreWebView2SharedBufferAccess.ReadOnly,
+                JsonSerializer.Serialize(Describe(request),JsonSerializerOptions.Web));
+            return true;
+        } catch(Exception) { return false; }
+        finally { ReleaseTransfer(); }
+    }
+    void ReleaseTransfer() { transfer?.Dispose(); transfer=null; basis=null; }
+
+    public string Resolve(string relative)
+    {
+        if (relative == "main") return Main;
+        // Secondary animation-only files belong exclusively to the scratch project.
+        if (OriginalExt=="uasset" && work!=null &&
+            System.Text.RegularExpressions.Regex.IsMatch(relative, @"\Aclip_[0-9]+\.(fbx|motion)\z")) {
+            var clip=Path.Combine(work.FullName,relative);
+            if(!File.GetAttributes(clip).HasFlag(FileAttributes.ReparsePoint)) return clip;
+            throw new IOException();
+        }
+        if (!relative.StartsWith("res/", StringComparison.Ordinal)) throw new IOException();
+        var rel = Uri.UnescapeDataString(relative[4..]).Replace('\\','/');
+        if (!Resources.Contains(Path.GetExtension(rel))) throw new IOException();
+        var parts = rel.Split('/');
+        foreach (var part in parts) {
+            if (part is "" or "." or ".." || part.EndsWith('.') || part.EndsWith(' ') ||
+                part.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) throw new IOException();
+        }
+        string? Find(params string[] segments) {
+            var path = Path.GetDirectoryName(Main)!;
+            try {
+                foreach (var part in segments) {
+                    path = Path.Combine(path, part);
+                    if (File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint)) throw new IOException();
+                }
+                return path;
+            }
+            catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return null; }
+        }
+        var match = Find(parts);
+        if (match!=null) return match;
+        // A repackaged FBX often retains the exporter's old paths. Check
+        // only local, known locations with the same reparse-point checks.
+        if (Ext=="fbx") {
+            var leaf=parts[^1];
+            if (parts.Length>1 && Find(leaf) is string flat) return flat;
+            foreach (var dir in new[]{Path.GetFileNameWithoutExtension(Main)+".fbm","Textures","Maps"})
+                if (Find(dir,leaf) is string candidate) return candidate;
+        }
+        throw new FileNotFoundException();
+    }
+
+    public async Task ConvertAsync(CancellationToken cancel)
+    {
+        work = Directory.CreateTempSubdirectory("Forma3D-");
+        var output = Path.Combine(work.FullName, OriginalExt is "mb" or "uasset" ? "model.fbx" : "model.glb");
+        await Converters.Convert(Source, OriginalExt, output, cancel);
+        if(OriginalExt=="uasset") {
+            previewMesh=await File.ReadAllTextAsync(Path.Combine(work.FullName,"exported.txt"),cancel);
+            var details=Path.Combine(work.FullName,"preview.json");
+            if(File.Exists(details)) unreal=JsonSerializer.Deserialize<JsonElement>(await File.ReadAllTextAsync(details,cancel));
+            var motion=Path.Combine(work.FullName,"model.motion");
+            if(File.Exists(motion)) output=motion;
+        }
+        Main = output;
+    }
+
+    public void Dispose()
+    {
+        ReleaseTransfer();
+        // work is the exclusively owned DirectoryInfo from CreateTempSubdirectory.
+        // No user source or project directory is ever assigned to it.
+        try { work?.Delete(recursive:true); }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+    }
+}

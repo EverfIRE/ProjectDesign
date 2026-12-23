@@ -23,6 +23,8 @@
 - NextGame 材质助手已迁入根市场。维护 `sources/nextgame-materials/` 和 `plugins/nextgame-materials/` 时，保留 GameBuddy、Codex 和 stdio 入口的兼容性。同步 GitHub 插件时必须保留 GitLab 独立开发的插件及其市场条目。
 - Keeper 与络简 MCP 的研发记录联动依赖两者的兼容版本。升级其中一个时必须一起同步、构建和验证另一个，不能只更新单个发布目录。
 
+独立工具在 `othertools/` 下按 `<Tool>Source/` 和 `<Tool>App/` 成对开发与发布。完整流程见 [独立工具开发与发布](othertools/AGENTS.md)。
+
 ## 变更与发布验收
 
 1. 从 `sources/<id>/` 修改并测试，使用插件自己的打包流程生成或同步 `plugins/<id>/`。不得只修改发布副本。发布时核对源清单、发布清单和根 README 的版本。迁移代码要记录上游仓库、版本或提交，区分导入内容与 GitLab 后续开发。

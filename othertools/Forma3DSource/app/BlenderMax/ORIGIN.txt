@@ -1,0 +1,6 @@
+BlenderMax / Max Importer 2.3.0
+https://github.com/Tzeentchnet/BlenderMax/tree/e187d36d3c84ac289bea3b48973be94db7553ce8
+Source directory: source
+License: GPL-3.0-or-later. See LICENSE and blender_manifest.toml.
+The Python sources and manifest are distributed unchanged for use by Blender.
+Forma 3D invokes Blender in a separate process on a desktop MAX file selection.
