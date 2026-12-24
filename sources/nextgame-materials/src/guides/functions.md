@@ -20,7 +20,7 @@
 - Description 首行示例 `[Layer: L1] [Stage: VS Only] [Tex: 1] [Cost: Med]`。Stage 选 `All`、`PS Only`、`VS Only`、`UI`、`PP`，Cost 选 `Low`、`Med`、`High`。按真实路径标注，多个输出有不同开销时在说明中分别写出采样数与条件。区分采样次数、纹理对象和 Sampler 数。
 - 输入输出均写 Description、类型、语义、单位、合法范围、坐标空间和 Sort Priority。输入排序 0–9 属性包或主控，10–19 坐标与几何，20–29 纹理，30–49 核心调节，50 起微调。输出将最常用结果排前，保留已有端口标识和顺序。
 - 每个 FunctionInput 开启 Use Preview Value as Default。UV 通常接 TexCoord[0]，切线法线用 (0,0,1)，平铺取 1，附加位移默认 0。对零长度向量、相等区间、除零和非法幂给出明确回退。`PosWS`、`PivotWS`、`NormalTS` 等带空间后缀，不能将世界位置直接当偏移。
-- TextureObject 的 Preview 接 `/GameMaterials/BaseTexture/` 公共贴图，依用途核对压缩、sRGB、Sampler Type 和维度。颜色可选 `T_Default_BC`，法线可选 `T_FlatNormal`。线性数据先核实实际资源设置。避免把业务默认贴图写进 L1。
+- TextureObject 的 Preview 优先使用 `/GameMaterials/SDCMaterials/BaseTexture/` 公共贴图。按用途核对压缩、sRGB、Sampler Type 和维度。白色遮罩可用 `T_white`。线性数据和法线先核实实际资源设置。避免把业务默认贴图写进 L1。
 - 深度、场景纹理、屏幕导数和隐式 Mip 采样限制在 PS 或相容域。VS 采样显式给 Mip，递归检查所有可达输入和预览连线。`All` 需所有用到的路径都安全。UI/PP 的场景输入能力按域另查。
 - L2 的图元独立值优先 CPD，全局共享状态用 MPC，独立演出按需 MID。已有粒子绑定沿用 [动态参数协议](contracts.md)，不擅自占用槽位。
 

@@ -6,7 +6,7 @@ AiToolSet 是面向团队的 GitLab 插件市场，可在支持 Git 市场的 Ch
 | --- | --- | --- |
 | ProjectDesignKeeper (`project-design-keeper`) | 1.6.1 | 维护项目设计知识库，复用络简任务表，将研发记录引用的本地说明文件关联到知识页。 |
 | 络简 MCP (`luojian-mcp`) | 1.2.3 | 在当前用户权限内读取和编辑络简工程，预演 Markdown 页面中的本地文件引用。 |
-| NextGame 材质助手 (`nextgame-materials`) | 1.2.0 | 查询材质规范、图和依赖，显式同步已保存的项目材质。 |
+| NextGame 材质助手 (`nextgame-materials`) | 1.3.0 | 查询材质规范、图和依赖，显式同步已保存的项目材质。 |
 
 ## 独立工具
 

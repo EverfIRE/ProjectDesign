@@ -2,6 +2,7 @@
 import argparse
 import csv
 import hashlib
+import html
 import json
 import os
 from pathlib import Path
@@ -19,6 +20,7 @@ if not HOME.is_absolute():
     raise ValueError("NEXTGAME_MATERIALS_HOME must be an absolute path")
 CONFIG = HOME / "projects.json"
 PREFIX = "/GameMaterials/SDCMaterials/"
+SDC_DIRECTORY = Path("Plugins/GameMaterials/Content/SDCMaterials")
 FORMAT = 2
 with (HERE / "guides/catalog.tsv").open(encoding="utf-8-sig") as f:
     PURPOSE = {PREFIX + row["path"]: row["purpose"] for row in csv.DictReader(f, delimiter="\t")}
@@ -39,7 +41,7 @@ def projects():
 
 
 def check_root(root):
-    base = root / "Plugins/GameMaterials/Content/SDCMaterials"
+    base = root / SDC_DIRECTORY
     if not (root / "NextGame.uproject").is_file() or not base.is_dir():
         raise ValueError("NextGame.uproject or SDCMaterials missing. Check the configured checkout.")
     return base
@@ -90,6 +92,86 @@ def scan(root):
     if not files:
         raise ValueError("No packages found. Verify workspace sync before rebuilding.")
     return files
+
+
+def inventory_marker(files):
+    """Stable across machines. Reuse the saved material hashes from scan()."""
+    data = json.dumps(files, sort_keys=True, separators=(",", ":")).encode()
+    return "<!-- SDC material SHA256 " + hashlib.sha256(data).hexdigest() + " -->"
+
+
+def keeper_route(root, files, pending):
+    """Optional agent handoff. Never discover a parent pack or start Keeper."""
+    base = root / SDC_DIRECTORY
+    pack = base / "docs/project-design"
+    try:
+        if not (pack / "manifest.json").is_file() or not (pack / "index.md").is_file():
+            return None
+        reference = base / "SDCReference.md"
+        for path in (pack / "manifest.json", pack / "index.md", reference):
+            if path.resolve() != path.absolute():
+                return None
+        route = {"root": str(base), "index": "docs/project-design/index.md",
+                 "module": "sdc-materials", "material_snapshot": "unavailable"}
+        if pending:
+            route["material_snapshot"] = "pending"
+        elif reference.is_file():
+            with reference.open("rb") as f:
+                marker = f.readline(160).rstrip(b"\r\n")
+            route["material_snapshot"] = "matched" if marker == inventory_marker(files).encode() else "changed"
+        return route
+    except (OSError, RuntimeError):
+        return None
+
+
+def sdc_reference(project):
+    """Render local evidence for a manual refresh. No editor, pack or project writes."""
+    report, files, index = sync(project, disk_only=True)
+    if report["pending"] or report["paused"] or report["warning"]:
+        raise ValueError("SDC snapshot incomplete. Check materials_search and sync pending packages before export.")
+    base = check_root(Path(report["root"]))
+    rows = [inventory_marker(files), "# SDC 材质资产摘要", "",
+            "由 materials_guide 的 sdc 主题生成。仅含已保存的图快照和配套资产文件名。"
+            "首行指纹只覆盖 Material 和 MaterialFunction。参数为图中声明，含可能未启用的分支。", ""]
+    for folder in ("Material", "MaterialFunction"):
+        paths = sorted(p for p in files if p.startswith(PREFIX + folder + "/"))
+        rows.extend([f"## {folder}（{len(paths)}）", ""])
+        for path in paths:
+            item = index[path]
+            label = path.removeprefix(PREFIX)
+            if folder == "Material":
+                switches = ", ".join(sorted(item["static_switches"]))
+                rows.append(f"- {label} · {item['metadata'].get('blend_mode')} · {switches}")
+            else:
+                pins = [", ".join(str(pin["name"]) for pin in item[key]) for key in ("inputs", "outputs")]
+                rows.append(f"- {label} · {pins[0]} → {pins[1]}")
+        rows.append("")
+    rows.extend(["## 主图、遮罩和精修的直接参数声明", ""])
+    names = {"BaseTexChannel", "BaseAlphaChannel", "BaseAlphaMulMask", "Opacity_Refine", "MaskChannelWeights"}
+    for path in sorted(files):
+        params = [f"{p['name']}={p['default']}" for p in index[path]["parameters"] if p["name"] in names]
+        if params:
+            rows.append(f"- {path.removeprefix(PREFIX)} · " + " · ".join(params))
+    rows.extend(["", "## 资产内的参数说明（同文合并，仅作参考）", ""])
+    notes = {}
+    for path in sorted(files):
+        for param in index[path]["parameters"]:
+            if param["name"] in names or param["name"] == "MaskTex":
+                desc = " ".join(param["description"].split())
+                if desc:
+                    notes.setdefault((param["name"], desc), []).append(path.rsplit("/", 1)[1])
+    for (name, desc), owners in sorted(notes.items()):
+        rows.append(f"- {name} · {', '.join(owners)} · {html.escape(desc)}")
+    rows.extend(["", "## 配套资产（仅列文件，不推断用途或引用）", ""])
+    for folder in sorted(base.iterdir()):
+        if folder.name not in {"BaseTexture", "Curve", "MaterialParameterCollection", "PhysicsMaterial", "RuntimeVirtualTexture"} or not folder.is_dir():
+            continue
+        if folder.resolve() != folder.absolute():
+            continue
+        names = sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*.uasset"))
+        if names:
+            rows.append(f"- {folder.name} · " + ", ".join(names))
+    return "\n".join(rows) + "\n"
 
 
 class ExportInterrupted(RuntimeError):
@@ -337,6 +419,9 @@ def sync(project="default", full=False, disk_only=False, retry_failed=False):
                   "pending": sorted(files.keys() - records.keys()), "paused": sorted(paused), "errors": errors, "warning": problem,
                   "scope": "Saved MaterialFunction/ and Material/ packages. UE facts are last read-back snapshots.",
                   **change}
+        route = keeper_route(root, files, report["pending"])
+        if route:
+            report["keeper"] = route
         return report, files, records
     finally:
         db.close()

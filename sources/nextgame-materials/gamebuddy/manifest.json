@@ -3,7 +3,7 @@
   "kind": "app",
   "id": "nextgame.materials",
   "publisherId": "nextgame",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "displayName": "NextGame 材质助手",
   "platformApi": 1,
   "providerDependencies": [],

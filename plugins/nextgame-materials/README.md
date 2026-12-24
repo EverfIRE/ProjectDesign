@@ -2,7 +2,7 @@
 
 连接公司内网并确认有仓库读取权限。在桌面端选择 **插件 → 添加 → 添加插件市场**，填写 `https://gitlab-cd.seasungame.com/qiupeng/aitoolset.git`，分支选 `main`。从 **AiToolSet** 安装 **NextGame 材质助手**（`nextgame-materials`）。已添加市场的用户直接选择插件。CLI 可用 `codex plugin add nextgame-materials@aitoolset`。
 
-若从 `nextgame-ta` 或 GameBuddy 本地安装迁入，请先停用旧入口，避免旧版查询自动导出。仅启用一个来源，重开宿主并在新会话确认版本为 1.2.0。当前版本复用已有工程绑定、SDK 和本机快照。
+若从 `nextgame-ta` 或 GameBuddy 本地安装迁入，请先停用旧入口，避免旧版查询自动导出。仅启用一个来源，重开宿主并在新会话确认版本为 1.3.0。当前版本复用已有工程绑定、SDK 和本机快照。
 
 ## 运行环境与绑定
 
@@ -28,4 +28,10 @@ python -m pip install --upgrade --only-binary=:all: --target "$HOME\.nextgame-ma
 3. `materials_sync` 默认增量刷新变化项和受影响的调用者。`disk_only=true` 仅盘点磁盘。更换外部 shader、纹理、平台或画质并重载后使用 `full=true`。若导出中断，检查 warning、errors 和 paused。排除原因后用 `retry_failed=true` 重试。全量同步也会跳过指纹未变的暂停项。
 4. `materials_inspect` 接受唯一资产名或包路径，支持 summary、ports、parameters、dependencies、graph、performance。检查 pending、observed 和 purpose_source。反向引用仅覆盖库内已索引的包。统计反映导出时的默认材质，实例变体和 GPU 耗时需另查。`materials_history` 最多保留 100 条同步事件。
 
-日常材质改动只需提交项目资产和相关项目文件。通用规范、助手代码或发布文件变更才随 AiToolSet 更新。个人 ZIP、绑定、SDK、缓存和原始图留在本机。
+## 可选的 SDC 设计知识
+
+材质助手可独立运行。使用 Keeper 的项目将知识根目录限定为 `Plugins/GameMaterials/Content/SDCMaterials`。只有该目录下同时存在 `docs/project-design/index.md` 和 `manifest.json` 时，检索、详情和同步才返回 `keeper` 路径及图包指纹对比状态。宿主按需使用该根目录和模块 `sdc-materials` 调用 Keeper 的 `query_context`。助手没有 Keeper 依赖，也不会自动调用或写入 Keeper。
+
+用 `materials_guide(topic="sdc", project="default")` 获取当前工程的文本摘要。它每次读取已保存图的索引，索引不完整时先提示同步。配套资源只列文件名。摘要可独立阅读，授权维护时保存为 SDC 根目录下的 `SDCReference.md` 后再刷新 Keeper。图包指纹不覆盖外部资源或未保存的编辑。资产改动不需要重装助手。
+
+通用规范、助手代码或发布文件变更才随 AiToolSet 更新。个人 ZIP、绑定、SDK、缓存和原始图留在本机。

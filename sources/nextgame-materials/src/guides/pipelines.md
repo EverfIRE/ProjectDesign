@@ -1,21 +1,21 @@
 # 母材质选型与实例派生
 
+此表保留 5.8 选型基线。实际可用管线及其开关查 materials_search 或 materials_guide 的 sdc 主题，不根据表格推断当前分支必然存在某项资产。
+
 按材质域、光照需求、混合方式、额外渲染特性逐项排除。明确是否必须写深度、绘制暗部、扭曲真实背景或接收场景光。题材、面片或网格载体、参数多少都不单独构成拆分理由。满足表现时选项目成本等级最低的一条路径。
 
-## 已落地的 8 张 Surface 母材质
+## 5.8 分支的 6 张 Surface 母材质
 
-位于 `/GameMaterials/SDCMaterials/Material/Effect/`。5 张 Unlit 使用 SubstrateUnlitBSDF 接 FrontMaterial。3 张 Default Lit 使用 Substrate Slab，只有自发光支路做曝光补偿。下表为交接基线，静态开关按独立参数名计。
+位于 `/GameMaterials/SDCMaterials/Material/Effect/`。3 张 Unlit 使用 SubstrateUnlitBSDF 接 FrontMaterial。3 张 Default Lit 使用 Substrate Slab，只有自发光支路做曝光补偿。静态开关按独立参数名计，包含 `UseUVSet`。跨分支选型先用 `materials_search` 核对，历史统计中的 Unlit_Masked 和 Unlit_Additive 不在本分支目录中。
 
 | 视觉硬需求 | 母材质 | 成本级 | 静态参数数 | 关键限制 |
 |---|---|---|---|---|
-| 完整实体，写深度 | Unlit_Opaque | 1 | 4 | 不提供透明裁切 |
-| 二值边缘或硬溶解，写深度 | Unlit_Masked | 1 | 4 | 最终覆盖率接硬裁切，不能表示柔和半透 |
-| 仅增亮背景 | Unlit_Additive | 1 | 5 | 无法压暗背景，仍要评估大面积叠画 |
-| 暗边遮挡、颜色混合或柔和半透明 | Unlit_Translucent | 2 | 6 | 注意排序与带宽，支持样条加宽 |
-| 实时扭曲背后画面 | Unlit_Refraction | 4 | 5 | 标准半透加折射，检查额外 Pass、低覆盖率和屏幕边缘 |
-| 受光硬裁切实体，写深度 | Lit_Masked | 3 | 5 | 阴影还取决于组件与光源，可开启法线贴图 |
-| 受光烟尘、薄雾面片 | Lit_Translucent_Volumetric | 3 | 6 | Volumetric NonDirectional，仍为 Surface 域，F0 为零、粗糙度为 1，无贴图法线 |
-| 近景高光、半透明薄片 | Lit_Translucent_Forward | 4 | 7 | Surface ForwardShading，逐像素受光，控制叠画和覆盖面积，无屏幕折射或 6-Way |
+| 完整实体，写深度 | Unlit_Opaque | 1 | 5 | 不提供透明裁切 |
+| 暗边遮挡、颜色混合或柔和半透明 | Unlit_Translucent | 2 | 7 | 注意排序与带宽，支持样条加宽 |
+| 实时扭曲背后画面 | Unlit_Refraction | 4 | 6 | 标准半透加折射，检查额外 Pass、低覆盖率和屏幕边缘 |
+| 受光硬裁切实体，写深度 | Lit_Masked | 3 | 6 | 阴影还取决于组件与光源，可开启法线贴图 |
+| 受光烟尘、薄雾面片 | Lit_Translucent_Volumetric | 3 | 7 | Volumetric NonDirectional，仍为 Surface 域，F0 为零、粗糙度为 1，无贴图法线 |
+| 近景高光、半透明薄片 | Lit_Translucent_Forward | 4 | 8 | Surface ForwardShading，逐像素受光，控制叠画和覆盖面积，无屏幕折射或 6-Way |
 
 先区分本图 UV 扰动与背景扭曲。前者可继续用现有混合方式，后者才需要折射。WPO 是上述母材质的可选功能，开启按至少 3 级评估，折射仍为 4 级。M01–M06 只用于查旧记录，M05 已合入 Unlit_Translucent。不要创建带历史前缀的副本。
 
@@ -23,11 +23,12 @@
 
 | 参数 | 可用范围 | 关闭时应保留的行为 |
 |---|---|---|
+| UseUVSet | 全部 | 关闭极坐标、颜色和遮罩的剪切与偏移，保留旋转、平铺、滚动。噪声与视差由 UseAdvancedUVTextures 独立控制。 |
 | UseAdvancedUVTextures | 全部 | 保留基础 UV，去掉高级纹理扰动和视差路径 |
 | UseAuxiliaryMaps | 全部 | 关闭辅助图路径，有遮罩和溶解的管线回退主图通道 |
 | UseSubUVFrameBlend | 全部 | 保留单帧选帧，取当前帧输出 |
 | UseWPO | 全部 | 默认关闭，WorldPositionOffset 为常量零，裁剪形变链 |
-| UseSoftParticleDepthFade | Additive、Translucent、Refraction | 裁剪场景深度淡化，近相机淡化独立 |
+| UseSoftParticleDepthFade | Translucent、Refraction | 裁剪场景深度淡化，近相机淡化独立 |
 | UseSplineWPO | 名称含 Translucent 的三张，嵌在 UseWPO 内 | WPO 开启时走贴图位移，距离缩放独立相加 |
 | UseNormalMap | Lit_Masked、Lit_Translucent_Forward | 裁剪切线空间法线贴图，单帧省一次、双帧省两次采样 |
 
