@@ -1,8 +1,17 @@
-# Forma 3D · 形览 1.9.0
+# Forma 3D · 形览 1.9.1
 
-Windows x64 上的本地 3D 模型预览工具。桌面版使用 WebView2 和 WebGL 2，Windows 服务提供本机预览页面和坐标分析接口。应用内置机械臂示例，关闭窗口后服务继续运行。
+Windows x64、macOS 和 Linux 上的本地 3D 模型预览工具。Windows 桌面版使用 WebView2，macOS 版使用原生 WKWebView 窗口，Linux 版使用系统浏览器加载同一套 WebGL 2 预览页面。应用内置机械臂示例，跨平台版本通过回环地址提供本机预览服务。
 
-## 快速打开
+macOS 和 Linux 版支持直接预览 GLB、glTF、VRM、FBX、OBJ、DAE、STL、PLY、CAD、点云、骨架动画等浏览器导入格式。macOS 还可直接打开 UE5 工程里的未烘焙 UASSET。BLEND、ABC、MAX、MA、MB 目前仅支持 Windows 桌面版。模型文件只通过随机会话地址在本机回环接口提供，资源路径限制在模型所在目录内。
+
+## 在 Mac 上快速打开
+
+- 在访达双击模型，或在 Forma 3D 窗口按 **⌘O** 选择文件。再次双击会替换当前模型。只有未指定文件时自动显示机械臂示例。
+- 打开 `.uasset` 需要本机安装兼容的 UE5、Python Script Plugin 和 glTF Exporter。请保留工程的 `Content` 目录结构。首次转换会显示文件名和等待时间，可取消或直接切换文件。失败时窗口会显示原因。
+- Mac 优先使用 `/Users/Shared/Epic Games/UE_5.*` 下版本最高的引擎，其次使用 Epic 的 `Install.ini` 登记的自编译引擎。也可用环境变量 `FORMA_UNREAL_CMD` 指定 `Engine/Binaries/Mac/UnrealEditor-Cmd` 的绝对路径。
+- Mac 使用独立的临时工程导出网格。骨骼网格和带预览网格的动画通过 GLB 保留蒙皮和骨骼。两次打开之间如果源资源、依赖和工具均未变更，将复用预览缓存。按 **⌘R** 强制重新读取。
+
+## 在 Windows 上快速打开
 
 - 第一次双击时，窗口会先显示文件名。读取模型和分析坐标与初始化 WebView2 同时进行。FBX、GLB、glTF、VRM、OBJ、STL 和 PLY 主文件在 256 MiB 以内时优先通过 [WebView2 共享内存](https://learn.microsoft.com/en-us/dotnet/api/microsoft.web.webview2.core.corewebview2.postsharedbuffertoscript) 传入。较大文件和不支持共享内存的环境继续使用原有读取路径。
 - 保留预览窗口，双击下一个文件会优先在该窗口中加载。按住 **Shift** 双击可另开窗口对比，也可以运行 `Forma3D.exe --new-window "D:\Models\asset.fbx"`。窗口之间通过当前用户会话中的本地命名管道传递打开请求。关闭窗口后不保留预览进程。
@@ -90,10 +99,10 @@ BVH、仅含骨架的 FBX 和带骨骼变换轨道的 glTF 可直接播放。按
 
 ## Unreal 模型
 
-- 状态栏显示“源网格直读”时，Forma 3D 使用本机 UE5 工具链中的 Oodle 库，按需解压编辑器保存的 MeshDescription，无需启动编辑器或中转 FBX。面板统计源顶点、建模面和实际绘制的三角面。渲染缓冲区保留法线、第一套 UV 接缝和材质分组。
+- Windows 版状态栏显示“源网格直读”时，Forma 3D 使用本机 UE5 工具链中的 Oodle 库，按需解压编辑器保存的 MeshDescription，无需启动编辑器或中转 FBX。面板统计源顶点、建模面和实际绘制的三角面。渲染缓冲区保留法线、第一套 UV 接缝和材质分组。
 - 直读适用于包版本 1017、1018 中可验证的单载荷 Nanite 静态网格，要求源三角面数与 Nanite 记录一致。保留 Content 目录内的材质实例和贴图路径。支持 UE Delta 压缩的 BGRA8 基础色及法线贴图，按资源的 MaxTextureSize 生成预览，最长边上限 2048。叶片保留基础色 Alpha 和可识别的裁切阈值。网格、材质和贴图一起缓存。
 - 遇到独立 HiRes、分离数据、不支持的材质或数据布局、直读包超过 256 MiB，或找不到本机解码库时，程序自动改用 Unreal 导出。该路径仍优先读取最高分辨率源网格，可能需要更长时间，面板会标明已识别的 Nanite 回退网格。需对比完整导出时，可设置环境变量 `FORMA_UNREAL_DIRECT=0` 后新开窗口。
-- 双击或拖入可信的模型文件。保留同名的 `.uexp`、`.ubulk`、`.uptnl`、`.m.ubulk`、`.o.ubulk` 和 `.upayload`。通常只需打开主文件。若安装了多个引擎，默认使用检测到的最高 UE5 小版本，也可用 `FORMA_UNREAL_CMD` 指定相容的 UnrealEditor-Cmd.exe。
+- 双击或拖入可信的模型文件。保留同名的 `.uexp`、`.ubulk`、`.uptnl`、`.m.ubulk`、`.o.ubulk` 和 `.upayload`。通常只需打开主文件。Windows 版若安装了多个引擎，默认使用检测到的最高 UE5 小版本，也可用 `FORMA_UNREAL_CMD` 指定相容的 UnrealEditor-Cmd.exe。
 - 临时工程启用引擎自带的 Interchange、RigLogic 等可用插件。若资产注册表漏掉目标资源，程序会再请求引擎直接加载目标包并核对网格归属，保留引擎的版本检查。预览过程不启动用户的原工程，不修改源文件。
 - 依赖查找优先使用工程 Content 中的 /Game 引用路径，其次查找模型所在目录，再按唯一同名文件匹配工程中迁移过的资源。跳过联接和符号链接。状态栏会注明实际预览的网格。物理资产预览其关联模型。独立 Skeleton 缺少预览模型时可查看参考姿态。
 - 材质按网格槽匹配，读取材质实例覆盖、父材质和纹理，支持基础色、法线、粗糙度、金属度、环境遮蔽、自发光及常见 ORM、MSR、RMA 等打包通道。悬停材质匹配提示可核对各槽。没有基础色贴图的槽使用中灰。自定义节点、材质层、蓝图运行时参数、虚拟纹理和特殊着色模型可能有差异。缺少编辑器数据的发布包或特殊引擎分支可能无法打开。
@@ -121,6 +130,14 @@ BVH、仅含骨架的 FBX 和带骨骼变换轨道的 glTF 可直接播放。按
 
 ## 安装与卸载
 
+### macOS
+
+解压 `Forma3D-macOS-arm64.zip`，在解压目录中运行 `./Install-mac.sh`。脚本安装到 `~/Applications/Forma3D.app`，并为支持的模型扩展名设置默认打开方式。只需关联 UASSET 时可运行 `./Install-mac.sh ./Forma3D.app uasset`。如果只想使用“打开方式”菜单，直接将应用拖入“应用程序”即可。
+
+卸载前退出应用，在访达中移除 `~/Applications/Forma3D.app`。本地转换缓存位于 `~/Library/Application Support/Forma3D/PreviewCache`，可在退出后按需清理。
+
+### Windows
+
 需要 x64 .NET 9 桌面与 ASP.NET Core 运行时、WebView2 和支持 WebGL 2 的显卡环境。程序通过注册表查找本机安装的软件。自定义安装时，可用环境变量指定可执行文件的完整路径，保存后重新打开桌面版。
 
 | 变量 | 指向 | 本机验证版本 |
@@ -146,13 +163,29 @@ Invoke-RestMethod 'http://127.0.0.1:48321/api/status'
 
 ## 从源码构建和验证
 
-在 `Forma3DSource` 目录运行。构建需要 .NET 9 SDK、Node.js 22 或更新版本、npm 和 Windows PowerShell。
+在 `Forma3DSource` 目录运行。构建需要 .NET 9 SDK、Node.js 22 或更新版本和 npm。Windows 使用 PowerShell，macOS 和 Linux 使用 `Build.sh`。
 
 ```powershell
 .\Build.ps1 -Restore
 ```
 
-构建脚本检查文件头，以 ReadyToRun 方式发布 `out\package`，并在本地生成 `out\Forma3D-win-x64.zip` 和 `out\Forma3D-source.zip`。`out/`、`tests/` 和 `artifacts/` 仅保留在本地，源码压缩包也排除这三个目录。
+macOS Apple Silicon：
+
+```bash
+./Build.sh --restore
+# 安装到当前用户的 Applications 并注册文件关联
+./Install-mac.sh
+# 通过访达的默认打开方式启动
+open /path/to/model.uasset
+# 用本机未烘焙的 SkeletalMesh 验证转换、重复打开和错误处理
+python3 tools/verify-mac-uasset.py /path/to/model.uasset
+```
+
+默认发布 `osx-arm64`，使用 Xcode 的 Swift 编译器生成原生窗口 `Forma3D.app` 和自包含安装包 `out/Forma3D-macOS-arm64.zip`，不要求目标 Mac 预装 .NET 运行时。Intel Mac 可设置 `FORMA_RID=osx-x64`，Linux 可设置 `FORMA_RID=linux-x64`。macOS 双击 App 后直接显示原生预览窗口，Linux 和直接运行 `App/Forma3D` 时打开系统默认浏览器。
+
+`Install-mac.sh` 默认安装到 `~/Applications/Forma3D.app`，刷新 Launch Services，并将 UASSET、GLB、glTF、FBX、OBJ、CAD、点云和动画等支持格式设为 Forma 3D 的默认打开方式。之后在 Finder 中双击这些模型即可。
+
+Windows 构建脚本检查文件头，以 ReadyToRun 方式发布 `out\package`，并在本地生成 `out\Forma3D-win-x64.zip` 和 `out\Forma3D-source.zip`。macOS/Linux 的 `Build.sh` 发布对应 RID 的 `net9.0` 程序。`out/`、`tests/` 和 `artifacts/` 仅保留在本地，源码压缩包也排除这三个目录。
 
 ### 本地测试
 
@@ -195,4 +228,4 @@ Start-Process -FilePath .\out\package\App\Forma3D.exe -ArgumentList '--verify-id
 
 随包附带 [BlenderMax](https://github.com/Tzeentchnet/BlenderMax/tree/e187d36d3c84ac289bea3b48973be94db7553ce8) 的未修改 Python 源码。作者信息、来源和 GPL-3.0-or-later 许可见 App/BlenderMax 下的 blender_manifest.toml、ORIGIN.txt 和 LICENSE。Blender、Maya 及 Unreal Engine 由用户单独安装。
 
-主要依赖为 Three.js、Lucide、fflate、Rhino3dm、AssimpJS、Open CASCADE、web-ifc、Microsoft WebView2 和 ServiceController。版本见 package-lock.json 和 app/Forma3D.csproj。许可文件在 App/Notices 和 App/wwwroot/vendor。解码器以独立文件发布，相关源码见 [AssimpJS](https://github.com/kovacsv/assimpjs)、[OCCT Import JS](https://github.com/kovacsv/occt-import-js)、[web-ifc](https://github.com/ThatOpen/engine_web-ifc)、[Rhino3dm](https://github.com/mcneel/rhino3dm)、[Draco](https://github.com/google/draco) 和 [Basis Universal](https://github.com/BinomialLLC/basis_universal)。Blender 由用户机器单独提供。
+主要依赖为 Three.js、Lucide、fflate、Rhino3dm、AssimpJS、Open CASCADE 和 web-ifc。Windows 桌面版另外使用 Microsoft WebView2 和 ServiceController，macOS 版使用 WKWebView，Linux 版使用系统浏览器，两者通过 ASP.NET Core 回环服务加载本地资源。版本见 package-lock.json 和 app/Forma3D.csproj。许可文件在 App/Notices 和 App/wwwroot/vendor，macOS 版对应 Forma3D.app/Contents/Resources 内的同名目录。解码器以独立文件发布，相关源码见 [AssimpJS](https://github.com/kovacsv/assimpjs)、[OCCT Import JS](https://github.com/kovacsv/occt-import-js)、[web-ifc](https://github.com/ThatOpen/engine_web-ifc)、[Rhino3dm](https://github.com/mcneel/rhino3dm)、[Draco](https://github.com/google/draco) 和 [Basis Universal](https://github.com/BinomialLLC/basis_universal)。Blender 由用户机器单独提供。

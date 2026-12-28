@@ -20,6 +20,7 @@ internal static class Converters
     {
         var exe = Override("FORMA_BLENDER");
         if (exe != null) return exe;
+        if (!OperatingSystem.IsWindows()) throw new IOException("当前平台暂不支持 Blender 转换。");
         foreach (var root in new[] { Registry.LocalMachine, Registry.CurrentUser }) {
             using var products = root.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall");
             if (products == null) continue;
@@ -36,6 +37,7 @@ internal static class Converters
     {
         var exe = Override("FORMA_MAYAPY");
         if (exe != null) return exe;
+        if (!OperatingSystem.IsWindows()) throw new IOException("当前平台暂不支持 Maya 转换。");
         using var maya = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Autodesk\Maya");
         foreach (var ver in maya?.GetSubKeyNames().OrderDescending() ?? Enumerable.Empty<string>()) {
             using var install = maya!.OpenSubKey(ver+@"\Setup\InstallPath");
@@ -44,10 +46,36 @@ internal static class Converters
         }
         throw new IOException("MA、MB 需要本机已授权的 Maya。可设置 FORMA_MAYAPY 指向 mayapy.exe。");
     }
+    static IEnumerable<string> MacEngines()
+    {
+        const string shared = "/Users/Shared/Epic Games";
+        if (Directory.Exists(shared)) {
+            foreach (var build in Directory.EnumerateDirectories(shared,"UE_5.*")
+                         .Select(dir => (dir, version: Version.TryParse(Path.GetFileName(dir)[3..],out var v) ? v : null))
+                         .Where(b => b.version != null).OrderByDescending(b => b.version))
+                yield return build.dir;
+        }
+        // Custom builds registered by UnrealVersionSelector, outside the asset tree.
+        var ini = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+            "Library","Application Support","Epic","UnrealEngine","Install.ini");
+        if (!File.Exists(ini)) yield break;
+        bool installations = false;
+        foreach (var line in File.ReadLines(ini).Select(s => s.Trim())) {
+            if (line.StartsWith('[')) installations = line.Equals("[Installations]",StringComparison.OrdinalIgnoreCase);
+            else if (installations && line.Split('=',2) is [var id,var root] && Guid.TryParse(id,out _))
+                yield return root.Trim();
+        }
+    }
     static string Unreal()
     {
         var exe = Override("FORMA_UNREAL_CMD");
         if (exe != null) return exe;
+        if (OperatingSystem.IsMacOS())
+            return MacEngines().Where(Path.IsPathFullyQualified)
+                .Select(dir => Path.Combine(dir,"Engine","Binaries","Mac","UnrealEditor-Cmd"))
+                .FirstOrDefault(File.Exists)
+                ?? throw new IOException("UASSET 需要 Unreal Engine 5。请安装兼容的引擎，或设置 FORMA_UNREAL_CMD 指向 UnrealEditor-Cmd。");
+        if (!OperatingSystem.IsWindows()) throw new IOException("当前平台暂不支持 Unreal 转换。");
         var paths = new List<string>();
         using var installed = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\EpicGames\Unreal Engine");
         foreach (var name in installed?.GetSubKeyNames() ?? []) {
@@ -81,6 +109,7 @@ internal static class Converters
         var project = Path.Combine(work,"FormaPreview.uproject");
         var plugins = new List<string>{"PythonScriptPlugin","SequencerScripting","Cascade","ACLPlugin",
             "RigLogic","Interchange","ChaosCloth","DeformerGraph","AnimationData","ControlRig"};
+        if (OperatingSystem.IsMacOS()) plugins.Add("GLTFExporter");
         await using(var file=File.OpenRead(src)) {
             var header=new byte[Math.Min(file.Length,1024*1024)];
             await file.ReadExactlyAsync(header,cancel);
@@ -115,7 +144,7 @@ internal static class Converters
         if(name.Length>100 || !name.All(c=>char.IsLetterOrDigit(c) || c=='_' || c=='-')) name="FormaAsset";
         var extensions=Sidecars;
         foreach (var extension in extensions) {
-            string path = Path.ChangeExtension(src,extension);
+            string path = extension==".uasset" ? src : Path.ChangeExtension(src,extension);
             if (!File.Exists(path)) continue;
             if (File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
                 throw new IOException("请直接打开本地 Unreal 资源及其配套文件，避免使用链接。");
@@ -135,7 +164,10 @@ internal static class Converters
         File.Copy(Path.Combine(AppContext.BaseDirectory,"ue_export.py"),script);
         foreach(var module in new[]{"ue_materials.py","ue_motion.py"})
             File.Copy(Path.Combine(AppContext.BaseDirectory,module),Path.Combine(work,module));
-        foreach (var arg in new[]{project, "-run=pythonscript","-script="+script,
+        start.ArgumentList.Add(project);
+        if (OperatingSystem.IsMacOS())
+            start.ArgumentList.Add("-abslog="+Path.Combine(work,"Saved","Logs","FormaPreview.log"));
+        foreach (var arg in new[]{"-run=pythonscript","-script="+script,
             "-nullrhi","-unattended","-NoSplash","-NoSound","-nop4","-NoShaderCompile","-NoAssetRegistryCache",
             "-NoTrace","-NoTraceServer","-NoAutoLoadPlugins","-NoCrashDialog","-NoAnalytics","-DDC=FormaPreview","-DDC-ForceMemoryCache",
             "-DDC-NoDefaultGraph","-NoZenAutoLaunch","-NoLiveCoding","-NoSteam","-NoPythonAutoPipInstall",
@@ -166,11 +198,14 @@ internal static class Converters
                 return;
             case "uasset":
                 await PrepareUnreal(start,src,dir,cancel);
+                // Keep the native launch protocol separate from the engine log.
+                if (OperatingSystem.IsMacOS()) start.RedirectStandardOutput=true;
                 break;
             default: throw new IOException("未知的格式转换器。");
         }
         cancel.ThrowIfCancellationRequested();
         using var process = Process.Start(start) ?? throw new IOException("无法启动转换程序。");
+        if (start.RedirectStandardOutput) process.BeginOutputReadLine();
         try { process.PriorityClass=ProcessPriorityClass.BelowNormal; }
         catch (InvalidOperationException) { }
         catch (System.ComponentModel.Win32Exception) { }
@@ -188,7 +223,7 @@ internal static class Converters
         // UE may report missing optional material dependencies as process errors.
         // Only accept a completed, explicitly confirmed export from this request.
         bool success=ext=="uasset" ? File.Exists(Path.Combine(dir,"exported.txt")) : process.ExitCode==0;
-        if(ext=="uasset" && File.Exists(Path.Combine(dir,"model.motion"))) dest=Path.Combine(dir,"model.motion");
+        if(ext=="uasset") dest=UnrealOutput(dir);
         if (!success || !File.Exists(dest) || new FileInfo(dest).Length < 64) {
             throw new IOException(ext switch {
                 "max"=>"MAX 未能导入。请检查 Blender 5.2+、文件压缩方式和可编辑网格。",
@@ -198,6 +233,14 @@ internal static class Converters
         }
     }
 
+    internal static string UnrealOutput(string dir)
+    {
+        foreach (var name in new[]{"model.motion","model.glb","model.fmesh"}) {
+            var path=Path.Combine(dir,name);
+            if(File.Exists(path)) return path;
+        }
+        return Path.Combine(dir,"model.fbx");
+    }
     static string UnrealFailure(string dir) {
         var report=Path.Combine(dir,"problem.txt");
         var code=File.Exists(report)?File.ReadAllText(report):"";
@@ -206,14 +249,15 @@ internal static class Converters
         if(code=="sequence") return "找不到关联的动画序列，请保留工程 Content 目录中的 AnimSequence。";
         if(code=="preview") return "骨架或物理资产没有可读取的预览网格。请在原工程 Content 内打开，或直接选择对应的 SkeletalMesh。";
         if(code=="redirect") return "这是 Unreal 重定向器，找不到目标网格。请打开移动后的网格文件。";
-        if(code=="export") return "Unreal 已加载网格，但未能导出 FBX。请检查 LOD 0 和网格源数据是否完整。";
+        if(code=="gltf") return "无法导出骨骼网格，请检查当前 Unreal Engine 是否安装并启用了 glTF Exporter 插件。";
+        if(code=="export") return "Unreal 已加载网格，但未能导出预览。请检查 LOD 0 和网格源数据是否完整。";
         var log=Path.Combine(dir,"Saved","Logs","FormaPreview.log");
         if(File.Exists(log)) {
             bool unknown=false;
             foreach(var line in File.ReadLines(log)) {
                 bool Has(string s)=>line.Contains(s,StringComparison.OrdinalIgnoreCase);
                 if(Has("newer custom version") || Has("newer engine") || Has("newer version of the engine") || Has("package version is newer"))
-                    return "该资源需要更新版本的 Unreal Engine。可用 FORMA_UNREAL_CMD 指定相容的 UnrealEditor-Cmd.exe。";
+                    return "该资源需要更新版本的 Unreal Engine。可用 FORMA_UNREAL_CMD 指定相容的引擎命令行程序。";
                 if(Has("unknown custom version") || Has("custom version that is not present")) unknown=true;
                 if(Has("cooked package") && (Has("cannot") || Has("unable") || Has("not supported")))
                     return "无法加载已烘焙的包。请选择工程 Content 下未烘焙的网格资源。";

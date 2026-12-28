@@ -1,4 +1,12 @@
-# Forma 3D · 形览 1.9.0
+# Forma 3D · 形览
+
+## macOS 1.9.1 · Apple Silicon
+
+解压 [Mac 安装包](Forma3D-macOS-arm64.zip)，在解压目录运行 `./Install-mac.sh`，即可在访达双击预览支持的模型。如果只需要关联 Unreal 资源，运行 `./Install-mac.sh ./Forma3D.app uasset`。应用安装在 `~/Applications/Forma3D.app`，也可以按 **⌘O** 选取文件。
+
+打开未烘焙的 `.uasset` 需要兼容的 UE5、Python Script Plugin 和 glTF Exporter。首次打开时会显示转换进度，之后优先使用本机缓存。按 **⌘R** 可重新读取。详见安装包内的 README。
+
+## Windows 1.9.0
 
 Windows x64 上的本地 3D 模型预览工具。桌面版使用 WebView2 和 WebGL 2，Windows 服务提供本机预览页面和坐标分析接口。应用内置机械臂示例，关闭窗口后服务继续运行。
 

@@ -180,7 +180,10 @@ export async function readModel(info, renderer, signal, progress) {
   window.formaMark?.('probe')
   if(info.sourceExt==='max') Object.assign(basis,{name:'3ds Max',note:'已校正 Z 轴 · 厘米为推定值',
     up:'+Z',front:'-Y',bakedZ:true,unit:.01})
-  if(['ma','mb'].includes(info.sourceExt) || (info.sourceExt==='uasset' && !motion && !mesh)) {
+  if(info.sourceExt==='uasset' && ext==='glb') {
+    basis.name='UE → glTF'
+    basis.note='已转换为 glTF 标准坐标 · 米'
+  } else if(['ma','mb'].includes(info.sourceExt) || (info.sourceExt==='uasset' && ext==='fbx')) {
     basis.name=info.sourceExt==='uasset'?'UE → FBX':'Maya → FBX'
     basis.note='按导出的 FBX 轴向和单位校正'
   }
@@ -367,14 +370,15 @@ export async function readModel(info, renderer, signal, progress) {
     }
     if(!object) throw Error('场景中没有可预览的对象')
     if(!animations?.length) animations=object.animations||[]
-    if(info.unreal?.slots?.length) bindUnreal(object,info.unreal.slots,manager)
+    if(info.unreal?.slots?.length) bindUnreal(object,info.unreal.slots,manager,ext==='glb')
     if(info.unreal?.sequence && animations.length===1) animations[0].name=info.unreal.sequence
     for(const {name,file} of info.unreal?.clips || []) {
-      if(!/^clip_\d+\.(motion|fbx)$/.test(file)) continue
+      if(!/^clip_\d+\.(motion|fbx|glb)$/.test(file)) continue
       try {
         const response=await fetch(info.url+file,{signal})
         if(!response.ok) throw Error('无法读取动画片段')
         const secondary=motion ? readMotion(await response.json(),object) :
+          file.endsWith('.glb') ? await new GLTFLoader(manager).parseAsync(await response.arrayBuffer(),'') :
           new FBXLoader(manager).parse(await response.arrayBuffer(),'')
         const clip=secondary.animations?.[0]
         if(!clip?.tracks.length) throw Error('无骨骼轨道')

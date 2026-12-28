@@ -15,7 +15,7 @@ internal sealed class PreviewCache
     static readonly string Root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Forma3D","PreviewCache","v1");
     static readonly Regex OwnedFolder=new(@"\A[A-F0-9]{64}-[a-f0-9]{32}\z");
-    static readonly Regex Product=new(@"\A(model\.(fbx|glb|motion|fmesh)|preview\.json|exported\.txt|surface_[0-9]+\.png|clip_[0-9]+\.(fbx|motion))\z");
+    static readonly Regex Product=new(@"\A(model\.(fbx|glb|motion|fmesh)|preview\.json|exported\.txt|surface_[0-9]+\.png|clip_[0-9]+\.(fbx|glb|motion))\z");
     record Stamp(string Path,long Size,long Modified,long Created);
     record Manifest(Stamp[] Inputs,Dictionary<string,long> Files);
     readonly string prefix,source;

@@ -6,6 +6,14 @@ import unreal
 
 
 def export(obj, file, preview=False, source_mesh=False):
+    if file.suffix == ".glb":
+        options = unreal.GLTFExportOptions()
+        options.set_editor_property("bake_material_inputs", unreal.GLTFMaterialBakeMode.DISABLED)
+        options.set_editor_property("export_vertex_skin_weights", True)
+        if isinstance(obj,unreal.AnimSequence):
+            options.set_editor_property("export_preview_mesh", preview)
+        unreal.GLTFExporter.export_to_gltf(obj, str(file), options, set())
+        return file.is_file() and file.stat().st_size > 64
     task = unreal.AssetExportTask()
     task.object, task.filename = obj, str(file)
     task.automated = task.replace_identical = True

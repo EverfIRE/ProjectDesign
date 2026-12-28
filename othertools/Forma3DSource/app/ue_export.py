@@ -12,6 +12,9 @@ sys.path.insert(0,str(project))
 import ue_materials
 import ue_motion
 dest = project / "model.fbx"
+# With -nullrhi, UE 5.8's FBX exporter requires a renderable component
+# for skeletal meshes. glTF reads the skin directly without a GPU.
+skinned = dest.with_suffix(".glb") if sys.platform == "darwin" else dest
 selection = json.loads((project / "selection.json").read_text(encoding="utf-8-sig"))
 registry = unreal.AssetRegistryHelpers.get_asset_registry()
 mesh_types = (unreal.StaticMesh, unreal.SkeletalMesh)
@@ -28,7 +31,10 @@ def fail(code):
 
 def local_file(path):
     # Refuse symlinks, junctions and cloud placeholders in dependency paths.
-    return not (path.lstat().st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+    info = path.lstat()
+    if os.name == "nt":
+        return not (info.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+    return stat.S_ISREG(info.st_mode) or stat.S_ISDIR(info.st_mode)
 
 
 def content_index():
@@ -313,7 +319,7 @@ def animation(info):
     if mesh and anim.get_skeleton():
         try:
             anim.set_preview_skeletal_mesh(mesh)
-            if ue_motion.export(anim,dest,True):
+            if ue_motion.export(anim,skinned,True):
                 return mesh
         except Exception as exc:
             unreal.log_warning("Forma animated FBX: "+str(exc))
@@ -354,7 +360,10 @@ def main():
         nanite = nanite_geometry(mesh)
         # The editor's FBX exporter reads the highest available source LOD
         # for Nanite (including a separate HiRes mesh), preserving material slots.
-        if not ue_motion.export(mesh,dest,source_mesh=nanite is not None):
+        output = skinned if isinstance(mesh,unreal.SkeletalMesh) else dest
+        if output.suffix == ".glb" and not hasattr(unreal, "GLTFExporter"):
+            fail("gltf")
+        if not ue_motion.export(mesh,output,source_mesh=nanite is not None):
             fail("export")
     details = dict(sequence=str(sequence.asset_name) if sequence else None, slots=[],container=container,clips=[])
     if nanite is not None:
@@ -362,7 +371,7 @@ def main():
     for i,row in enumerate(clips[1:]):
         try:
             anim=load_sequence(row)
-            out=project/("clip_%03d." % i+("fbx" if mesh else "motion"))
+            out=project/("clip_%03d" % i+(skinned.suffix if mesh else ".motion"))
             if mesh:
                 anim.set_preview_skeletal_mesh(mesh)
                 ok=ue_motion.export(anim,out)
@@ -381,7 +390,7 @@ def main():
     name = mesh.get_name() if mesh and (len(visited)>1 or sequence) else ""
     details["mesh"]=name
     (project/"preview.json").write_text(json.dumps(details,allow_nan=False),encoding="utf8")
-    # The FBX and slot names are final. WebView can already display, animate
+    # The mesh and slot names are final. WebView can already display, animate
     # and inspect the mesh while UE encodes the source textures one by one.
     (project/"geometry.ready").touch()
     complete=ue_materials.write_images(project,images)

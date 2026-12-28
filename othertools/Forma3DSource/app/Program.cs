@@ -1,5 +1,7 @@
 using System.Net;
+#if WINDOWS
 using System.ServiceProcess;
+#endif
 using Microsoft.AspNetCore.StaticFiles;
 
 namespace Forma3D;
@@ -18,12 +20,17 @@ internal static class Program
     [STAThread]
     static int Main(string[] args)
     {
+#if WINDOWS
         if(args is [var path] && Path.IsPathFullyQualified(path) &&
            Environment.GetEnvironmentVariable("FORMA_TEST_SHELL_FILE")==null && QuickOpen.Forward(path)) return 0;
         if(args is ["--measure-forward",var suffix,var sample] && Guid.TryParseExact(suffix,"N",out _))
             return QuickOpen.Forward(sample,suffix)?0:3;
         return Run(args);
+#else
+        return CrossPlatformHost.Run(args);
+#endif
     }
+#if WINDOWS
     static int Run(string[] args)
     {
         if (args is ["--service"]) { ServiceBase.Run(new PreviewService()); return 0; }
@@ -43,6 +50,7 @@ internal static class Program
         Application.Run(new Desktop(args is ["--new-window",var input] ? [input] : args));
         return Environment.ExitCode;
     }
+#endif
 
     internal static WebApplication CreateServer(bool service, int port=Port)
     {
@@ -92,6 +100,7 @@ internal static class Program
     }
 }
 
+#if WINDOWS
 sealed class PreviewService : ServiceBase
 {
     WebApplication? server;
@@ -109,3 +118,4 @@ sealed class PreviewService : ServiceBase
     }
     protected override void OnShutdown() => OnStop();
 }
+#endif

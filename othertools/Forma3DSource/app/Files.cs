@@ -1,4 +1,6 @@
+#if WINDOWS
 using Microsoft.Web.WebView2.Core;
+#endif
 using System.Text.Json;
 
 namespace Forma3D;
@@ -28,8 +30,10 @@ internal sealed class ModelFiles : IDisposable
     DirectoryInfo? work;
     FileStream? lease;
     public Task Completion {get;private set;}=Task.CompletedTask;
+#if WINDOWS
     CoreWebView2SharedBuffer? transfer;
-    Basis? basis;
+#endif
+    Basis? basis = null;
     public ModelFiles(string path)
     {
         Source = Main = Path.GetFullPath(path);
@@ -37,6 +41,9 @@ internal sealed class ModelFiles : IDisposable
         if (!file.Exists) throw new FileNotFoundException("文件不存在或已移动。");
         sourceSize=file.Length;
         sourceTime=file.LastWriteTimeUtc;
+#if !WINDOWS
+        if (sourceSize==0) throw new IOException("空文件无法预览。");
+#endif
     }
     public bool CanReopen() {
         // Converted output is privately owned until the next selection.
@@ -66,6 +73,7 @@ internal sealed class ModelFiles : IDisposable
         ext = Ext, sourceExt = OriginalExt, converter = Converter,
         size = sourceSize, url = "/model/" + Key + "/", basis, unreal, cached=lease!=null };
 
+#if WINDOWS
     // Populate the WebView's shared memory in parallel with window creation.
     // Bound peak memory. The existing streaming URL remains valid on every path.
     public async Task Prepare(CoreWebView2Environment env, CancellationToken token)
@@ -99,13 +107,14 @@ internal sealed class ModelFiles : IDisposable
         finally { ReleaseTransfer(); }
     }
     void ReleaseTransfer() { transfer?.Dispose(); transfer=null; basis=null; }
+#endif
 
     public async Task<string> ResolveAsync(string relative)
     {
         if (relative == "main") return Main;
         // Secondary animation-only files belong exclusively to the scratch project.
         if (OriginalExt=="uasset" && (work!=null||lease!=null) &&
-            System.Text.RegularExpressions.Regex.IsMatch(relative, @"\Aclip_[0-9]+\.(fbx|motion)\z")) {
+            System.Text.RegularExpressions.Regex.IsMatch(relative, @"\Aclip_[0-9]+\.(fbx|glb|motion)\z")) {
             var clip=Path.Combine(Path.GetDirectoryName(Main)!,relative);
             if(!File.GetAttributes(clip).HasFlag(FileAttributes.ReparsePoint)) return clip;
             throw new IOException();
@@ -139,7 +148,7 @@ internal sealed class ModelFiles : IDisposable
         if (match!=null) return match;
         // A repackaged FBX often retains the exporter's old paths. Check
         // only local, known locations with the same reparse-point checks.
-        if (Ext=="fbx") {
+        if (Ext=="fbx" || (!OperatingSystem.IsWindows() && OriginalExt!="uasset")) {
             var leaf=parts[^1];
             if (parts.Length>1 && Find(leaf) is string flat) return flat;
             foreach (var dir in new[]{Path.GetFileNameWithoutExtension(Main)+".fbm","Textures","Maps"})
@@ -151,7 +160,7 @@ internal sealed class ModelFiles : IDisposable
     public async Task ConvertAsync(CancellationToken cancel,bool refresh)
     {
         var tool=Converters.Tool(OriginalExt);
-        bool direct=OriginalExt=="uasset" && Environment.GetEnvironmentVariable("FORMA_UNREAL_DIRECT")!="0";
+        bool direct=OperatingSystem.IsWindows() && OriginalExt=="uasset" && Environment.GetEnvironmentVariable("FORMA_UNREAL_DIRECT")!="0";
         var cache=PreviewCache.Create(Source,tool,direct);
         string? folder=null;
         if(!refresh && cache!=null) lease=cache.Open(out folder);
@@ -163,6 +172,7 @@ internal sealed class ModelFiles : IDisposable
         if(lease==null && direct && UnrealMesh.TryWrite(Source,tool,folder,cancel)) {
             if(cache!=null) Completion=cache.Publish(folder,cancel);
         } else if(lease==null) {
+#if WINDOWS
             var ready=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             using var watcher=new FileSystemWatcher(folder,"geometry.ready") { NotifyFilter=NotifyFilters.FileName };
             watcher.Created+=(_,_)=>ready.TrySetResult();
@@ -170,15 +180,17 @@ internal sealed class ModelFiles : IDisposable
             Completion=Finish(output,tool,cache,cancel);
             await Task.WhenAny(Completion,ready.Task).WaitAsync(cancel);
             if(Completion.IsCompleted) await Completion;
+#else
+            Completion=Finish(output,tool,cache,cancel);
+            await Completion;
+#endif
         }
         cancel.ThrowIfCancellationRequested();
         if(OriginalExt=="uasset") {
             var details=Path.Combine(folder,"preview.json");
             unreal=JsonSerializer.Deserialize<JsonElement>(await File.ReadAllTextAsync(details,cancel));
             previewMesh=unreal.Value.GetProperty("mesh").GetString();
-            var motion=Path.Combine(folder,"model.motion");
-            if(unreal.Value.TryGetProperty("geometry",out _)) output=Path.Combine(folder,"model.fmesh");
-            else if(File.Exists(motion)) output=motion;
+            output=Converters.UnrealOutput(folder);
         }
         Main = output;
     }
@@ -190,7 +202,9 @@ internal sealed class ModelFiles : IDisposable
 
     public void Dispose()
     {
+#if WINDOWS
         ReleaseTransfer();
+#endif
         lease?.Dispose();
         if(work==null) return;
         if(!Completion.IsCompleted) { _=Completion.ContinueWith(_=>Clean(),TaskScheduler.Default); return; }

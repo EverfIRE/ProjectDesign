@@ -13,6 +13,7 @@ import { categories,formats,extension,nativeFormats } from './formats.js'
 const $=id=>document.getElementById(id)
 const view=document.body
 const desktop=window.chrome?.webview
+const mac=window.webkit?.messageHandlers?.forma
 const help=$('help-dialog')
 const buttons=[...document.querySelectorAll('#modes button')]
 const angles=[$('rx'),$('ry'),$('rz')]
@@ -202,7 +203,7 @@ function initClip() {
   updatePlayback()
 }
 function describe(info,stats) {
-  $('refresh').hidden=!info.converter
+  $('refresh').hidden=!info.converter || !(desktop || mac)
   expectedMaps=new Set((info.unreal?.slots||[]).flatMap(s=>Object.values(s.maps||{}))).size
   streamStatus(stats.textures)
   text('filename',info.name)
@@ -364,6 +365,38 @@ async function openModel(info,saved=null) {
   }
 }
 function demo() { return openModel({name:'MX-06.glb',ext:'glb',demo:true}) }
+async function openSession(key) {
+  const url='/api/session/'+encodeURIComponent(key)
+  const controller=loading=new AbortController()
+  const {signal}=controller
+  const stop=()=>fetch(url+'/cancel',{method:'POST'}).catch(()=>{})
+  let converting=false
+  view.dataset.state='loading'
+  wait('正在读取模型')
+  try {
+    while(!signal.aborted) {
+      const response=await fetch(url,{cache:'no-store',signal})
+      if(!response.ok) throw Error('无法读取本地模型会话')
+      const info=await response.json()
+      signal.throwIfAborted()
+      if(info.kind==='error') throw Error(info.name+' · '+info.text)
+      if(info.kind==='file') {
+        loading=null
+        return openModel(info)
+      }
+      if(info.kind!=='converting') throw Error('未能识别模型会话')
+      if(!converting) {
+        converting=true
+        wait(info.converter+' 正在转换',info.name)
+      }
+      await new Promise(resolve=>setTimeout(resolve,250))
+    }
+  } catch(error) {
+    if(!signal.aborted) report(error)
+  } finally {
+    if(signal.aborted) stop()
+  }
+}
 function pick(files,id,allowBridge=true) {
   if(id!==selectionId) return
   const file=files.find(f=>formats.includes(extension(f.name)))
@@ -476,7 +509,7 @@ function setup() {
   $('cancel').onclick=cancel
   $('panel').onclick=()=>panel()
   if(innerWidth<841) panel(false)
-  $('open').onclick=()=>desktop?desktop.postMessage('open'):$('picker').click()
+  $('open').onclick=()=>desktop?desktop.postMessage('open'):mac?mac.postMessage('open'):$('picker').click()
   $('picker').onchange=()=>{cancel();pick([...$('picker').files],selectionId);$('picker').value=''}
   installDrop()
   $('grid').onclick=()=>{viewer.grid.visible=!viewer.grid.visible;toggle('grid',viewer.grid.visible);viewer.invalidate()}
@@ -562,10 +595,10 @@ function setup() {
   }
   viewer.timeChanged=timeline
   document.addEventListener('keydown',e=>{
-    if(help.open || e.altKey || e.metaKey) return
+    if(help.open || e.altKey || (e.metaKey && !mac)) return
     const key=e.key.toLowerCase()
-    if(e.ctrlKey) {
-      if(key==='r' && desktop){e.preventDefault();if(!$('refresh').hidden) $('refresh').click();return}
+    if(e.ctrlKey || e.metaKey) {
+      if(key==='r' && (desktop || mac)){e.preventDefault();if(!$('refresh').hidden) $('refresh').click();return}
       if(key==='o'||key==='s') {e.preventDefault();$(key==='o'?'open':'snapshot').click()}
       return
     }
@@ -681,7 +714,14 @@ function setup() {
   } else {
     window.addEventListener('blur',()=>{focused=false;activity()})
     window.addEventListener('focus',()=>{focused=true;activity()})
-    demo()
+    if(mac) {
+      $('open').title='打开模型 (⌘O)'
+      $('refresh').title='重新转换 (⌘R)'
+      $('refresh').onclick=()=>mac.postMessage('refresh')
+    }
+    const session=new URLSearchParams(location.search).get('session')
+    if(session) openSession(session)
+    else demo()
   }
   activity()
   status()

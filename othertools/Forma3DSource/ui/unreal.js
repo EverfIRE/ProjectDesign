@@ -56,7 +56,7 @@ export function readUnrealMesh(buffer,metadata,manager) {
   return new T.Mesh(geo,slots.map(s=>new T.MeshBasicMaterial({name:s.slot,side:T.DoubleSide})))
 }
 
-export function bindUnreal(root,slots,manager) {
+export function bindUnreal(root,slots,manager,gltf=false) {
   if(!slots?.length) return
   const loader=new T.TextureLoader(manager), cache=new Map(), materials=new Map()
   const load=(file,srgb=false)=>{
@@ -65,6 +65,7 @@ export function bindUnreal(root,slots,manager) {
     const id=file+srgb
     if(!cache.has(id)) {
       const texture=image?new T.DataTexture(image.data,image.width,image.height):loader.load(file)
+      if(gltf) texture.flipY=false
       if(image) {
         texture.flipY=true
         texture.generateMipmaps=true

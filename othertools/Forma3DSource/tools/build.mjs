@@ -2,8 +2,15 @@ import {mkdir,cp,writeFile,readFile,readdir,rm} from 'node:fs/promises'
 import {build} from 'esbuild'
 import {fbxLoader} from './fbx-loader.mjs'
 import {topologyLoaders} from './topology-loaders.mjs'
-import {Resvg} from '@resvg/resvg-js'
 import {formats} from '../ui/formats.js'
+
+// The native resvg binding is only needed to refresh the Windows icon. Some
+// macOS Node distributions enforce library signing and cannot load a native
+// module installed under a different Team ID. Keep the checked-in icon when
+// that optional step is unavailable so the browser build remains portable.
+let Resvg
+try { ({Resvg}=await import('@resvg/resvg-js')) }
+catch { console.warn('Skipping optional icon refresh because @resvg/resvg-js is unavailable.') }
 const dir='app/wwwroot'
 await mkdir(dir,{recursive:true})
 for(const name of await readdir(dir)) {
@@ -30,10 +37,12 @@ for(const pkg of ['three','fflate','lucide','rhino3dm','web-ifc']) {
 }
 await writeFile(dir+'/formats.txt',formats.map(f=>'*.'+f).join(';'))
 const svg=await readFile('ui/mark.svg','utf8')
-const png=new Resvg(svg,{fitTo:{mode:'width',value:256}}).render().asPng()
-const ico=Buffer.from([0,0,1,0,1,0,0,0,0,0,1,0,32,0,0,0,0,0,22,0,0,0])
-ico.writeUInt32LE(png.length,14)
-await writeFile('app/Forma3D.ico',Buffer.concat([ico,png]))
+if (Resvg) {
+  const png=new Resvg(svg,{fitTo:{mode:'width',value:256}}).render().asPng()
+  const ico=Buffer.from([0,0,1,0,1,0,0,0,0,0,1,0,32,0,0,0,0,0,22,0,0,0])
+  ico.writeUInt32LE(png.length,14)
+  await writeFile('app/Forma3D.ico',Buffer.concat([ico,png]))
+}
 await import('./robot.mjs')
 await build({entryPoints:['ui/main.js','ui/base-color-alpha-worker.js'],outdir:dir,entryNames:'[name]',chunkNames:'chunk-[hash]',
   plugins:[fbxLoader,topologyLoaders],

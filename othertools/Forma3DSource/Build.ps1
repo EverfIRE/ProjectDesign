@@ -18,7 +18,7 @@ try {
         node --test tests/rig.test.mjs
         if($LASTEXITCODE){throw 'Skinning checks failed'}
     }
-    dotnet publish app -c Release --self-contained false -p:PublishReadyToRun=true -o out/package/App -v minimal
+    dotnet publish app -f net9.0-windows -c Release --self-contained false -p:PublishReadyToRun=true -o out/package/App -v minimal
     if($LASTEXITCODE){throw 'Publish failed'}
     # dotnet publish is incremental, but the generated chunks have content hashes.
     $web=Join-Path $PSScriptRoot 'out\package\App\wwwroot'
@@ -40,7 +40,7 @@ try {
     try {
         $archive=[IO.Compression.ZipArchive]::new($stream,[IO.Compression.ZipArchiveMode]::Create)
         try {
-            foreach($item in @('Build.ps1','README.md','package-lock.json','package.json','.gitignore','app','tools','ui')){
+            foreach($item in @('Build.ps1','Build.sh','Install-mac.sh','README.md','package-lock.json','package.json','.gitignore','app','mac','tools','ui')){
                 foreach($entry in (Get-ChildItem -LiteralPath $item -Recurse -File -Force)){
                     $part=$entry.FullName.Substring($PSScriptRoot.Length+1).Replace('\','/')
                     if($part -match '^app/(bin|obj|wwwroot)/|__pycache__/|\.pyc$|\.user$'){continue}
