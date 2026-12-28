@@ -1,0 +1,14 @@
+{
+  "name": "nextgame-materials",
+  "version": "1.3.0",
+  "description": "NextGame UE5 公共材质函数与母材质维护。查询变更、端口、参数、依赖、图结构、渲染成本和生产规范。",
+  "interface": {
+    "displayName": "NextGame 材质助手",
+    "shortDescription": "同步项目材质知识库，查询函数、母材质与调用关系",
+    "defaultPrompt": [
+      "同步材质知识库，列出最近变化和待核实的资产。",
+      "从已保存的材质快照中为带暗边的护盾选择母材质。"
+    ]
+  },
+  "mcpServers": "./.mcp.json"
+}

@@ -1,0 +1,41 @@
+path	purpose
+MaterialFunction/L0/MF_Color_NormalStrength	切线空间法线强度与安全归一化
+MaterialFunction/L0/MF_Color_TextureRefine	纹理颜色、通道选择与精修
+MaterialFunction/L0/MF_Mask_DissolveThreshold	溶解标量阈值与保留比例
+MaterialFunction/L0/MF_Mask_Refine	遮罩通道选择与精修
+MaterialFunction/L0/MF_Math_SafeSmoothRange	安全平滑区间映射
+MaterialFunction/L0/MF_UV_FlipbookCoordinates	序列帧图集坐标
+MaterialFunction/L0/MF_UV_PanTile	UV 平铺与流动
+MaterialFunction/L0/MF_UV_PolarCoordinates	极坐标映射
+MaterialFunction/L0/MF_UV_TileMask	UV 主格裁切
+MaterialFunction/L0/MF_UV_Transform	UV 旋转、错切与偏移
+MaterialFunction/L1/MF_Mask_CameraProximity	近相机淡化
+MaterialFunction/L1/MF_Mask_DirectionalEdgeFade	定向边缘淡化
+MaterialFunction/L1/MF_Mask_DissolveEdge	溶解遮罩与双斜坡亮边
+MaterialFunction/L1/MF_Mask_SoftParticleFade	软粒子深度淡化
+MaterialFunction/L1/MF_Screen_ViewportEdgeFade	屏幕边缘淡化
+MaterialFunction/L1/MF_Shading_FresnelEdge	双面菲涅尔轮廓
+MaterialFunction/L1/MF_UV_NoiseOffset	噪声 UV 偏移
+MaterialFunction/L1/MF_UV_ParallaxOffset	视差偏移
+MaterialFunction/L1/MF_UV_SubUVColor	彩色序列帧采样
+MaterialFunction/L1/MF_UV_SubUVLinear	线性数据序列帧采样
+MaterialFunction/L1/MF_UV_SubUVNormal	法线序列帧采样
+MaterialFunction/L1/MF_Vertex_DistanceScale	距离相关顶点缩放
+MaterialFunction/L1/MF_Vertex_TextureDisplacement	显式 Mip 的贴图顶点位移
+MaterialFunction/L2/MF_FX_BaseColorChannel	主图颜色与透明度独立选通道，输出 ColorRGBA 与 BaseAlpha
+MaterialFunction/L2/MF_FX_EdgeDissolve	特效溶解与边缘发光
+MaterialFunction/L2/MF_FX_EnemyTint	敌方颜色映射
+MaterialFunction/L2/MF_FX_ExposureCompensation	曝光适应补偿
+MaterialFunction/L2/MF_FX_FinalCoverage	最终覆盖率合成
+MaterialFunction/L2/MF_FX_ParticlePlayback	粒子动态参数解析与静态预览
+MaterialFunction/L2/MF_FX_ScreenRefraction	屏幕折射与衰减控制
+MaterialFunction/L2/MF_FX_SurfaceColor	表面颜色与自发光合成
+MaterialFunction/L2/MF_FX_SurfaceOpacity	基础透明度与独立遮罩合成
+MaterialFunction/L2/MF_FX_UVDistortion	双层噪声与视差扰动
+MaterialFunction/L2/MF_Vertex_ParticleWPO	粒子顶点形变与距离缩放合成
+Material/Effect/Unlit_Opaque	写深度的不透明实体
+Material/Effect/Unlit_Translucent	标准半透明、暗部遮挡、可选样条形变
+Material/Effect/Unlit_Refraction	扭曲背景画面的屏幕折射
+Material/Effect/Lit_Masked	受光硬裁切实体，写深度，可选法线贴图
+Material/Effect/Lit_Translucent_Volumetric	无方向体积受光的半透明烟尘面片
+Material/Effect/Lit_Translucent_Forward	逐像素前向受光半透明表面，可选法线与高光

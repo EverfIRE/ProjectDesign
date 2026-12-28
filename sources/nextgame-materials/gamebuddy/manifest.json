@@ -1,0 +1,33 @@
+{
+  "schema": "gamebuddy.extension.manifest/v1",
+  "kind": "app",
+  "id": "nextgame.materials",
+  "publisherId": "nextgame",
+  "version": "1.3.0",
+  "displayName": "NextGame 材质助手",
+  "platformApi": 1,
+  "providerDependencies": [],
+  "runtimes": [],
+  "surfaces": [],
+  "permissions": [],
+  "managedRuntimes": [
+    {
+      "id": "python",
+      "type": "command",
+      "command": "${PYTHON}",
+      "args": ["-I", "-S", "-B", "-X", "utf8", "${SERVER}"],
+      "env": {"NEXTGAME_MATERIALS_HOME": "${MATERIALS_HOME}"}
+    }
+  ],
+  "contributions": [
+    {
+      "id": "materials",
+      "type": "mcp",
+      "name": "NextGame 材质助手",
+      "description": "查询 NextGame 材质规范、公共函数和母材质，检查端口、节点图、依赖及性能，同步本机已绑定工程的知识库。",
+      "transport": "stdio",
+      "runtimeRef": "python",
+      "discovery": "dynamic"
+    }
+  ]
+}
