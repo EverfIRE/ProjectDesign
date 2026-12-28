@@ -2,7 +2,7 @@
 
 ## macOS 1.9.1 · Apple Silicon
 
-解压 [Mac 安装包](Forma3D-macOS-arm64.zip)，在解压目录运行 `./Install-mac.sh`，即可在访达双击预览支持的模型。如果只需要关联 Unreal 资源，运行 `./Install-mac.sh ./Forma3D.app uasset`。应用安装在 `~/Applications/Forma3D.app`，也可以按 **⌘O** 选取文件。
+macOS 的原生安装包由 [Forma3DSource](../Forma3DSource/README.md) 中的 `./Build.sh` 生成，再运行 `./Install-mac.sh` 安装到 `~/Applications/Forma3D.app`。安装后可在访达双击模型，也可以按 **⌘O** 选取文件。只关联 Unreal 资源时可运行 `./Install-mac.sh ./Forma3D.app uasset`。
 
 打开未烘焙的 `.uasset` 需要兼容的 UE5、Python Script Plugin 和 glTF Exporter。首次打开时会显示转换进度，之后优先使用本机缓存。按 **⌘R** 可重新读取。详见安装包内的 README。
 

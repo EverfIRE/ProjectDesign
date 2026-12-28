@@ -9,12 +9,13 @@ ProjectDesign publishes independent Codex plugins for project documentation, phy
 | `project-design-keeper` | Distills repository evidence into validated design documentation and reusable project context. | `@project-design-keeper` |
 | `physics-simulation-superpowers` | Develops, investigates, evaluates, and reproduces real-time physics simulations. | `@physics-simulation-superpowers` |
 | [`luojian-mcp`](plugins/luojian-mcp/README.md) | Connects a local MCP client to 络简 server projects for editing, asset transfers, backups and access management. | `@luojian-mcp` |
+| [`nextgame-materials`](plugins/nextgame-materials/README.md) | Maintains the NextGame UE5 material knowledge base and answers queries about functions, parent materials, ports and dependencies. | `@nextgame-materials` |
 
 Physics Simulation Superpowers is Unreal Engine / Chaos first. Its physics tasks 17–23 concentrate on Unreal Engine; other engines remain concise unless their physics systems are unusually strong, such as Jolt, PhysX, Rapier, or Box2D.
 
 ## Standalone tools
 
-[Forma 3D · 形览 1.8.0](othertools/Forma3DApp/README.md) previews 3D models on Windows x64. Download the entire [`Forma3DApp`](othertools/Forma3DApp/) folder and run `App\Forma3D.exe`, or use the included installer. The [development source](othertools/Forma3DSource/) and [standalone tool publishing guide](othertools/AGENTS.md) are also available in the repository.
+[Forma 3D · 形览 1.9.1](othertools/Forma3DApp/README.md) previews 3D models on Windows x64 and macOS. Windows users can download the entire [`Forma3DApp`](othertools/Forma3DApp/) folder and run `App\Forma3D.exe`, or use the included installer. Build the native macOS package from the [development source](othertools/Forma3DSource/) with `./Build.sh` and install it with `./Install-mac.sh`. The [standalone tool publishing guide](othertools/AGENTS.md) is also available in the repository.
 
 ## Install from the Codex plugin marketplace
 
@@ -29,8 +30,10 @@ Then complete the Codex UI steps:
 
 1. Restart Codex so it reloads the marketplace.
 2. Open the Plugins Directory and install any of `project-design-keeper`, `physics-simulation-superpowers` and `luojian-mcp`.
+   `nextgame-materials` is also available in the same marketplace.
 3. Create a new task after installation; the task that performed the installation does not hot-refresh newly installed plugins.
 4. Activate the installed plugin in that new task with `@project-design-keeper`, `@physics-simulation-superpowers` or `@luojian-mcp`.
+   Activate the material assistant with `@nextgame-materials`.
 
 For Luojian, see the [CLI install and local configuration guide](plugins/luojian-mcp/README.md) before opening the new task. The same bundled server works with other stdio clients. Use `$edit-luojian-project` to inspect permissions, preview an edit, save and verify the result.
 

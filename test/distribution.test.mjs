@@ -11,6 +11,7 @@ const keeperSource = "sources/project-design-keeper";
 const physicsName = "physics-simulation-superpowers";
 const physicsSource = `sources/${physicsName}`;
 const luojianName = "luojian-mcp";
+const nextgameName = "nextgame-materials";
 const luojianSource = `sources/${luojianName}`;
 const repositoryURL = "https://github.com/EverfIRE/ProjectDesign";
 const publisherURL = "https://github.com/EverfIRE";
@@ -32,6 +33,12 @@ const expectedPlugins = [
   {
     name: luojianName,
     source: { source: "local", path: `./plugins/${luojianName}` },
+    policy: { installation: "AVAILABLE", authentication: "ON_INSTALL" },
+    category: "Developer Tools",
+  },
+  {
+    name: nextgameName,
+    source: { source: "local", path: `./plugins/${nextgameName}` },
     policy: { installation: "AVAILABLE", authentication: "ON_INSTALL" },
     category: "Developer Tools",
   },
