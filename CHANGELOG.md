@@ -1,5 +1,10 @@
 # Changelog
 
+## [luojian-mcp 1.2.5](docs/releases/luojian-mcp-1.2.5.md) 与 [project-design-keeper 1.6.3](docs/releases/project-design-keeper-1.6.3.md)
+
+- 起草时优先读取完整项目规范，提交前核对本批预演。提供独立规则视图。
+- Keeper 在线研发上下文提供项目规范，写入前检查预演与起草时的项目规范是否一致。
+
 ## [luojian-mcp 1.2.4](docs/releases/luojian-mcp-1.2.4.md) 与 [project-design-keeper 1.6.2](docs/releases/project-design-keeper-1.6.2.md)
 
 - 络简支持 Markdown 资料时，本地 Markdown 引用会关联项目资料库。相同原件复用资料页，同名冲突保留原始路径。

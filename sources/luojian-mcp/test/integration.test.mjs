@@ -515,18 +515,28 @@ test("AI rules drive stable placement, in-place edits, duplicate prevention and 
   await saveRulesFromWorkspace(app, owner);
   const projectId = owner.project.id;
   const { call } = await connect(t, { ...env, LUOJIAN_CA_FILE: caFile, LUOJIAN_PROJECT_ID: projectId, LUOJIAN_PASSWORD: password });
-  await call("join_project", { projectId });
+  const joined = await call("join_project", { projectId });
+  const { editingGuide } = await call("read_project", { projectId, view:"rules", atRevision:joined.revision });
+  assert.deepEqual(joined.editingGuide.aiRules, editingGuide.aiRules);
+  assert.equal(editingGuide.previewRequired, true);
+  assert.ok(editingGuide.aiRules.instructions);
   const input = { projectId, title: "地图", markdown: "第一次" };
   const plan = await call("plan_page", input);
   assert.deepEqual(plan.path, ["设计", "文档-地图"]);
   const change = ({ action, args, expectedRevision }, requestId) => ({ projectId, action, args, expectedRevision, requestId });
-  await call("preview_changes", change(plan, "create_plan"));
+  assert.deepEqual(plan.editingGuide.aiRules, editingGuide.aiRules);
+  await call("apply_changes", change(plan, "create_plan"), "AI_PREVIEW_REQUIRED");
+  const preview = await call("preview_changes", change(plan, "create_plan"));
+  assert.equal(preview.editingGuide.review.items.at(-1).path,"设计 / 文档-地图");
   await call("apply_changes", change(plan, "create_plan"));
   assert.equal((await call("plan_page", input)).outcome, "unchanged");
   const update = await call("plan_page", { ...input, markdown: "第二次" });
   assert.equal(update.pageId, plan.pageId);
   assert.equal(update.args.steps[0].action, "block.update");
+  await call("apply_changes", change(update, "update_plan"), "AI_PREVIEW_REQUIRED");
+  await call("preview_changes", change(update, "update_plan"));
   const { revision } = await call("apply_changes", change(update, "update_plan"));
+  assert.equal((await call("apply_changes", change(update, "update_plan"))).deduplicated,true);
   const detail = await call("read_project", { projectId, view: "page", id: plan.pageId });
   assert.equal(detail.page.blocks[0].content, "第二次");
   const duplicate = { projectId, expectedRevision: revision, requestId: "copy", action: "page.create",
@@ -548,6 +558,15 @@ test("AI rules drive stable placement, in-place edits, duplicate prevention and 
   await writeFile(path.join(files, file), changed);
   await call("upload_asset", { projectId, file, requestId: "changed" }, "EXISTING_ASSET");
   assert.equal((await call("read_project", { projectId, view: "assets" })).assets.length, 1);
+  const at = await saveRulesFromWorkspace(app, owner, { version:1, instructions:"先列出依据。" });
+  await writeFile(path.join(files,"proof.gif"), changed);
+  const linked={projectId,expectedRevision:at,requestId:"binary_proof",action:"page.create",args:{
+    id:"proof",title:"依据",blocks:[{type:"markdown",id:"text",content:"![图片](proof.gif)"}]
+  }};
+  const withFile=await call("preview_changes",linked);
+  assert.equal(withFile.localReferences[0].outcome,"asset");
+  assert.equal((await call("apply_changes",linked)).revision,at+1);
+  assert.equal((await call("read_project",{projectId,view:"assets"})).assets.length,2);
 });
 
 test("typed pages reuse the original shared table and the same page across edits", {skip:!root}, async t => {

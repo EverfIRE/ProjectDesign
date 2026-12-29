@@ -45,6 +45,7 @@ async function fixture(failure = "") {
   const project = {
     id: projectId,
     name: "临时工程",
+    ...(failure === "rules" ? { aiRules:{version:1,instructions:"优先写依据"} } : {}),
     revision: 7,
     resources: [],
     pages: [{ id: "large", title: "内容", blocks: [{ content: "长文".repeat(45000) }] }]
@@ -90,6 +91,7 @@ async function fixture(failure = "") {
       return send({
         projectId,
         requestId: parsed.requestId,
+        ...(failure === "rules" ? { editingGuide:{aiRules:{version:1,instructions:"另一份规范"}} } : {}),
         project,
         dryRun: parsed.dryRun,
         revision: parsed.dryRun ? 7 : failure === "receipt" ? 10 : 8,
@@ -146,6 +148,12 @@ mcpTest(
     );
   }
 );
+mcpTest("stops before commit when the preview carries a different writing standard", async context => {
+  const f = await fixture("rules");
+  context.onTestFinished(f.close);
+  await expect(withLuojian(projectId, f.expected, ({commit}) => commit(steps,"changed-rules"))).rejects.toThrow("项目规范与预演不一致");
+  expect(f.edits.map(op => op.dryRun)).toEqual([true]);
+});
 mcpTest("verifies Easy policy after remote preview and before apply", async (context) => {
   const f = await fixture();
   context.onTestFinished(f.close);
@@ -614,6 +622,8 @@ it.skipIf(!tools || major < 24)("binds, updates and verifies a native project tr
     const binding = await keeper.onJoin(root, { projectId: id, name: initial.project.name, nickname: actor.nickname,
       authProvider: "local", revision: initial.project.revision });
     expect(binding).toMatchObject({ mode: "project", status: "bound", revision: initial.project.revision, blockers: [] });
+    expect(await keeper.development_context({ root })).toMatchObject({ editingGuide:{aiRules:initial.project.aiRules} });
+    expect(await keeper.development_context({ root,localOnly:true })).not.toHaveProperty("editingGuide");
     await writeFile(join(root,"性能.json"),'{"keyframe":12345678901234567890}');
     const progress = { task: "开火动作", taskId: "FIRE-1", summary: "实现开火混合", kind: "development",
       evidence: ["commit:1234567","性能.json"], verification: "单测通过，待实机验证", next: "核对后座",

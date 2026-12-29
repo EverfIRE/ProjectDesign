@@ -19,6 +19,8 @@ Physics Simulation Superpowers is Unreal Engine / Chaos first. Its physics tasks
 
 ## Install from the Codex plugin marketplace
 
+在公司内网，打开 Codex 桌面端「插件 → 添加 → 添加插件市场」，填写 `https://gitlab-cd.seasungame.com/qiupeng/aitoolset.git`，分支选 `main`。需要仓库读取权限。添加一次 AiToolSet 后可选择络简 MCP 与 Project Design Keeper。以下命令适用于 GitHub 上的 ProjectDesign 市场。
+
 Add this repository's `project-design` marketplace at `main`, or upgrade the existing marketplace registration:
 
 ```powershell
@@ -38,6 +40,10 @@ Then complete the Codex UI steps:
 For Luojian, see the [CLI install and local configuration guide](plugins/luojian-mcp/README.md) before opening the new task. The same bundled server works with other stdio clients. Use `$edit-luojian-project` to inspect permissions, preview an edit, save and verify the result.
 
 You can then invoke a plugin skill directly, for example `$distill-project-design`, `$unreal-chaos-physics`, `$surveying-real-time-physics-research`, or `$reproducing-simulation-papers`.
+
+## Luojian MCP 1.2.5 and Keeper 1.6.3
+
+Read the current project writing standard before drafting. Check the proposed content against the standard before committing. Keeper verifies that the preview still uses the same rules. Use Node.js 22.13 or later for the pair. [Luojian MCP notes](docs/releases/luojian-mcp-1.2.5.md) · [Keeper notes](docs/releases/project-design-keeper-1.6.3.md)
 
 ## Luojian MCP 1.2.4 and Keeper 1.6.2
 

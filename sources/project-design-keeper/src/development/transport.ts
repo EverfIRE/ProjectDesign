@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { createHash } from "node:crypto";
 import { lstat, readFile, realpath } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -25,6 +26,7 @@ const unavailable = "无法连接络简 MCP，请检查本机配置、服务地�
 // Automatic discovery never searches the tracked project, cwd or PATH. A new
 // plugin build can be selected explicitly by the user outside MCP tool inputs.
 const releases = new Map([
+  ["1.2.5", "78527942d5dc0aa8bfaeb8ab3b7d9ed014887b215478af8ed2536da19bcf90ea"],
   ["1.2.4", "80dcc4ad2f2a8c2d0c6fbd9094f9b9dd49e58e33d554797411561568efc1180f"],
   ["1.2.3", "e5b10175a6a133540ff6f82e909f9677795792e0930dd0f78fb9bdb179b0a6fa"],
   ["1.2.2", "7ba890bb73e3bbc1c76f4465236dac761bfbe2dcb3eab801801fb46d7ecf787f"],
@@ -38,12 +40,18 @@ async function installedEntry(): Promise<string> {
   const selected = process.env.KEEPER_LUOJIAN_MCP;
   const here = dirname(fileURLToPath(import.meta.url));
   const plugin = resolve(here, basename(here) === "dist" ? ".." : "../..");
-  const cache = join(homedir(), ".codex", "plugins", "cache", "project-design", "luojian-mcp");
+  // Prefer the paired build in the same marketplace, also in a non-default
+  // Codex home. Every auto-discovered bundle still needs a release digest.
+  const market = dirname(dirname(plugin));
+  const paired = basename(dirname(plugin)) === "project-design-keeper" ? [market] : [];
+  const caches = [...new Set([...paired,
+    ...["project-design", "aitoolset"].map(id => join(homedir(), ".codex", "plugins", "cache", id))
+  ])];
   const candidates =
     selected !== undefined
       ? [selected]
       : [
-          ...Array.from(releases.keys(), (version) => join(cache, version, "dist", "server.cjs")),
+          ...Array.from(releases.keys()).flatMap(version => caches.map(dir => join(dir, "luojian-mcp", version, "dist", "server.cjs"))),
           resolve(plugin, "../luojian-mcp/dist/server.cjs"),
           resolve(plugin, "../../plugins/luojian-mcp/dist/server.cjs")
         ];
@@ -86,8 +94,9 @@ function object(text: string): Data {
   }
 }
 function toolError(value: Data): Error {
+  if (value.code === "AI_PREVIEW_REQUIRED") return new Error("请重新读取项目规范并预演，再同步本批记录。");
   if (value.code === "AI_RULE_VIOLATION" || value.code === "AI_RULES_FORBIDDEN")
-    return new Error("变更不符合络简项目 AI 写入规则，请核对目录、摘要、命名和共享资料引用。");
+    return new Error("变更不符合络简项目 AI 写入规则，请核对项目规范、目录、命名、摘要、正文和引用。");
   if (value.code === "EXISTING_TARGET") return new Error("已有同名页面或资料，请核对原件并按 ID 更新。");
   if (value.status === 409 || value.code === "STALE_REVISION") return new Error(conflict);
   if (
@@ -265,6 +274,13 @@ async function openSession(client: Client, projectId: string, expected?: Binding
         preview.revision !== revision
       )
         throw new Error(invalid);
+      // The agent drafts from this scoped snapshot. Do not commit a batch
+      // previewed under different rules, even with the same revision number.
+      const rules = preview.editingGuide ? data(preview.editingGuide).aiRules : undefined;
+      if (project.aiRules?.instructions || (rules && data(rules).instructions)) {
+        if (!isDeepStrictEqual(rules, project.aiRules))
+          throw new Error("项目规范与预演不一致，请重新读取规范并核对记录。");
+      }
       await beforeWrite?.();
       await selection?.check();
       const receipt = await invoke(client, "apply_changes", args);
@@ -313,7 +329,7 @@ export async function withLuojian<T>(
     stderr: "ignore",
     env
   });
-  const client = new Client({ name: "project-design-keeper", version: "1.6.2" });
+  const client = new Client({ name: "project-design-keeper", version: "1.6.3" });
   try {
     await client.connect(transport, { timeout: 20_000 }).catch(() => {
       throw new Error(unavailable);

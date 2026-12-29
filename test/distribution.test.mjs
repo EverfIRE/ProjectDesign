@@ -635,7 +635,7 @@ test("release and complete source are separate trees", async () => {
 
   const releasePackage = await readJSON(`plugins/${pluginName}/package.json`);
   assert.equal(releasePackage.name, pluginName);
-  assert.equal(releasePackage.version, "1.6.2");
+  assert.equal(releasePackage.version, "1.6.3");
   assert.equal(Object.hasOwn(releasePackage, "scripts"), false);
   assert.equal(Object.hasOwn(releasePackage, "devDependencies"), false);
   const releaseSkill = await readFile(path.join(repoRoot, "plugins", pluginName, "skills", "distill-project-design", "SKILL.md"), "utf8");
@@ -653,7 +653,9 @@ test("release and complete source are separate trees", async () => {
     assert.equal(command.command, 'node "$PLUGIN_ROOT/dist/index.js" --development-hook');
     assert.match(command.commandWindows, /process\.env\.PLUGIN_ROOT.*runDevelopmentHook\(\)/u);
   }
-  assert.match(releaseSkill, /codex plugin marketplace upgrade project-design-keeper/u);
+  for (const marketplace of ["aitoolset", "project-design"]) {
+    assert.ok(releaseSkill.includes("`codex plugin marketplace upgrade " + marketplace + "`"));
+  }
   assert.doesNotMatch(releaseSkill, /codex plugin upgrade project-design-keeper/u);
 });
 
@@ -684,7 +686,7 @@ test("published plugin metadata uses stable repository URLs", async () => {
   ]) {
     const manifest = await readJSON(manifestPath);
     assert.equal(manifest.name, pluginName);
-    assert.equal(manifest.version, "1.6.2");
+    assert.equal(manifest.version, "1.6.3");
     assert.equal(manifest.hooks, "./hooks/hooks.json");
     assert.equal(manifest.interface.displayName, "ProjectDesignKeeper");
     assert.equal(manifest.author.url, publisherURL);

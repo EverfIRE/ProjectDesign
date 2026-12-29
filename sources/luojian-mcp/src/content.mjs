@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { createHash } from "node:crypto";
 import { id, key, Problem } from "./config.mjs";
-import { overview } from "./client.mjs";
+import { overview, writingGuide } from "./client.mjs";
 import { withInput } from "./files.mjs";
 import { normalizeChange, normalizeMarkdown } from "./markdown.mjs";
 import { mayReference, resolveDocuments } from "./local-documents.mjs";
@@ -95,7 +95,7 @@ function required(value, name) {
 }
 
 const views = {
-  overview: "", project: "", home: "/home", pages: "/pages", search: "/search", layout: "/layout",
+  rules: "", overview: "", project: "", home: "/home", pages: "/pages", search: "/search", layout: "/layout",
   resources: "/resources", documents: "/documents", assets: "/assets", access: "/access", export: "/export.json",
   page: "/pages/:id", blocks: "/pages/:id/blocks", block: "/pages/:id/blocks/:blockId",
   backlinks: "/pages/:id/backlinks", markdown: "/markdown", resource: "/resources/:id",
@@ -178,6 +178,13 @@ async function change(client, input, dryRun, signal) {
   }
   let normalized = normalizeChange(parsed.data);
   const signature = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
+  // Keep only digests of explicitly requested previews. A duplicate check
+  // performed inside apply_changes cannot stand in for the writer's review.
+  const fingerprint = signature([expectedRevision, requestId, normalized]);
+  const reviewed = !dryRun && session.reviewed?.get(fingerprint) > Date.now();
+  const requireReview = () => {
+    throw new Problem("AI_PREVIEW_REQUIRED", "请先用 read_project 的 rules 视图核对项目规范，调用 preview_changes 逐条复核后再提交相同请求。", {status:409});
+  };
   let documents, documentKey, documentDigest, documentTime, before;
   if (client.referenceRoot && mayReference(normalized)) {
     documentKey = signature([expectedRevision,requestId,normalized]);
@@ -205,6 +212,7 @@ async function change(client, input, dryRun, signal) {
         throw new Problem("REFERENCE_PREVIEW_REQUIRED","本机引用或原文已变化，请用相同请求重新预演并核对待导入的文件。");
       }
       if (!dryRun && documents.uploads.length) {
+        if (before.aiRules?.instructions?.trim() && !reviewed) requireReview();
         for (const { name, bytes, ext, sha, block } of documents.uploads) {
           const {asset} = await client.project(projectId,"/assets",{
             write:true,method:"POST",signal,binary:bytes,query:{name},
@@ -226,11 +234,10 @@ async function change(client, input, dryRun, signal) {
     method: "POST", write: true, signal, body: { ...normalized, expectedRevision, requestId, dryRun: preview }
   });
   let preview;
-  if (changesStructure(normalized)) {
-    const fingerprint = createHash("sha256").update(JSON.stringify([expectedRevision, requestId, normalized])).digest("hex");
-    const checked = !dryRun && session.structurePreview === fingerprint;
-    delete session.structurePreview;
-    const current = checked ? undefined : before ?? await readSnapshot(client, projectId, signal);
+  const structural = changesStructure(normalized);
+  const hasUploads = !!documents?.uploads.length;
+  if (structural || (!dryRun && (hasUploads || (session.standard && !reviewed)))) {
+    const current = reviewed && !hasUploads ? undefined : before ?? await readSnapshot(client, projectId, signal);
     // A retry after commit must reach the server's receipt lookup. It cannot
     // mutate a newer revision because the original expectedRevision is fixed.
     if (current && (dryRun || current.revision <= expectedRevision)) {
@@ -239,8 +246,9 @@ async function change(client, input, dryRun, signal) {
       if (preview.applied !== false || preview.dryRun !== true || preview.projectId !== projectId)
         throw new Problem("UNEXPECTED_RESPONSE", "无法核对工程预演结果。");
       try {
-        checkDuplicates(current, preview.project, normalized);
-        if (dryRun) session.structurePreview = fingerprint;
+        if (structural) checkDuplicates(current, preview.project, normalized);
+        if (!dryRun && !reviewed && (current.aiRules?.instructions?.trim() || preview.editingGuide?.previewRequired))
+          requireReview();
       } catch (error) {
         // A read-only round-trip check of an export remains useful. A blocked
         // import never receives a successful preflight and cannot be applied.
@@ -252,6 +260,13 @@ async function change(client, input, dryRun, signal) {
   if (!dryRun && documentDigest && documents.notes.length)
     session.lastDocuments = {key:documentKey,payload:normalized,notes:documents.notes};
   const value = dryRun && preview ? preview : await send(dryRun);
+  if (dryRun && !value.blocked && value.dryRun === true && value.applied === false &&
+      value.revision === expectedRevision && value.projectId === projectId) {
+    const seen = session.reviewed ??= new Map();
+    seen.set(fingerprint, Date.now() + 300_000);
+    while (seen.size > 32) seen.delete(seen.keys().next().value);
+    if (value.editingGuide?.aiRules?.instructions?.trim()) session.standard = true;
+  }
   if (dryRun && documentDigest && documents.notes.length)
     session.documentPreview = {key:documentKey,digest:documentDigest,timestamp:documentTime};
   const { project: snapshot, result, ...receipt } = value;
@@ -266,7 +281,7 @@ export function registerContent(tool, client) {
     name: z.string().optional(), ...slice
   }, (input, signal) => catalog(client, input, signal));
 
-  tool("read_project", "Before edits read overview and layout for editingGuide, hierarchy and shared references. Use id for page, document or resource, blockId for one block. Query supports q, tag, archived, parentId. Follow compact resourceId references with resource. For Markdown choose scope and continue with nextOffset and atRevision in the same session.", {
+  tool("read_project", "Before drafting, read rules for the full project writing standard at the current revision. It overrides templates and examples. Then read overview and layout for hierarchy and shared references. Use id for page, document or resource, blockId for one block. Query supports q, tag, archived, parentId. Follow compact resourceId references with resource. For Markdown choose scope and continue with nextOffset and atRevision in the same session.", {
     ...project, view: z.enum(Object.keys(views)).default("overview"), ...markdownTarget, blockId: id.optional(),
     query, ...slice
   }, async ({ projectId, view, scope, id, blockId, query, ...range }, signal) => {
@@ -277,7 +292,15 @@ export function registerContent(tool, client) {
     if (scope !== undefined) throw new Problem("INPUT", "Use scope only for Markdown.");
     const path = views[view].replace(":id", () => required(id, "id")).replace(":blockId", () => required(blockId, "blockId"));
     const value = await client.project(projectId, path, { query, signal });
-    return part(client, view === "overview" ? { ...overview(value.project), editingGuide:value.editingGuide } : value, range);
+    if (["rules","overview","project","layout"].includes(view)) {
+      const { editingGuide } = writingGuide(value.project, value.editingGuide);
+      client.session(projectId, false).standard = Boolean(editingGuide?.previewRequired);
+      if (view === "rules") return part(client, { projectId, revision:value.revision,
+        editingGuide:editingGuide ?? { aiRules:null, previewRequired:false } }, { length:40000, ...range });
+      if (view === "overview") return part(client, { ...overview(value.project),
+        editingGuide:value.editingGuide ?? editingGuide }, range);
+    }
+    return part(client, value, range);
   });
 
   tool("plan_page", "Plan a page write under current AI_RULES.json. Reuse existing pages and Markdown blocks. Pass the returned action and args to preview_changes and apply_changes only after inspection. No write for unchanged.", {
@@ -293,16 +316,16 @@ export function registerContent(tool, client) {
     const snapshot = await readSnapshot(client, projectId, signal);
     checkRevision(snapshot.revision, atRevision);
     const markdown = input.markdown === undefined ? undefined : normalizeMarkdown(input.markdown);
-    return part(client, { ...planPage(snapshot, { ...input, markdown }), revision: snapshot.revision }, { pointer, offset, length });
+    return part(client, { ...writingGuide(snapshot), ...planPage(snapshot, { ...input, markdown }), revision: snapshot.revision }, { pointer, offset, length });
   });
 
   const edit = {
     ...project, expectedRevision: revision, requestId: key.describe("Unique per edit. Reuse only for the exact same edit in the same session."),
     ...changes.shape, file: z.string().optional().describe("Exchange filename containing {action,args} or {ops} instead of inline changes")
   };
-  tool("preview_changes", "Validate changes with server dryRun and check new names against existing originals. Use plan_page for project-aware placement and in-place edits. Markdown references to local documents in the active project are resolved here. Inspect localReferences and proposed child pages before applying the exact same request. Binary attachment bytes are uploaded only on apply.", {
+  tool("preview_changes", "Review the proposed draft against each editingGuide.aiRules requirement and the review summary. Revise and preview again on deviations. Use plan_page for project-aware placement and in-place edits. Markdown references to local documents in the active project are resolved here. Inspect localReferences and proposed child pages before applying the exact same request. Binary attachment bytes are uploaded only on apply.", {
     ...edit, inspect: z.string().regex(/^\/project(\/.*)?$/).optional()
   }, (input, signal) => change(client, input, true, signal));
-  tool("apply_changes", "Commit any catalog action (including project.batch), or one atomic ops array. Supports whiteboard deltas and history. Re-read after conflicts. May remove data or run automations.",
+  tool("apply_changes", "Commit the same request as preview_changes after checking the project standard. Stop on unresolved conflicts. Supports whiteboard deltas and history. Re-read after conflicts. May remove data or run automations.",
     edit, (input, signal) => change(client, input, false, signal), "write");
 }
