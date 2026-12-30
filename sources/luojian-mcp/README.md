@@ -59,7 +59,7 @@ codex plugin add luojian-mcp@project-design
 
 新安装默认连接 `https://127.0.0.1:3210`，无需创建配置文件。请先启动本机络简服务。使用自定义端口或其他服务器时，可在 Keeper 设置中修改。已有的明确配置继续生效。用 `connection` 查看当前地址、工程编号、配置范围和后台同步开关，用 `workspace` 核实目标。没有工程编号时，先确认要加入的工程。不会根据唯一可见工程或同名目录代选。
 
-配合 Project Design Keeper 1.6.3 使用时，后台同步默认开启。页面 Markdown 写入会修复 AI 双重转义的换行，避免把 `\n` 显示为普通字符。正常格式化代码块中的字面量转义保持不变。首次使用请在 Codex 中检查并信任 Keeper 的三个 [插件 Hook](https://developers.openai.com/plugins/build/plugins)。成功以编辑身份加入工程后，未绑定的开发目录会自动关联研发页和共享跟踪表。已有绑定、明确解绑和只读权限都会受到尊重。普通进展可以静默同步。Easy 模式默认关闭，本地知识包仍需确认，决策、验收和更正也保留复核。
+配合 Project Design Keeper 1.6.4 使用时，后台同步默认开启。页面 Markdown 写入会修复 AI 双重转义的换行，避免把 `\n` 显示为普通字符。正常格式化代码块中的字面量转义保持不变。首次使用请在 Codex 中检查并信任 Keeper 的三个 [插件 Hook](https://developers.openai.com/plugins/build/plugins)。成功以编辑身份加入工程后，未绑定的开发目录会自动关联研发页和共享跟踪表。已有绑定、明确解绑和只读权限都会受到尊重。普通进展可以静默同步。Easy 模式默认关闭，本地知识包仍需确认，决策、验收和更正也保留复核。
 
 在 Codex 中说“打开 Keeper 设置”，在本机浏览器的「络简连接与后台同步」选择范围。要切回本机，点击「使用本机络简」，确认端口后点击「保存此范围」。要连接其他服务器，勾选「单独指定络简连接」，填写 HTTPS 根地址和可选工程编号，点击「保存此范围」。也可以只更改后台开关。新配置在下次调用生效。切换后先核对 `connection` 并重新加入工程。
 
@@ -202,6 +202,14 @@ MCP 使用普通项目会话，可执行该会话获准的敏感修改。仅将�
 导入请先通过 `catalog` 查看 `import.markdown`，使用 `preview_changes` 预演后再提交。导出文件的结构化注释可能含隐藏字段，分享前请检查。迁移附件原件请用完整 ZIP。
 
 ### 白板与媒体
+
+支持 `boards/query` 的服务器可通过 `evaluate` 按对象读取白板。先从 `catalog` 的 OpenAPI 核对服务能力和 `BoardQuery` 参数。旧服务可用 `read_project` 读取白板资料。
+
+```json
+{"projectId":"工程编号","service":"boards/query","body":{"pageId":"ref_page","connectedTo":"ref","direction":"out","depth":2,"format":"summary"}}
+```
+
+`body` 中用 `pageId` 或 `resourceId` 选择白板。用 `elementId` 读取单个完整对象，`frameId` 读取分组，`tags` 筛选标签，`connectedTo` 读取节点、连线和跳数。`format:"tags"` 统计标签，`kinds:["frame"]` 列出分组。按对象翻页时，将 `nextOffset` 填到 `body.offset`，首批修订填到 `body.expectedRevision`。遇到 `jsonChunk` 时先用工具外层的 `offset` 和 `atRevision` 拼齐本批 JSON，再按内层的 `nextOffset` 翻页。
 
 新建白板时，把下面两项作为同一批 `ops` 提交，填写实际工程编号、当前修订和唯一请求 ID。将示例时间替换为当前 ISO 时间。服务端自动写入最后修改人。
 

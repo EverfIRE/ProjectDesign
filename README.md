@@ -41,7 +41,9 @@ For Luojian, see the [CLI install and local configuration guide](plugins/luojian
 
 You can then invoke a plugin skill directly, for example `$distill-project-design`, `$unreal-chaos-physics`, `$surveying-real-time-physics-research`, or `$reproducing-simulation-papers`.
 
-## Luojian MCP 1.2.5 and Keeper 1.6.3
+## Luojian MCP 1.2.6 and Keeper 1.6.4
+
+Use `evaluate` with `boards/query` to read whiteboard elements, tags, frames and connections on supported Luojian servers. Install the pair from the same marketplace for Keeper to discover the new MCP build.
 
 Read the current project writing standard before drafting. Check the proposed content against the standard before committing. Keeper verifies that the preview still uses the same rules. Use Node.js 22.13 or later for the pair. [Luojian MCP notes](docs/releases/luojian-mcp-1.2.5.md) · [Keeper notes](docs/releases/project-design-keeper-1.6.3.md)
 

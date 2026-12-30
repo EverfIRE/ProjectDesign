@@ -32139,6 +32139,7 @@ var denied = "\u8BF7\u5148\u5728\u672C\u673A\u7EDC\u7B80 MCP \u4E2D\u4EE5\u672C\
 var uncertain = "\u672A\u80FD\u6838\u5B9E\u7EDC\u7B80\u5199\u5165\u56DE\u6267\uFF0C\u8BF7\u5148\u6838\u5BF9\u5DE5\u7A0B\u4E2D\u7684\u4E8B\u4EF6\u8BB0\u5F55\uFF0C\u907F\u514D\u91CD\u590D\u63D0\u4EA4\u3002";
 var unavailable = "\u65E0\u6CD5\u8FDE\u63A5\u7EDC\u7B80 MCP\uFF0C\u8BF7\u68C0\u67E5\u672C\u673A\u914D\u7F6E\u3001\u670D\u52A1\u5730\u5740\u548C\u8BC1\u4E66\u3002";
 var releases = /* @__PURE__ */ new Map([
+  ["1.2.6", "5c505e38c1f05bcc20cef829439f3c2ef78f388e4e1afe42e5e628cd1a049e2d"],
   ["1.2.5", "78527942d5dc0aa8bfaeb8ab3b7d9ed014887b215478af8ed2536da19bcf90ea"],
   ["1.2.4", "80dcc4ad2f2a8c2d0c6fbd9094f9b9dd49e58e33d554797411561568efc1180f"],
   ["1.2.3", "e5b10175a6a133540ff6f82e909f9677795792e0930dd0f78fb9bdb179b0a6fa"],
@@ -32343,7 +32344,7 @@ async function withLuojian(projectId, expected, operation, selection) {
     stderr: "ignore",
     env
   });
-  const client = new Client({ name: "project-design-keeper", version: "1.6.3" });
+  const client = new Client({ name: "project-design-keeper", version: "1.6.4" });
   try {
     await client.connect(transport, { timeout: 2e4 }).catch(() => {
       throw new Error(unavailable);
@@ -37267,7 +37268,7 @@ function registerApplyTool(server, service) {
 }
 function createMcpServer(service) {
   const server = new McpServer(
-    { name: "project-design-keeper", version: "1.6.3" },
+    { name: "project-design-keeper", version: "1.6.4" },
     { instructions: serverInstructions }
   );
   registerTool(server, "scan_scope", "Scan a repository scope and return a bounded summary or cursor-paged files/evidence for an immutable snapshot.", scanInput, readOnlyAnnotations, scopedOperation(service.scanScope));

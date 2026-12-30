@@ -338,11 +338,14 @@ test("live service: revisions, native changes, binary media, recovery and revoca
   assert.equal(boardPage.page.resourceId, "board");
   await writeFile(path.join(files, "a.gif"), gif);
   const { asset } = await call("upload_asset", { projectId, file: "a.gif", requestId: "asset" });
-  const element = { id: "ref", kind: "media", x: 0, y: 0, w: 200, h: 100, name: "a.gif", assetId: asset.id, mime: "image/gif" };
+  const element = { id: "ref", kind: "media", x: 0, y: 0, w: 200, h: 100, name: "a.gif", assetId: asset.id, mime: "image/gif", tags:["参考图"] };
   const delta = { kind: "resource:board-edit", expectedRevision: 2, resourceId: "board", remove: [], upsert: [element] };
   assert.equal((await call("apply_changes", { projectId, requestId: "delta", expectedRevision: 2, ops: [delta] })).revision, 3);
   const read = { projectId, view: "resource", id: "board", pointer: "/resource/board/elements" };
   assert.deepEqual((await call("read_project", read)).data, [element]);
+  const boardQuery = { projectId, service: "boards/query", body: { pageId: "ref_page", tags: ["参考图"], expectedRevision: 3 } };
+  assert.deepEqual((await call("evaluate", boardQuery)).elements, [element]);
+  await call("evaluate", { ...boardQuery, body: { resourceId: "board", expectedRevision: 2 } }, "STALE_REVISION");
   assert.equal((await call("read_project", { ...read, length: 20 })).nextOffset, 20);
   await call("read_project", { ...read, atRevision: 2 }, "STALE_REVISION");
   const updated = Buffer.from(gif);

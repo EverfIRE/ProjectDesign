@@ -88,6 +88,28 @@ test("installable stdio server negotiates tools, omits secrets and limits creden
   assert.ok(!output.includes(password) && !output.includes(token));
 });
 
+test("routes whiteboard queries through the versioned project API for authorized readers", async t => {
+  const route = "/api/v1/projects/" + projectId + "/boards/query";
+  const result = { elements: [{ id: "ref", tags: ["参考图"] }], nextOffset: null };
+  const { requests, env } = await service(t, (request) => {
+    if (request.route.endsWith("/join")) return { value: { token, project, role: "reader", nickname: "Test" } };
+    if (request.route !== route || request.method !== "POST") return { status: 404 };
+    if (request.body.expectedRevision !== project.revision) {
+      return { status: 409, value: { code: "STALE_REVISION", revision: project.revision } };
+    }
+    return { value: result };
+  });
+  const { call } = await connect(t, env);
+  const body = { pageId: "refs", tags: ["参考图"], expectedRevision: project.revision };
+  const query = { projectId, service: "boards/query", body };
+  await call("evaluate", query, "JOIN_REQUIRED");
+  await call("join_project", { projectId });
+  assert.deepEqual(await call("evaluate", query), result);
+  assert.equal(requests[1].headers.authorization, "Bearer " + token);
+  assert.deepEqual(requests[1].body, body);
+  await call("evaluate", { ...query, body: { ...body, expectedRevision: 7 } }, "STALE_REVISION");
+});
+
 test("repairs double-escaped Markdown before preview and apply", async t => {
   const { requests, env } = await service(t, ({ route, method, body }) => {
     if (route.endsWith("/join")) return { value: { token, project, role: "editor", nickname: "Test" } };

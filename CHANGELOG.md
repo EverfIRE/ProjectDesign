@@ -1,5 +1,10 @@
 # Changelog
 
+## luojian-mcp 1.2.6 与 project-design-keeper 1.6.4
+
+- 支持从络简服务器按对象、标签、分组或连线查询白板。
+- Keeper 可以自动识别络简 MCP 1.2.6 的安装包。
+
 ## [luojian-mcp 1.2.5](docs/releases/luojian-mcp-1.2.5.md) 与 [project-design-keeper 1.6.3](docs/releases/project-design-keeper-1.6.3.md)
 
 - 起草时优先读取完整项目规范，提交前核对本批预演。提供独立规则视图。

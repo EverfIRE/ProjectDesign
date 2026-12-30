@@ -11,7 +11,7 @@ const reads = [
   "wps-cloud-relations/wiki/status", "wps-cloud-relations/wiki"
 ];
 const queries = [
-  "spreadsheets/evaluate", "plots/evaluate", "smart-tables/query", "render/layout",
+  "spreadsheets/evaluate", "plots/evaluate", "smart-tables/query", "boards/query", "render/layout",
   "smart-person-info", "wps-cloud-files/select", "wps-cloud-relations/select", "wps-cloud-relations/wiki/select"
 ];
 const updates = [
@@ -35,11 +35,11 @@ export function registerServices(tool, client) {
     return part(client, await client.project(projectId, path, { legacy: true, signal, query }), range);
   });
 
-  tool("evaluate", "Run a table query, formula, layout or authorized lookup with the service JSON body. Use catalog section openapi for parameters.", {
+  tool("evaluate", "Query boards, tables, formulas, layouts or authorized lookups. boards/query takes pageId or resourceId in body, with optional elementId(s), frameId, tags, kinds, connectedTo, direction, depth, format, offset, expectedRevision. Use catalog section openapi for parameters.", {
     ...project, service: z.enum(queries), body: object, ...slice
   }, async ({ projectId, service, body, ...range }, signal) => part(client,
     await client.project(projectId, "/" + service, {
-      legacy: !/^(spreadsheets|plots|smart-tables|render)\//.test(service), method: "POST", signal, body
+      legacy: !/^(spreadsheets|plots|smart-tables|boards|render)\//.test(service), method: "POST", signal, body
     }), range));
 
   tool("update_service", "Modify project rules, notifications, templates or execute a configured button or WPS operation. Messages, scripts and external effects require explicit user intent.", {
